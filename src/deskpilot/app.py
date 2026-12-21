@@ -1,0 +1,241 @@
+"""The popup app: wires UI, core and the GNOME/Wayland platform together."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import subprocess
+import sys
+import time
+
+from deskpilot.config import Config, RestoreTokenStore
+
+log = logging.getLogger(__name__)
+
+
+def run_gui(cfg: Config) -> int:
+    # Mutter honours stay-on-top and placement only for X11 windows (HLD §4.1).
+    if cfg.ui.force_xcb and os.environ.get("XDG_SESSION_TYPE") == "wayland":
+        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
+
+    import qasync
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("DeskPilot")
+    app.setDesktopFileName("io.github.deskpilot")
+    app.setQuitOnLastWindowClosed(False)
+    loop = qasync.QEventLoop(app)
+    asyncio.set_event_loop(loop)
+    with loop:
+        return loop.run_until_complete(DeskPilotApp(cfg).run())
+
+
+def keyboard_repeat_delay() -> float:
+    """GNOME's initial key-repeat delay in seconds (0.5 if unknown)."""
+    try:
+        out = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.peripherals.keyboard", "delay"],
+            capture_output=True, text=True, timeout=2,
+        ).stdout.split()
+        return int(out[-1]) / 1000 if out else 0.5
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.5
+
+
+class DeskPilotApp:
+    def __init__(self, cfg: Config) -> None:
+        self.cfg = cfg
+        self._quit = asyncio.Event()
+        self._tasks: set[asyncio.Task] = set()
+
+    def _spawn(self, coro) -> None:
+        task = asyncio.ensure_future(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def run(self) -> int:
+        from deskpilot.audio.capture import PushToTalkRecorder
+        from deskpilot.audit import AuditLog
+        from deskpilot.core.orchestrator import Orchestrator
+        from deskpilot.events import ErrorEvent, EventBus
+        from deskpilot.headless import make_gateway, make_limits, make_policy
+        from deskpilot.ipc import AlreadyRunning, ControlServer
+        from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
+        from deskpilot.platform.gnome_wayland.portal import PortalConnection
+        from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
+        from deskpilot.ui.popup import Popup
+
+        self.bus = EventBus()
+        self.gateway = make_gateway(self.cfg)
+        self.conn = PortalConnection()
+        self.session = RemoteDesktopSession(self.conn, RestoreTokenStore())
+        self.popup: Popup | None = None
+        self.orch = Orchestrator(
+            self.bus, self.gateway, make_policy(self.cfg), AuditLog(),
+            limits=make_limits(self.cfg),
+            exclusion=lambda: self.popup.capture_exclusion() if self.popup else [],
+            before_act=self._hide_popup,
+            after_act=self._restore_popup,
+            ensure_platform=self._open_portal,
+            windows=AtspiWindowSource() if AtspiWindowSource.available() else None,
+        )
+        self._portal_lock = asyncio.Lock()
+        self.popup = Popup(self.bus, self._send_intent, PushToTalkRecorder())
+
+        control = ControlServer({"toggle": self.toggle, "stop": self.stop, "quit": self._quit.set})
+        try:
+            await control.start()
+        except AlreadyRunning:
+            log.error("DeskPilot is already running; use `deskpilot toggle`")
+            return 1
+
+        await self._check_model(ErrorEvent)
+        self._spawn(self._start_platform(ErrorEvent))
+        self.popup.toggle()
+        self._spawn(self.orch.preload())
+        try:
+            await self._quit.wait()
+        finally:
+            await self.orch.stop()
+            for task in list(self._tasks):
+                task.cancel()
+            await asyncio.gather(*self._tasks, return_exceptions=True)
+            await control.close()
+            await self.session.close()
+            await self.conn.close()
+            await self.gateway.aclose()
+        return 0
+
+    # ------------------------------------------------------------ actions
+
+    def _send_intent(self, intent) -> None:
+        self._spawn(self.orch.handle(intent))
+
+    def toggle(self) -> None:
+        """CLI `deskpilot toggle`: show/hide only."""
+        assert self.popup is not None
+        self.popup.toggle()
+        log.info("popup toggled: %s", "shown" if self.popup.isVisible() else "hidden")
+        if self.popup.isVisible():
+            self._spawn(self.orch.preload())
+
+    #: A press held at least this long is push-to-talk; a shorter tap toggles listening.
+    HOLD_SECONDS = 0.4
+    #: GNOME repeats Activated while the keys are held (after the keyboard's initial repeat
+    #: delay, 500 ms by default, then every ~30 ms) and on GNOME 50 sends no Deactivated.
+    #: Activations closer than this are key repeats, and the release is detected when
+    #: activations stop for this long. Both must exceed the initial repeat delay.
+    REPEAT_GAP = keyboard_repeat_delay() + 0.15
+    RELEASE_GAP = REPEAT_GAP
+
+    def hotkey_pressed(self) -> None:
+        """Toggle shortcut (HLD §5.1): open the popup and start listening.
+
+        Hold-and-release sends the audio; a short tap keeps listening until a second press.
+        """
+        assert self.popup is not None
+        now = time.monotonic()
+        last = getattr(self, "_last_activation", None)
+        self._last_activation = now
+        if last is not None and now - last < self.REPEAT_GAP:
+            self._arm_release_check()  # key repeat while held
+            return
+        if self.popup.is_listening:
+            log.info("hotkey: second press, sending audio")
+            self.popup.stop_listening()
+            return
+        if not self.popup.isVisible():
+            self.toggle()
+        if self.popup.start_listening():
+            self._pressed_at = now
+            log.info("hotkey: listening")
+            self._arm_release_check()
+        else:
+            log.info("hotkey: microphone unavailable, popup shown for typing")
+
+    def _arm_release_check(self) -> None:
+        handle = getattr(self, "_release_timer", None)
+        if handle is not None:
+            handle.cancel()
+        self._release_timer = asyncio.get_event_loop().call_later(self.RELEASE_GAP, self._check_released)
+
+    def _check_released(self) -> None:
+        self._release_timer = None
+        last = getattr(self, "_last_activation", 0.0)
+        if time.monotonic() - last >= self.RELEASE_GAP - 0.01:
+            self.hotkey_released(at=last)
+
+    def hotkey_released(self, at: float | None = None) -> None:
+        """Release (portal Deactivated, or repeats stopped): send if it was a real hold."""
+        assert self.popup is not None
+        end = at if at is not None else time.monotonic()
+        held = end - getattr(self, "_pressed_at", end)
+        if self.popup.is_listening and held >= self.HOLD_SECONDS:
+            log.info("hotkey: released after %.1fs, sending audio", held)
+            self.popup.stop_listening()
+
+    async def stop(self) -> None:
+        log.info("kill switch")
+        await self.orch.stop()
+
+    async def _hide_popup(self) -> None:
+        """Before an action: the popup must not keep focus or be under the click."""
+        assert self.popup is not None
+        if self.popup.hide_for_action():
+            await asyncio.sleep(0.15)  # let the compositor unmap it before the portal event
+
+    async def _restore_popup(self) -> None:
+        assert self.popup is not None
+        self.popup.restore_after_action()
+
+    # ------------------------------------------------------------ startup
+
+    async def _check_model(self, ErrorEvent) -> None:  # noqa: N803
+        from deskpilot.core.ports import ModelMissing, OllamaUnavailable
+
+        try:
+            await self.gateway.health()
+        except OllamaUnavailable as exc:
+            self.bus.publish(ErrorEvent("ollama_down", f"{exc} — start it with: ollama serve"))
+        except ModelMissing as exc:
+            self.bus.publish(ErrorEvent("model_missing", str(exc)))
+
+    async def _start_platform(self, ErrorEvent) -> None:  # noqa: N803
+        """Portal session (capture + input) and global shortcuts. Failures degrade, never crash."""
+        from deskpilot.platform.gnome_wayland.shortcuts import PortalHotkeySource
+
+        # Both may wait on a GNOME dialog, so neither blocks the other.
+        self._spawn(self._open_portal())
+
+        try:
+            hotkeys = PortalHotkeySource(self.conn, self.cfg.hotkeys.toggle, self.cfg.hotkeys.stop)
+            await hotkeys.start(self.hotkey_pressed, self.stop, self.hotkey_released)
+        except Exception as exc:  # noqa: BLE001 - CLI fallback still works
+            log.warning("global shortcuts unavailable (%s); bind `deskpilot toggle` in GNOME settings", exc)
+
+    async def _open_portal(self) -> None:
+        """Start the capture+input portal session; on failure stay in ask-only mode.
+
+        Called at startup and again by agent mode while not yet granted (HLD §8:
+        a refused or stale permission can be requested again).
+        """
+        from deskpilot.events import ErrorEvent
+        from deskpilot.platform.base import PermissionDenied, PlatformError
+        from deskpilot.platform.gnome_wayland.capture import PortalScreenSource
+        from deskpilot.platform.gnome_wayland.input import PortalInputSink
+
+        async with self._portal_lock:
+            if self.session.started:
+                return
+            try:
+                await self.session.start()
+            except PermissionDenied:
+                self.bus.publish(ErrorEvent(
+                    "portal_denied", "Screen/input permission refused: ask-only mode without screenshots."))
+                return
+            except PlatformError as exc:
+                self.bus.publish(ErrorEvent("other", f"Screen capture unavailable: {exc}"))
+                return
+            self.orch.attach_platform(PortalScreenSource(self.session), PortalInputSink(self.session))

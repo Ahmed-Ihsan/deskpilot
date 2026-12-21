@@ -1,0 +1,384 @@
+"""The DeskPilot popup (HLD §4.1).
+
+Receives ``AgentEvent`` objects from the event bus and sends ``UserIntent`` objects through
+the ``send_intent`` callback. The bus listener may be called from any thread, so it only
+emits a Qt signal; widgets are touched exclusively in ``_on_event`` on the GUI thread.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from typing import Protocol
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication, QKeyEvent
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from deskpilot.events import (
+    ActionExecuted,
+    ActionProposed,
+    AgentEvent,
+    AgentState,
+    AnswerChunk,
+    AnswerDone,
+    ApprovalIntent,
+    AudioIntent,
+    ErrorEvent,
+    EventBus,
+    Mode,
+    StateChanged,
+    StopIntent,
+    TaskFinished,
+    TextIntent,
+    TranscriptReady,
+    UserIntent,
+)
+from deskpilot.platform.base import Rect
+from deskpilot.ui.widgets import ActionPreview, ConversationView, describe_action
+from deskpilot.ui.widgets.conversation import (
+    ERROR_COLOR,
+    MUTED_COLOR,
+    OK_COLOR,
+    USER_COLOR,
+    WARN_COLOR,
+)
+
+log = logging.getLogger(__name__)
+
+POPUP_WIDTH = 520
+POPUP_HEIGHT = 420
+TOP_MARGIN = 40
+
+_STATE_TEXT: dict[AgentState, tuple[str, str]] = {
+    AgentState.IDLE: ("Idle / جاهز", "#9aa0a6"),
+    AgentState.LISTENING: ("Listening / يستمع", "#81c995"),
+    AgentState.THINKING: ("Thinking / يفكر", "#8ab4f8"),
+    AgentState.ANSWERING: ("Answering / يجيب", "#c58af9"),
+    AgentState.PROPOSING: ("Proposing / يقترح", "#fdd663"),
+    AgentState.AWAITING_APPROVAL: ("Awaiting approval / بانتظار الموافقة", "#ffb74d"),
+    AgentState.ACTING: ("Acting / ينفذ", "#f28b82"),
+    AgentState.VERIFYING: ("Verifying / يتحقق", "#78d9ec"),
+}
+
+_STYLE = """
+QFrame#card { background: #202124; border: 1px solid #3c4043; border-radius: 14px; }
+QLabel { color: #e8eaed; }
+QTextBrowser, QLineEdit {
+    background: #292a2d; color: #e8eaed; border: 1px solid #3c4043;
+    border-radius: 8px; padding: 6px; selection-background-color: #3b5a8c;
+}
+QPushButton {
+    background: #35363a; color: #e8eaed; border: 1px solid #4a4c50;
+    border-radius: 8px; padding: 5px 12px;
+}
+QPushButton:hover:enabled { background: #404246; }
+QPushButton:disabled { color: #6f7378; background: #2a2b2e; }
+QPushButton:checked { background: #3b5a8c; border-color: #8ab4f8; }
+QPushButton#approve:enabled { background: #1e6b3a; border-color: #81c995; }
+QPushButton#reject:enabled { background: #7a2b2b; border-color: #f28b82; }
+QPushButton#stop { color: #f28b82; }
+QFrame#preview { background: #2b2c30; border: 1px solid #4a4c50; border-radius: 8px; }
+QLabel#previewAction { color: #fdd663; font-family: monospace; }
+QLabel#previewDecision { color: #9aa0a6; }
+"""
+
+
+class RecorderLike(Protocol):
+    """Push-to-talk microphone. ``start`` may raise if the mic is unavailable."""
+
+    def start(self) -> None: ...
+
+    def stop(self) -> bytes: ...
+
+    def cancel(self) -> None: ...
+
+
+class Popup(QWidget):
+    _event_received = Signal(object)
+
+    def __init__(
+        self,
+        bus: EventBus,
+        send_intent: Callable[[UserIntent], None],
+        recorder: RecorderLike | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._send_intent = send_intent
+        self._recorder = recorder
+        self._recording = False
+        self._chunks_seen = False
+
+        self.setWindowFlags(
+            Qt.WindowType.Tool
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.FramelessWindowHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFixedWidth(POPUP_WIDTH)
+        self.setMinimumHeight(POPUP_HEIGHT)
+        self._hidden_for_action = False
+        self.setStyleSheet(_STYLE)
+
+        self._build_ui()
+        self._wire_signals()
+        self._init_mic()
+        self._apply_state(AgentState.IDLE)
+        self._place_top_center()
+
+        # The bus may call us from a worker thread: only emit; the connection is queued
+        # automatically when emitted from another thread.
+        self._event_received.connect(self._on_event)
+        unsubscribe = bus.subscribe(self._event_received.emit)
+        self.destroyed.connect(lambda *_: unsubscribe())
+
+    # ------------------------------------------------------------ construction
+
+    def _build_ui(self) -> None:
+        card = QFrame(self)
+        card.setObjectName("card")
+        self._card = card
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        # Height is managed by ``_fit_height``; don't let the layout pin a stale minimum.
+        outer.setSizeConstraint(QVBoxLayout.SizeConstraint.SetNoConstraint)
+        outer.addWidget(card)
+
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
+
+        self.status_label = QLabel()
+        self.stop_button = QPushButton("■ Stop")
+        self.stop_button.setObjectName("stop")
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(self.stop_button)
+        layout.addLayout(status_row)
+
+        self.conversation = ConversationView()
+        layout.addWidget(self.conversation, 1)
+
+        self.preview = ActionPreview()
+        self.approve_button = self.preview.approve_button
+        self.reject_button = self.preview.reject_button
+        layout.addWidget(self.preview)
+
+        self.input = QLineEdit()
+        self.input.setPlaceholderText("اسأل عن شاشتك… / Ask about your screen…")
+        self.mode_button = QPushButton("Agent")
+        self.mode_button.setCheckable(True)
+        self.mode_button.setToolTip("Unchecked: ask about the screen. Checked: agent may act.")
+        self.mic_button = QPushButton("🎤")
+        self.mic_button.setToolTip("Hold to talk")
+        input_row = QHBoxLayout()
+        input_row.addWidget(self.input, 1)
+        input_row.addWidget(self.mode_button)
+        input_row.addWidget(self.mic_button)
+        layout.addLayout(input_row)
+
+    def _wire_signals(self) -> None:
+        self.input.returnPressed.connect(self._submit_text)
+        self.stop_button.clicked.connect(self._send_stop)
+        self.approve_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(True)))
+        self.reject_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(False)))
+        self.mic_button.pressed.connect(self._mic_pressed)
+        self.mic_button.released.connect(self._mic_released)
+
+    def _init_mic(self) -> None:
+        if self._recorder is None:
+            self._disable_mic("Microphone unavailable")
+
+    def _disable_mic(self, reason: str) -> None:
+        self.mic_button.setEnabled(False)
+        self.mic_button.setToolTip(reason)
+        self.conversation.add_line(f"⚠ {reason} / الميكروفون غير متاح", ERROR_COLOR)
+
+    def _place_top_center(self) -> None:
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()
+        self.move(area.x() + (area.width() - self.width()) // 2, area.y() + TOP_MARGIN)
+
+    # ------------------------------------------------------------ public API
+
+    @property
+    def mode(self) -> Mode:
+        return "agent" if self.mode_button.isChecked() else "ask"
+
+    def toggle(self) -> None:
+        self._hidden_for_action = False  # an explicit user toggle supersedes it
+        if self.isVisible():
+            self.hide()
+            return
+        self._place_top_center()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.input.setFocus()
+
+    def hide_for_action(self) -> bool:
+        """Hide the window while the agent acts so it takes no focus or click.
+
+        Returns True if the popup was visible (and is now hidden). Adds nothing to the
+        conversation; an active recording is still cancelled by ``hideEvent``.
+        """
+        if not self.isVisible():
+            return False
+        self._hidden_for_action = True
+        self.hide()
+        return True
+
+    def restore_after_action(self) -> None:
+        """Show the popup again without stealing focus, if ``hide_for_action`` hid it."""
+        if not self._hidden_for_action:
+            return
+        self._hidden_for_action = False
+        if self.isVisible():
+            return
+        self._place_top_center()
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        try:
+            self.show()
+        finally:
+            self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
+
+    def _fit_height(self) -> None:
+        """Grow to fit the preview (or shrink back to the minimum when it hides)."""
+        # Layouts re-measure lazily (queued LayoutRequest) and parents cache child hints;
+        # invalidate bottom-up so the size hint reflects a label just shown or hidden.
+        for layout in (self.preview.layout(), self._card.layout(), self.layout()):
+            layout.invalidate()
+            layout.activate()
+        self.resize(POPUP_WIDTH, max(POPUP_HEIGHT, self.layout().sizeHint().height()))
+
+    def capture_exclusion(self) -> list[Rect]:
+        """Screen rectangles the screen capture must blank out (the popup itself)."""
+        if not self.isVisible():
+            return []
+        g = self.frameGeometry()
+        return [Rect(g.x(), g.y(), g.width(), g.height())]
+
+    # ------------------------------------------------------------ user input
+
+    def _submit_text(self) -> None:
+        text = self.input.text().strip()
+        if not text:
+            return
+        self.input.clear()
+        self.conversation.add_line(text, USER_COLOR)
+        self._send_intent(TextIntent(text, self.mode))
+
+    def _send_stop(self) -> None:
+        self._send_intent(StopIntent())
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
+        if event.key() == Qt.Key.Key_Escape:
+            self._send_stop()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._cancel_recording()
+        super().hideEvent(event)
+
+    # ------------------------------------------------------------ microphone
+
+    # Hotkey push-to-talk (HLD §5.1): the app drives the same recorder as the mic button.
+    @property
+    def is_listening(self) -> bool:
+        return self._recording
+
+    def start_listening(self) -> bool:
+        self._mic_pressed()
+        if self._recording:
+            self._apply_state(AgentState.LISTENING)
+        return self._recording
+
+    def stop_listening(self) -> None:
+        self._mic_released()
+
+    def _mic_pressed(self) -> None:
+        if self._recorder is None or self._recording:
+            return
+        try:
+            self._recorder.start()
+        except Exception as exc:  # noqa: BLE001 - any recorder failure means no mic
+            log.warning("microphone unavailable: %s", exc)
+            self._disable_mic(f"Microphone unavailable: {exc}")
+            return
+        self._recording = True
+
+    def _mic_released(self) -> None:
+        if self._recorder is None or not self._recording:
+            return
+        self._recording = False
+        try:
+            wav = self._recorder.stop()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("recorder stop failed: %s", exc)
+            self.conversation.add_line(f"⚠ Recording failed: {exc}", ERROR_COLOR)
+            return
+        if wav:
+            self._send_intent(AudioIntent(wav, self.mode))
+
+    def _cancel_recording(self) -> None:
+        if self._recorder is None or not self._recording:
+            return
+        self._recording = False
+        try:
+            self._recorder.cancel()
+        except Exception:  # noqa: BLE001
+            log.exception("recorder cancel failed")
+
+    # ------------------------------------------------------------ events
+
+    def _on_event(self, event: AgentEvent) -> None:
+        match event:
+            case StateChanged(state=state):
+                self._apply_state(state)
+            case TranscriptReady(text=text):
+                self.conversation.add_line(f"🎤 {text}", USER_COLOR)
+            case AnswerChunk(text=text):
+                self._chunks_seen = True
+                self.conversation.append_assistant(text)
+            case AnswerDone(text=text):
+                if not self._chunks_seen and text:
+                    self.conversation.add_line(text)
+                self._chunks_seen = False
+                self.conversation.close_assistant()
+            case ActionProposed(step=step, decision=decision, reason=reason, preview_png=png):
+                self.preview.show_proposal(step, decision, reason, png)
+                self._fit_height()
+            case ActionExecuted(step=step, ok=ok, detail=detail):
+                desc = describe_action(step)
+                if ok:
+                    self.conversation.add_line(f"✓ {desc}", OK_COLOR)
+                else:
+                    suffix = f" {detail}" if detail else ""
+                    self.conversation.add_line(f"✗ {desc}{suffix}", ERROR_COLOR)
+            case TaskFinished(reason=reason, summary=summary):
+                color = MUTED_COLOR if reason == "done" else WARN_COLOR
+                line = f"■ {reason}: {summary}" if summary else f"■ {reason}"
+                self.conversation.add_line(line, color)
+                self.preview.hide()
+                self._fit_height()
+            case ErrorEvent(kind=kind, message=message):
+                self.conversation.add_line(f"⚠ {kind}: {message}", ERROR_COLOR)
+
+    def _apply_state(self, state: AgentState) -> None:
+        text, color = _STATE_TEXT[state]
+        self.status_label.setText(f"● {text}")
+        self.status_label.setStyleSheet(f"color: {color}; font-weight: 600;")
+        self.preview.set_approval_enabled(state is AgentState.AWAITING_APPROVAL)

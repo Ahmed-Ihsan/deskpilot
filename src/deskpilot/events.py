@@ -1,0 +1,154 @@
+"""Event bus and the message types exchanged between the core and the UI.
+
+The core never imports Qt. It publishes ``AgentEvent`` objects on the bus and
+receives ``UserIntent`` objects from whatever front end is attached (Qt popup,
+CLI, tests).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Literal, Union
+
+from deskpilot.core.schemas import Step
+
+log = logging.getLogger(__name__)
+
+
+class AgentState(str, Enum):
+    IDLE = "idle"
+    LISTENING = "listening"
+    THINKING = "thinking"
+    ANSWERING = "answering"
+    PROPOSING = "proposing"
+    AWAITING_APPROVAL = "awaiting_approval"
+    ACTING = "acting"
+    VERIFYING = "verifying"
+
+
+class Decision(str, Enum):
+    """Safety policy verdict for one action."""
+
+    AUTO = "auto"
+    CONFIRM = "confirm"
+    DENY = "deny"
+
+
+Mode = Literal["ask", "agent"]
+
+
+# ---------------------------------------------------------------- core → UI
+
+@dataclass(frozen=True)
+class StateChanged:
+    state: AgentState
+
+
+@dataclass(frozen=True)
+class TranscriptReady:
+    """Intent text understood from the user's voice (shown so the user can check it)."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class AnswerChunk:
+    text: str
+
+
+@dataclass(frozen=True)
+class AnswerDone:
+    text: str
+
+
+@dataclass(frozen=True)
+class ActionProposed:
+    step: Step
+    decision: Decision
+    reason: str
+    # Target in screen (stream logical) coordinates, for drawing the click point.
+    screen_xy: tuple[int, int] | None = None
+    # PNG crop of the sent frame around the target with a marker (None if no point).
+    preview_png: bytes | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class ActionExecuted:
+    step: Step
+    ok: bool
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class TaskFinished:
+    reason: Literal["done", "ask_user", "rejected", "stopped", "limit", "error"]
+    summary: str
+
+
+@dataclass(frozen=True)
+class ErrorEvent:
+    kind: Literal["ollama_down", "model_missing", "portal_denied", "mic_unavailable", "model_output", "other"]
+    message: str
+
+
+AgentEvent = Union[
+    StateChanged, TranscriptReady, AnswerChunk, AnswerDone,
+    ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
+]
+
+
+# ---------------------------------------------------------------- UI → core
+
+@dataclass(frozen=True)
+class TextIntent:
+    text: str
+    mode: Mode = "ask"
+
+
+@dataclass(frozen=True)
+class AudioIntent:
+    wav: bytes = field(repr=False)
+    mode: Mode = "ask"
+
+
+@dataclass(frozen=True)
+class ApprovalIntent:
+    approved: bool
+
+
+@dataclass(frozen=True)
+class StopIntent:
+    """Kill switch."""
+
+
+UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent]
+
+
+# ---------------------------------------------------------------- bus
+
+Listener = Callable[[AgentEvent], None]
+
+
+class EventBus:
+    """Synchronous fan-out of ``AgentEvent`` to listeners.
+
+    Listeners must be fast and non-blocking (the Qt popup only queues UI updates).
+    A failing listener is logged and never breaks the publisher.
+    """
+
+    def __init__(self) -> None:
+        self._listeners: list[Listener] = []
+
+    def subscribe(self, listener: Listener) -> Callable[[], None]:
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    def publish(self, event: AgentEvent) -> None:
+        for listener in list(self._listeners):
+            try:
+                listener(event)
+            except Exception:  # noqa: BLE001 - a UI bug must not kill the agent
+                log.exception("event listener failed for %r", type(event).__name__)

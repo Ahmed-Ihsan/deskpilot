@@ -1,0 +1,354 @@
+"""Ollama model gateway (HLD §4.6): the only place that talks to the model.
+
+Only a local Ollama is allowed (HLD S6). Every chat request carries
+``num_ctx``, ``keep_alive`` and ``think: false``; non-stream calls get one
+transport retry; agent steps get one schema-correction retry.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import time
+from collections.abc import AsyncIterator
+from types import TracebackType
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+from pydantic import ValidationError
+
+from deskpilot.core.ports import (
+    InvalidModelOutput,
+    Message,
+    ModelError,
+    ModelMissing,
+    OllamaUnavailable,
+)
+from deskpilot.core.prompts import TRANSCRIBE_PROMPT, build_transcribe_messages
+from deskpilot.core.schemas import Step, step_json_schema
+
+log = logging.getLogger(__name__)
+
+LOCAL_HOSTNAMES: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+# ReadError/RemoteProtocolError: a kept-alive connection closed by the server; safe to retry once.
+_TRANSPORT_ERRORS = (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError)
+_MAX_ERROR_CHARS = 200
+
+
+def adapt_coordinates(model: str, step: Step, image_size: tuple[int, int]) -> Step:
+    """Return a copy of ``step`` with x/y in the sent image's pixels (HLD §4.6)."""
+    action = step.action
+    width, height = image_size
+    box = _box_center(action.box_2d)
+    if box is not None:
+        # box_2d is [ymin, xmin, ymax, xmax] on a 0-1000 grid; measured ~2.5x more
+        # accurate than asking gemma4 for pixel x/y directly (45px vs 112px mean error).
+        x, y = round(box[0] / 1000 * width), round(box[1] / 1000 * height)
+    elif action.x is None or action.y is None:
+        return step.model_copy(deep=True)
+    else:
+        x, y = action.x, action.y
+    if box is None and "qwen" in model.lower() and x <= 1000 and y <= 1000:
+        x = round(x / 1000 * width)
+        y = round(y / 1000 * height)
+    x = max(0, min(x, width - 1))
+    y = max(0, min(y, height - 1))
+    return step.model_copy(update={"action": action.model_copy(update={"x": x, "y": y})}, deep=True)
+
+
+def _box_center(box: list[int] | None) -> tuple[float, float] | None:
+    """Center (x, y) on the 0-1000 grid of a [ymin, xmin, ymax, xmax] box, or None if unusable."""
+    if not box or len(box) != 4:
+        return None
+    y0, x0, y1, x1 = (max(0, min(1000, v)) for v in box)
+    if y1 < y0 or x1 < x0:
+        return None
+    return (x0 + x1) / 2, (y0 + y1) / 2
+
+
+def _validate_host(host: str) -> None:
+    hostname = urlparse(host).hostname
+    if hostname not in LOCAL_HOSTNAMES:
+        raise ValueError(f"Only a local Ollama is allowed (127.0.0.1/localhost/::1), got {host!r}")
+
+
+def _short_validation_error(exc: ValidationError) -> str:
+    first = exc.errors()[0] if exc.errors() else {}
+    loc = ".".join(str(part) for part in first.get("loc", ()))
+    text = f"{loc}: {first.get('msg', 'invalid')}" if loc else str(first.get("msg", "invalid"))
+    return text[:_MAX_ERROR_CHARS]
+
+
+def _message_content(data: dict[str, Any]) -> str:
+    message = data.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    return content if isinstance(content, str) else ""
+
+
+def _raise_for_status(status: int, body: str, model: str) -> None:
+    if status < 400:
+        return
+    if status == 404:
+        raise ModelMissing(f"Model '{model}' not found. Run: ollama pull {model}")
+    raise ModelError(f"Ollama returned HTTP {status}: {body}")
+
+
+class OllamaGateway:
+    """ModelClient implementation backed by a local Ollama server."""
+
+    def __init__(
+        self,
+        *,
+        model: str = "gemma4:e4b",
+        host: str = "http://127.0.0.1:11434",
+        num_ctx: int = 8192,
+        keep_alive: str = "15m",
+        temperature_agent: float = 0.1,
+        temperature_chat: float = 0.2,
+        timeout_s: float = 60.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        _validate_host(host)
+        self.model = model
+        self._host = host
+        self._num_ctx = num_ctx
+        self._keep_alive = keep_alive
+        self._temperature_agent = temperature_agent
+        self._temperature_chat = temperature_chat
+        self._capabilities: list[str] | None = None
+        self._client = httpx.AsyncClient(base_url=host, timeout=timeout_s, transport=transport)
+
+    # --- lifecycle -------------------------------------------------------
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+    async def __aenter__(self) -> OllamaGateway:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        await self.aclose()
+
+    # --- low-level transport ---------------------------------------------
+
+    def _unavailable(self) -> OllamaUnavailable:
+        return OllamaUnavailable(f"Ollama is not running at {self._host}")
+
+    async def _post(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        """POST with one retry on timeout/connect failure; maps HTTP errors."""
+        for attempt in (1, 2):
+            try:
+                response = await self._client.post(path, json=body)
+            except _TRANSPORT_ERRORS as exc:
+                log.warning("Ollama POST %s failed (attempt %d/2): %s", path, attempt, exc)
+                if attempt == 1:
+                    continue
+                raise self._transport_failure(exc) from exc
+            _raise_for_status(response.status_code, response.text, self.model)
+            return response
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _transport_failure(self, exc: Exception) -> ModelError:
+        if isinstance(exc, httpx.ConnectError):
+            return self._unavailable()
+        return ModelError(f"Ollama request timed out: {exc!r}")
+
+    async def _post_json(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        response = await self._post(path, body)
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ModelError(f"Ollama returned a non-JSON response from {path}") from exc
+        if not isinstance(data, dict):
+            raise ModelError(f"Unexpected response shape from {path}")
+        if data.get("error"):
+            raise ModelError(str(data["error"]))
+        return data
+
+    def _chat_body(
+        self,
+        messages: list[Message],
+        *,
+        temperature: float,
+        stream: bool,
+        response_format: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "stream": stream,
+            "think": False,
+            "keep_alive": self._keep_alive,
+            "options": {"num_ctx": self._num_ctx, "temperature": temperature},
+        }
+        if response_format is not None:
+            body["format"] = response_format
+        return body
+
+    # --- health / capabilities -------------------------------------------
+
+    async def health(self) -> None:
+        await self._check_version()
+        await self._load_capabilities()
+
+    async def _check_version(self) -> None:
+        try:
+            response = await self._client.get("/api/version")
+        except _TRANSPORT_ERRORS as exc:
+            raise self._unavailable() from exc
+        if response.status_code >= 400:
+            raise ModelError(f"Ollama returned HTTP {response.status_code}: {response.text}")
+
+    async def _load_capabilities(self) -> list[str]:
+        try:
+            response = await self._client.post("/api/show", json={"model": self.model})
+        except _TRANSPORT_ERRORS as exc:
+            raise self._transport_failure(exc) from exc
+        _raise_for_status(response.status_code, response.text, self.model)
+        caps = response.json().get("capabilities") or []
+        self._capabilities = [str(cap) for cap in caps]
+        return self._capabilities
+
+    async def capabilities(self) -> list[str]:
+        if self._capabilities is None:
+            await self._load_capabilities()
+        assert self._capabilities is not None
+        return self._capabilities
+
+    async def supports_audio(self) -> bool:
+        return "audio" in await self.capabilities()
+
+    # --- model residency -------------------------------------------------
+
+    async def preload(self) -> None:
+        await self._post_json("/api/chat", self._residency_body(self._keep_alive))
+
+    async def unload(self) -> None:
+        await self._post_json("/api/chat", self._residency_body(0))
+
+    def _residency_body(self, keep_alive: str | int) -> dict[str, Any]:
+        return {"model": self.model, "messages": [], "keep_alive": keep_alive, "stream": False}
+
+    # --- voice call 1 ----------------------------------------------------
+
+    async def transcribe(self, wav: bytes) -> str:
+        if not await self.supports_audio():
+            raise ModelError("model has no audio capability")
+        body = self._chat_body(build_transcribe_messages(wav), temperature=0.0, stream=False)
+        started = time.monotonic()
+        data = await self._post_json("/api/chat", body)
+        text = _message_content(data).strip()
+        log.info("transcribed %d audio bytes in %.2fs", len(wav), time.monotonic() - started)
+        if not text:
+            raise ModelError("model returned an empty transcription")
+        return text
+
+    # --- plain chat ------------------------------------------------------
+
+    async def chat_stream(self, messages: list[Message]) -> AsyncIterator[str]:
+        body = self._chat_body(messages, temperature=self._temperature_chat, stream=True)
+        for attempt in (1, 2):
+            yielded = False
+            try:
+                async with self._client.stream("POST", "/api/chat", json=body) as response:
+                    if response.status_code >= 400:
+                        await response.aread()
+                        _raise_for_status(response.status_code, response.text, self.model)
+                    async for line in response.aiter_lines():
+                        chunk, done = self._parse_stream_line(line)
+                        if chunk:
+                            yielded = True
+                            yield chunk
+                        if done:
+                            return
+                return
+            except _TRANSPORT_ERRORS as exc:
+                log.warning("Ollama chat stream failed (attempt %d/2): %s", attempt, exc)
+                if attempt == 1 and not yielded:
+                    continue
+                raise self._transport_failure(exc) from exc
+
+    @staticmethod
+    def _parse_stream_line(line: str) -> tuple[str, bool]:
+        if not line.strip():
+            return "", False
+        try:
+            data = json.loads(line)
+        except ValueError as exc:
+            raise ModelError("Ollama sent a malformed stream line") from exc
+        if data.get("error"):
+            raise ModelError(str(data["error"]))
+        return _message_content(data), bool(data.get("done"))
+
+    # --- agent step ------------------------------------------------------
+
+    async def plan_step(self, messages: list[Message], image_size: tuple[int, int]) -> Step:
+        schema = step_json_schema()
+        raw = await self._request_step(messages, schema)
+        try:
+            step = Step.model_validate_json(raw)
+        except ValidationError as first_error:
+            log.warning("invalid step JSON, retrying once: %s", _short_validation_error(first_error))
+            retry_messages = [*messages, *self._correction(raw, first_error)]
+            raw = await self._request_step(retry_messages, schema)
+            try:
+                step = Step.model_validate_json(raw)
+            except ValidationError as second_error:
+                raise InvalidModelOutput(
+                    f"Model returned an invalid step twice: {_short_validation_error(second_error)}"
+                ) from second_error
+        return adapt_coordinates(self.model, step, image_size)
+
+    async def read_target(self, marked_png: bytes) -> str:
+        """Text under the red marker of a crop, for the safety policy (HLD §4.8)."""
+        schema = {
+            "type": "object",
+            "properties": {"text": {"type": "string"}, "password_field": {"type": "boolean"}},
+            "required": ["text", "password_field"],
+        }
+        message: Message = {
+            "role": "user",
+            "content": (
+                "This is a small crop of a screen. A red ring marks one point. Reply with JSON: "
+                '"text" = the visible label or text of the UI element under the ring (exactly as '
+                'shown, "" if none); "password_field" = true only if that element is a password input.'
+            ),
+            "images": [base64.b64encode(marked_png).decode("ascii")],
+        }
+        body = self._chat_body([message], temperature=0.0, stream=False, response_format=schema)
+        data = await self._post_json("/api/chat", body)
+        try:
+            parsed = json.loads(_message_content(data))
+        except ValueError:
+            return ""
+        text = str(parsed.get("text") or "").strip()[:120]
+        return f"password field: {text}" if parsed.get("password_field") else text
+
+    async def _request_step(self, messages: list[Message], schema: dict[str, Any]) -> str:
+        body = self._chat_body(
+            messages, temperature=self._temperature_agent, stream=False, response_format=schema
+        )
+        data = await self._post_json("/api/chat", body)
+        return _message_content(data)
+
+    @staticmethod
+    def _correction(raw: str, error: ValidationError) -> list[Message]:
+        return [
+            {"role": "assistant", "content": raw},
+            {
+                "role": "user",
+                "content": (
+                    "Your last reply was not valid JSON for the required schema "
+                    f"({_short_validation_error(error)}). Reply again with only the JSON object."
+                ),
+            },
+        ]

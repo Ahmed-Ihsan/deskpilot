@@ -1,0 +1,116 @@
+"""Panel that previews the action the agent proposes, with Approve / Reject."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from deskpilot.core.schemas import Step
+from deskpilot.events import Decision
+
+from .bidi import text_direction
+
+_MAX_TEXT = 80
+PREVIEW_MAX_SIZE = QSize(320, 200)
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= _MAX_TEXT else text[: _MAX_TEXT - 1] + "…"
+
+
+def describe_action(step: Step) -> str:
+    """Short human-readable description of a step's action."""
+    a = step.action
+    kind = a.type
+    if kind in ("click", "double_click", "right_click"):
+        return f"{kind} ({a.x}, {a.y})"
+    if kind == "type":
+        typed = f'type "{_clip(a.text or "")}"'
+        if a.x is not None and a.y is not None:
+            # A typed action with a target clicks the field first.
+            return f"click ({a.x}, {a.y}) → {typed}"
+        return typed
+    if kind == "key":
+        return f"key {a.keys or ''}".rstrip()
+    if kind == "scroll":
+        return f"scroll {a.direction or ''}".rstrip()
+    if kind == "open_app":
+        return f"open_app {a.app or ''}".rstrip()
+    if kind in ("answer", "ask_user", "done") and a.text:
+        return f'{kind} "{_clip(a.text)}"'
+    return kind
+
+
+class ActionPreview(QFrame):
+    """Shows thought / action / decision. Hidden until an action is proposed."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("preview")
+        self.thought_label = QLabel()
+        self.action_label = QLabel()
+        self.decision_label = QLabel()
+        self.preview_image = QLabel()
+        self.preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_image.hide()
+        self.action_label.setObjectName("previewAction")
+        self.decision_label.setObjectName("previewDecision")
+        for label in (self.thought_label, self.action_label, self.decision_label):
+            label.setWordWrap(True)
+
+        self.approve_button = QPushButton("✓ موافقة")
+        self.approve_button.setObjectName("approve")
+        self.reject_button = QPushButton("✗ رفض")
+        self.reject_button.setObjectName("reject")
+        self.set_approval_enabled(False)
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.approve_button)
+        buttons.addWidget(self.reject_button)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setSpacing(4)
+        layout.addWidget(self.thought_label)
+        layout.addWidget(self.action_label)
+        layout.addWidget(self.preview_image, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.decision_label)
+        layout.addLayout(buttons)
+        self.hide()
+
+    def show_proposal(
+        self,
+        step: Step,
+        decision: Decision,
+        reason: str,
+        preview_png: bytes | None = None,
+    ) -> None:
+        self.thought_label.setText(step.thought)
+        self.thought_label.setLayoutDirection(text_direction(step.thought))
+        self.action_label.setText(describe_action(step))
+        text = f"{decision.value}: {reason}" if reason else decision.value
+        self.decision_label.setText(text)
+        self.decision_label.setLayoutDirection(text_direction(reason))
+        self._set_image(preview_png)
+        self.show()
+
+    def _set_image(self, png: bytes | None) -> None:
+        """Show the click-target crop scaled to fit; hide the label if absent or corrupt."""
+        pixmap = QPixmap()
+        if not png or not pixmap.loadFromData(png) or pixmap.isNull():
+            self.preview_image.clear()
+            self.preview_image.hide()
+            return
+        if pixmap.width() > PREVIEW_MAX_SIZE.width() or pixmap.height() > PREVIEW_MAX_SIZE.height():
+            pixmap = pixmap.scaled(
+                PREVIEW_MAX_SIZE,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        self.preview_image.setPixmap(pixmap)
+        self.preview_image.show()
+
+    def set_approval_enabled(self, enabled: bool) -> None:
+        self.approve_button.setEnabled(enabled)
+        self.reject_button.setEnabled(enabled)

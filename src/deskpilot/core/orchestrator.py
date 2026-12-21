@@ -1,0 +1,625 @@
+"""Agent orchestrator: the state machine plus the Observe -> Plan -> Act -> Verify loop.
+
+HLD §4.7 (state machine and loop), §4.8 (policy gate), §5 (data flow), §8 (errors).
+
+The orchestrator is driven by ``UserIntent`` objects (``handle``) and reports
+everything through the ``EventBus``. It never imports Qt and never touches the
+real platform: capture and input arrive through the ``ScreenSource`` /
+``InputSink`` interfaces, the model through ``ModelClient``.
+
+Audit records are plain text/JSON; images and audio never go into them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from deskpilot.core.coords import (
+    frame_to_png_b64,
+    frames_differ,
+    image_to_logical,
+    point_preview,
+    prepare_frame,
+)
+from deskpilot.core.policy import SafetyPolicy, Verdict
+from deskpilot.core.ports import (
+    AuditSink,
+    InvalidModelOutput,
+    Message,
+    ModelClient,
+    ModelError,
+    ModelMissing,
+    OllamaUnavailable,
+)
+from deskpilot.core.prompts import StepRecord, build_agent_messages, build_ask_messages
+from deskpilot.core.schemas import POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
+from deskpilot.events import (
+    ActionExecuted,
+    ActionProposed,
+    AgentState,
+    AnswerChunk,
+    AnswerDone,
+    ApprovalIntent,
+    AudioIntent,
+    Decision,
+    ErrorEvent,
+    EventBus,
+    StateChanged,
+    StopIntent,
+    TaskFinished,
+    TextIntent,
+    TranscriptReady,
+    UserIntent,
+)
+from deskpilot.platform.base import (
+    Frame,
+    InputSink,
+    PermissionDenied,
+    PlatformError,
+    Rect,
+    ScreenSource,
+    WindowInfo,
+    WindowSource,
+)
+
+log = logging.getLogger(__name__)
+
+#: Actions whose effect should be visible on screen; no change means they probably did nothing.
+_SCREEN_CHANGING_ACTIONS: frozenset[str] = frozenset(
+    {"click", "double_click", "right_click", "type", "key", "open_app"}
+)
+
+_MSG_BUSY = "busy: a task is already running; stop it first"
+_MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission"
+_MSG_BAD_AUDIO = "could not understand the audio"
+_MSG_BAD_STEP = "The model did not return a valid step"
+
+Sleep = Callable[[float], Awaitable[None]]
+
+
+@dataclass
+class LoopLimits:
+    max_steps: int = 25
+    max_seconds: float = 300
+    max_failures: int = 3
+    history_steps: int = 6
+    verify_retries: int = 2
+    settle_ms: int = 500
+    #: after open_app, keep looking this long for the new window before calling it unchanged
+    app_start_ms: int = 4000
+    max_side: int = 1280
+    wait_seconds: float = 1.0
+
+
+@dataclass
+class _AgentRun:
+    """Mutable state of one agent task."""
+
+    goal: str
+    started: float
+    steps: list[StepRecord] = field(default_factory=list)
+    failures: int = 0
+    unchanged: int = 0
+    last_action: Action | None = None
+    frame: Frame | None = None
+
+
+def error_event_for(exc: Exception) -> ErrorEvent:
+    """Map a failure to the event the UI shows (HLD §8)."""
+    message = str(exc) or type(exc).__name__
+    if isinstance(exc, OllamaUnavailable):
+        return ErrorEvent("ollama_down", message)
+    if isinstance(exc, ModelMissing):
+        return ErrorEvent("model_missing", message)
+    if isinstance(exc, InvalidModelOutput):
+        return ErrorEvent("model_output", message)
+    if isinstance(exc, PermissionDenied):
+        return ErrorEvent("portal_denied", message)
+    return ErrorEvent("other", message)
+
+
+class Orchestrator:
+    def __init__(
+        self,
+        bus: EventBus,
+        model: ModelClient,
+        policy: SafetyPolicy,
+        audit: AuditSink,
+        screen: ScreenSource | None = None,
+        input_sink: InputSink | None = None,
+        limits: LoopLimits | None = None,
+        exclusion: Callable[[], list[Rect]] = lambda: [],
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Sleep = asyncio.sleep,
+        before_act: Callable[[], Awaitable[None]] | None = None,
+        after_act: Callable[[], Awaitable[None]] | None = None,
+        ensure_platform: Callable[[], Awaitable[None]] | None = None,
+        windows: WindowSource | None = None,
+    ) -> None:
+        self._bus = bus
+        self._model = model
+        self._policy = policy
+        self._audit_sink = audit
+        self._screen = screen
+        self._input = input_sink
+        self._windows = windows
+        self._limits = limits if limits is not None else LoopLimits()
+        self._exclusion = exclusion
+        self._clock = clock
+        self._sleep = sleep
+        # UI hooks around each action: hide our popup so it neither keeps keyboard focus
+        # nor receives the click, then bring it back (HLD §4.1).
+        self._before_act = before_act
+        self._after_act = after_act
+        # Lazily (re-)request the portal permission for agent mode (HLD §8).
+        self._ensure_platform = ensure_platform
+
+        self._state = AgentState.IDLE
+        self._task: asyncio.Task[None] | None = None
+        self._approval: asyncio.Future[bool] | None = None
+        self._history: list[tuple[str, str]] = []
+        # True while no task is in flight; _finish() fires only once per task.
+        self._finished = True
+
+    # ------------------------------------------------------------ public API
+
+    @property
+    def state(self) -> AgentState:
+        return self._state
+
+    async def handle(self, intent: UserIntent) -> None:
+        if isinstance(intent, StopIntent):
+            await self.stop()
+        elif isinstance(intent, ApprovalIntent):
+            self._resolve_approval(intent.approved)
+        elif isinstance(intent, (TextIntent, AudioIntent)):
+            self._start_task(intent)
+        else:
+            log.warning("ignoring unknown intent %r", type(intent).__name__)
+
+    async def stop(self) -> None:
+        """Kill switch: reject a pending approval, cancel the running task, end IDLE."""
+        self._resolve_approval(False)
+        task = self._task
+        if task is not None and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        if not self._finished:
+            # The task was cancelled before it ever ran, so its handler never fired.
+            self._finish("stopped", "Stopped")
+        self._set_state(AgentState.IDLE)
+
+    def attach_platform(self, screen: ScreenSource | None, input_sink: InputSink | None) -> None:
+        """Attach capture/input once the portal permission is granted (they start as None)."""
+        self._screen = screen
+        self._input = input_sink
+
+    async def wait_idle(self) -> None:
+        task = self._task
+        if task is not None:
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    async def preload(self) -> None:
+        try:
+            await self._model.preload()
+        except ModelError as exc:
+            self._publish(error_event_for(exc))
+        except Exception as exc:  # noqa: BLE001 - preload is best effort and must not raise
+            log.exception("model preload failed")
+            self._publish(ErrorEvent("other", str(exc) or type(exc).__name__))
+
+    # --------------------------------------------------------- intent helpers
+
+    def _start_task(self, intent: TextIntent | AudioIntent) -> None:
+        if self._task is not None and not self._task.done():
+            self._publish(ErrorEvent("other", _MSG_BUSY))
+            return
+        self._finished = False
+        self._task = asyncio.create_task(self._run(intent))
+
+    def _resolve_approval(self, approved: bool) -> None:
+        future = self._approval
+        if future is not None and not future.done():
+            future.set_result(approved)
+
+    # ------------------------------------------------------------- task shell
+
+    async def _run(self, intent: TextIntent | AudioIntent) -> None:
+        try:
+            text = await self._resolve_text(intent)
+            if text is None:
+                return
+            if intent.mode == "agent":
+                await self._run_agent(text)
+            else:
+                await self._run_ask(text)
+        except asyncio.CancelledError:
+            self._finish("stopped", "Stopped")
+            raise
+        except Exception as exc:  # noqa: BLE001 - every failure must end the task cleanly
+            self._report_failure(exc)
+        finally:
+            self._finished = True
+            self._set_state(AgentState.IDLE)
+
+    def _report_failure(self, exc: Exception) -> None:
+        if not isinstance(exc, (ModelError, PlatformError)):
+            log.exception("unexpected error in task")
+        self._publish(error_event_for(exc))
+        self._finish("error", str(exc) or type(exc).__name__)
+
+    async def _resolve_text(self, intent: TextIntent | AudioIntent) -> str | None:
+        """Return the user's request as text; ``None`` means the task already finished."""
+        if isinstance(intent, TextIntent):
+            return intent.text
+        self._set_state(AgentState.THINKING)
+        text = (await self._model.transcribe(intent.wav)).strip()
+        if not text:
+            self._publish(ErrorEvent("other", _MSG_BAD_AUDIO))
+            self._finish("error", _MSG_BAD_AUDIO)
+            return None
+        self._publish(TranscriptReady(text))
+        return text
+
+    # -------------------------------------------------------------- ask mode
+
+    async def _run_ask(self, text: str) -> None:
+        self._set_state(AgentState.THINKING)
+        frame = await self._try_grab_frame()
+        messages = build_ask_messages(
+            text,
+            frame_to_png_b64(frame) if frame is not None else None,
+            frame.size if frame is not None else None,
+            history=self._history,
+            max_history=self._limits.history_steps,
+        )
+        answer = await self._stream_answer(messages)
+        self._publish(AnswerDone(answer))
+        self._remember(text, answer)
+
+    async def _try_grab_frame(self) -> Frame | None:
+        """Grab a frame for ask mode; fall back to text-only if capture is unavailable."""
+        if self._screen is None:
+            return None
+        try:
+            return await self._grab_frame()
+        except PlatformError as exc:
+            log.warning("screen capture failed, answering text-only: %s", exc)
+            return None
+
+    async def _stream_answer(self, messages: list[Message]) -> str:
+        parts: list[str] = []
+        async for chunk in self._model.chat_stream(messages):
+            if not parts:
+                self._set_state(AgentState.ANSWERING)
+            parts.append(chunk)
+            self._publish(AnswerChunk(chunk))
+        return "".join(parts)
+
+    def _remember(self, question: str, answer: str) -> None:
+        self._history.append((question, answer))
+        keep = max(self._limits.history_steps, 0)
+        self._history = self._history[-keep:] if keep else []
+
+    # ------------------------------------------------------------ agent loop
+
+    async def _run_agent(self, goal: str) -> None:
+        if (self._screen is None or self._input is None) and self._ensure_platform is not None:
+            await self._ensure_platform()
+        if self._screen is None or self._input is None:
+            self._publish(ErrorEvent("portal_denied", _MSG_NEED_PERMISSION))
+            self._finish("error", _MSG_NEED_PERMISSION)
+            return
+        run = _AgentRun(goal=goal, started=self._clock())
+        for n in range(1, self._limits.max_steps + 1):
+            await self._agent_step(run, n)
+            if self._finished:
+                return
+        self._finish("limit", "step limit reached")
+
+    async def _agent_step(self, run: _AgentRun, n: int) -> None:
+        """One Observe -> Plan -> (approve) -> Act -> Verify round. Calls _finish to end the task."""
+        if self._clock() - run.started > self._limits.max_seconds:
+            self._finish("limit", "time limit reached")
+            return
+        self._set_state(AgentState.THINKING)
+        frame = await self._observe(run)
+        step = await self._plan(run, frame)
+        if step is None:
+            return
+        self._set_state(AgentState.PROPOSING)
+        if step.action.type in TERMINAL_ACTIONS:
+            self._finish_terminal(step)
+            return
+        verdict = await self._propose(run, n, frame, step)
+        if not await self._authorize(run, n, step, verdict):
+            return
+        if not await self._act(run, n, frame, step, verdict):
+            return
+        await self._verify(run, step, frame)
+
+    async def _observe(self, run: _AgentRun) -> Frame:
+        if run.frame is None:
+            run.frame = await self._grab_frame()
+        return run.frame
+
+    async def _plan(self, run: _AgentRun, frame: Frame) -> Step | None:
+        messages = build_agent_messages(
+            run.goal,
+            run.steps,
+            frame_to_png_b64(frame),
+            frame.size,
+            self._limits.history_steps,
+        )
+        try:
+            return await self._model.plan_step(messages, frame.size)
+        except InvalidModelOutput as exc:
+            self._publish(ErrorEvent("model_output", str(exc) or _MSG_BAD_STEP))
+            self._finish("ask_user", _MSG_BAD_STEP)
+            return None
+
+    def _finish_terminal(self, step: Step) -> None:
+        action = step.action
+        text = action.text or ""
+        if action.type == "answer":
+            self._publish(AnswerDone(text))
+            self._finish("done", text)
+        elif action.type == "done":
+            self._finish("done", text or "Done")
+        else:
+            self._finish("ask_user", text)
+
+    # -- propose / authorize
+
+    async def _propose(self, run: _AgentRun, n: int, frame: Frame, step: Step) -> Verdict:
+        preview = self._preview(frame, step)
+        target_text = await self._read_target(preview)
+        window = await self._active_window()
+        verdict = self._policy.evaluate(
+            step,
+            last_action=run.last_action,
+            target_text=target_text,
+            window_title=window.title if window else None,
+            window_app=window.app if window else None,
+        )
+        screen_xy = self._screen_xy(frame, step)
+        self._publish(ActionProposed(step, verdict.decision, verdict.reason, screen_xy, preview))
+        self._write_audit(
+            "proposed", run, n, step, verdict,
+            target_text=target_text, window=f"{window.app}: {window.title}" if window else None,
+        )
+        return verdict
+
+    async def _active_window(self) -> WindowInfo | None:
+        if self._windows is None:
+            return None
+        try:
+            return await self._windows.active_window()
+        except Exception:  # noqa: BLE001 - unknown window, the other rules still apply
+            log.exception("could not read the active window")
+            return None
+
+    async def _read_target(self, preview: bytes | None) -> str | None:
+        """Ask the model what is under the point, so text-based policy rules can fire."""
+        reader = getattr(self._model, "read_target", None)
+        if preview is None or reader is None:
+            return None
+        try:
+            return await reader(preview)
+        except ModelError as exc:
+            log.warning("could not read the click target: %s", exc)
+            return None
+
+    @staticmethod
+    def _preview(frame: Frame, step: Step) -> bytes | None:
+        """Crop of the sent frame with the target marked, so approval is an informed choice."""
+        action = step.action
+        if action.x is None or action.y is None or action.type not in (*POINTER_ACTIONS, "type"):
+            return None
+        try:
+            return point_preview(frame, action.x, action.y)
+        except Exception:  # noqa: BLE001 - a preview must never block the step
+            log.exception("could not render the click preview")
+            return None
+
+    @staticmethod
+    def _logical_point(frame: Frame, step: Step) -> tuple[float, float] | None:
+        action = step.action
+        if action.x is None or action.y is None:
+            return None
+        return image_to_logical(frame, action.x, action.y)
+
+    def _screen_xy(self, frame: Frame, step: Step) -> tuple[int, int] | None:
+        if step.action.type not in POINTER_ACTIONS:
+            return None
+        point = self._logical_point(frame, step)
+        if point is None:
+            return None
+        return round(point[0]), round(point[1])
+
+    async def _authorize(self, run: _AgentRun, n: int, step: Step, verdict: Verdict) -> bool:
+        """Apply the policy verdict. Returns True when the step may run."""
+        if verdict.decision is Decision.AUTO:
+            return True
+        if verdict.decision is Decision.DENY:
+            self._write_audit("denied", run, n, step, verdict)
+            self._finish(
+                "ask_user",
+                f"I can't do this step myself ({verdict.reason}). Please do it yourself.",
+            )
+            return False
+        if await self._await_approval():
+            return True
+        self._write_audit("rejected", run, n, step, verdict)
+        self._finish("rejected", "Step rejected")
+        return False
+
+    async def _await_approval(self) -> bool:
+        future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        self._approval = future
+        self._set_state(AgentState.AWAITING_APPROVAL)
+        try:
+            return await future
+        finally:
+            self._approval = None
+
+    # -- act
+
+    async def _act(self, run: _AgentRun, n: int, frame: Frame, step: Step, verdict: Verdict) -> bool:
+        """Execute the step. Returns False when it failed (frame is dropped, failure counted)."""
+        self._set_state(AgentState.ACTING)
+        try:
+            self._check_not_on_own_window(frame, step)
+            if self._before_act is not None:
+                await self._before_act()
+            try:
+                await self._execute(frame, step)
+            finally:
+                if self._after_act is not None:
+                    await self._after_act()
+        except (PlatformError, OSError) as exc:
+            self._on_action_failed(run, n, step, verdict, exc)
+            return False
+        self._publish(ActionExecuted(step, True))
+        self._write_audit("executed", run, n, step, verdict, ok=True)
+        run.failures = 0
+        run.last_action = step.action
+        return True
+
+    def _on_action_failed(
+        self, run: _AgentRun, n: int, step: Step, verdict: Verdict, exc: Exception
+    ) -> None:
+        detail = str(exc) or type(exc).__name__
+        run.failures += 1
+        run.frame = None
+        run.steps.append(StepRecord(step, f"failed: {detail}"))
+        self._publish(ActionExecuted(step, False, detail))
+        self._write_audit("executed", run, n, step, verdict, ok=False, error=detail)
+        if run.failures >= self._limits.max_failures:
+            self._finish("error", "too many failed steps")
+
+    def _check_not_on_own_window(self, frame: Frame, step: Step) -> None:
+        """Never click on DeskPilot itself: the model saw that area blacked out."""
+        point = self._logical_point(frame, step)
+        if point is None:
+            return
+        x, y = point
+        for rect in self._exclusion():
+            if rect.x <= x < rect.x + rect.w and rect.y <= y < rect.y + rect.h:
+                raise PlatformError("the target is under the DeskPilot window")
+
+    async def _execute(self, frame: Frame, step: Step) -> None:
+        sink = self._require_input()
+        action = step.action
+        kind = action.type
+        point = self._logical_point(frame, step)
+        if kind in POINTER_ACTIONS:
+            x, y = self._require_point(point, kind)
+            button = "right" if kind == "right_click" else "left"
+            await sink.click(x, y, button, 2 if kind == "double_click" else 1)
+        elif kind == "type":
+            if point is not None:  # focus the field the model pointed at before typing
+                await sink.click(*point, "left", 1)
+            await sink.type_text(action.text or "")
+        elif kind == "key":
+            await sink.key(action.keys or "")
+        elif kind == "scroll":
+            await sink.scroll(action.direction or "down", *(point or (None, None)))
+        elif kind == "open_app":
+            await sink.open_app(action.app or "")
+        elif kind == "wait":
+            await self._sleep(self._limits.wait_seconds)
+        else:
+            raise PlatformError(f"unsupported action {kind!r}")
+
+    @staticmethod
+    def _require_point(point: tuple[float, float] | None, kind: str) -> tuple[float, float]:
+        if point is None:
+            raise PlatformError(f"{kind} without coordinates")
+        return point
+
+    def _require_input(self) -> InputSink:
+        if self._input is None:
+            raise PlatformError("no input sink available")
+        return self._input
+
+    # -- verify
+
+    async def _verify(self, run: _AgentRun, step: Step, before: Frame) -> None:
+        self._set_state(AgentState.VERIFYING)
+        await self._sleep(self._limits.settle_ms / 1000)
+        after = await self._grab_frame()
+        if step.action.type == "open_app":
+            waited = self._limits.settle_ms
+            while not frames_differ(before, after) and waited < self._limits.app_start_ms:
+                await self._sleep(self._limits.settle_ms / 1000)
+                waited += self._limits.settle_ms
+                after = await self._grab_frame()
+        outcome = self._judge_outcome(run, step, before, after)
+        run.steps.append(StepRecord(step, outcome))
+        run.frame = after
+        if run.unchanged > self._limits.verify_retries:
+            self._finish("ask_user", "The screen did not change after the action")
+
+    @staticmethod
+    def _judge_outcome(run: _AgentRun, step: Step, before: Frame, after: Frame) -> str:
+        if step.action.type in _SCREEN_CHANGING_ACTIONS and not frames_differ(before, after):
+            run.unchanged += 1
+            return "ok, but the screen did not change"
+        run.unchanged = 0
+        return "ok"
+
+    # ------------------------------------------------------------ plumbing
+
+    async def _grab_frame(self) -> Frame:
+        if self._screen is None:
+            raise PlatformError("no screen source available")
+        raw = await self._screen.grab()
+        return prepare_frame(raw, self._limits.max_side, self._exclusion())
+
+    def _set_state(self, state: AgentState) -> None:
+        if state is self._state:
+            return
+        self._state = state
+        self._publish(StateChanged(state))
+
+    def _publish(self, event: Any) -> None:
+        self._bus.publish(event)
+
+    def _finish(self, reason: str, summary: str) -> None:
+        """End the task: TaskFinished + audit + IDLE. Only the first call per task has effect."""
+        if self._finished:
+            return
+        self._finished = True
+        self._publish(TaskFinished(reason, summary))  # type: ignore[arg-type]
+        self._write({"event": "finished", "reason": reason, "summary": summary})
+        self._set_state(AgentState.IDLE)
+
+    def _write_audit(
+        self, event: str, run: _AgentRun, n: int, step: Step, verdict: Verdict, **extra: Any
+    ) -> None:
+        record: dict[str, Any] = {
+            "event": event,
+            "goal": run.goal,
+            "n": n,
+            "action": step.action.model_dump(exclude_none=True),
+            "thought": step.thought,
+            "decision": verdict.decision.value,
+            "reason": verdict.reason,
+        }
+        record.update(extra)
+        self._write(record)
+
+    def _write(self, record: dict[str, Any]) -> None:
+        try:
+            self._audit_sink.write(record)
+        except Exception:  # noqa: BLE001 - a broken audit sink must not abort the task
+            log.exception("audit write failed")

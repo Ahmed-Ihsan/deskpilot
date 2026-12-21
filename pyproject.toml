@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deskpilot"
+dynamic = ["version"]
+description = "Local voice-and-vision desktop assistant for GNOME/Wayland, powered by Ollama"
+requires-python = ">=3.12"
+dependencies = [
+    "PySide6>=6.6",
+    "qasync>=0.27",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "dbus-fast>=2.20",
+    "Pillow>=10",
+    "numpy>=1.26",
+    "sounddevice>=0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+deskpilot = "deskpilot.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { file = "VERSION" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

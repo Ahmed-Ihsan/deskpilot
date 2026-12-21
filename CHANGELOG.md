@@ -7,6 +7,29 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0-alpha.1] - 2026-12-21
+
+### Added
+- MVP of HLD phases P1 and P2 (`src/deskpilot`):
+  - Popup UI (PySide6 + qasync) with conversation, push-to-talk mic, agent mode, approve/reject/stop.
+  - Agent orchestrator: state machine, Observe → Plan → Act → Verify loop, limits, kill switch.
+  - Deterministic safety policy (auto / confirm / deny), approval on every step by default.
+  - Ollama gateway: streaming, preload, capability/health checks, structured step output, retries,
+    per-model coordinate adapter (`box_2d` for gemma4, 0–1000 grid for Qwen).
+  - GNOME/Wayland platform: combined RemoteDesktop + ScreenCast portal session with restore token,
+    PipeWire frame capture via system GStreamer, pointer/keyboard injection, clipboard typing,
+    `gtk-launch`, GlobalShortcuts.
+  - Push-to-talk recording, TOML config, JSONL audit log, Unix-socket control CLI.
+  - Headless commands `ask`, `plan`, `doctor`, `install-desktop`.
+- The model reads the label under each click point so the risky-button and password rules fire.
+- Hotkey push-to-talk: the toggle shortcut opens the popup and records; release or a second press sends.
+- Agent: screen-change check sees small windows; open_app waits up to 4 s for the window; the model stops with `done` once the goal is visible.
+- Policy: no clicks, typing or keys while a settings or security app is the focused window (AT-SPI).
+- 443 unit and contract tests, plus `scripts/live_check.py` for the live portal path.
+- Default shortcuts are `Super+Alt+Space` / `Super+Alt+Escape` (GNOME reserves the HLD's `Super+Space` / `Super+Escape`).
+- Approval preview with a marked crop of the click target; the popup hides while the agent acts.
+- `docs/MVP_SCOPE.md` and `docs/ROUTING.md`.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added
@@ -15,5 +38,6 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Versioning and contribution rules: SemVer, Conventional Commits, branch model (`CONTRIBUTING.md`).
 - `commit-msg` hook that enforces Conventional Commits (`.githooks/`).
 
-[Unreleased]: ../../compare/v0.1.0...HEAD
+[Unreleased]: ../../compare/v0.3.0-alpha.1...HEAD
+[0.3.0-alpha.1]: ../../compare/v0.1.0...v0.3.0-alpha.1
 [0.1.0]: ../../releases/tag/v0.1.0

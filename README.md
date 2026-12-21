@@ -1,13 +1,38 @@
 # DeskPilot
 
-A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voice, sees your screen and answers, all through local [Ollama](https://ollama.com) models. Nothing leaves the machine. A later phase adds acting on the computer (click/type), with your approval.
+A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voice, sees your screen and answers, all through local [Ollama](https://ollama.com) models. Nothing leaves the machine. Agent mode acts on the computer (click/type), with your approval on every step.
 
-**Status:** design stage. No code yet. Current version: see [`VERSION`](VERSION).
+**Status:** MVP (HLD phases P1 + P2) built; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) for what is verified. Current version: see [`VERSION`](VERSION).
+
+## Quick start
+
+```bash
+uv venv .venv --python 3.13
+uv pip install --python .venv/bin/python -e '.[dev]'
+ollama pull gemma4:e4b
+.venv/bin/deskpilot install-desktop   # gives the portals an app id
+.venv/bin/deskpilot doctor            # checks Ollama, model, GStreamer, mic, portals
+.venv/bin/deskpilot                   # start the popup (approve the GNOME dialogs once)
+```
+
+| Command | What it does |
+|---|---|
+| `deskpilot` / `deskpilot run` | Popup app. `Super+Alt+Space` toggles, `Super+Alt+Escape` is the kill switch |
+| `deskpilot toggle` / `stop` / `quit` | Control the running app (bind `toggle` to a GNOME custom shortcut as a fallback) |
+| `deskpilot ask "…" [--image F] [--audio F.wav]` | One question headless, streamed to stdout |
+| `deskpilot plan "goal" --image F` | One agent planning step + policy verdict, nothing executed |
+| `deskpilot doctor` | Environment checks |
+
+Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
+
+Tests: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest`
 
 | Document | Contents |
 |---|---|
 | [docs/HLD.md](docs/HLD.md) | High-level design (Arabic) |
-| [notes.md](notes.md) | Working notes, test results, open decisions |
+| [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) | MVP checklist and what is verified |
+| [docs/ROUTING.md](docs/ROUTING.md) | How build tasks were split between models, and the review log |
+| [notes.md](notes.md) | Working notes, measurements, open decisions |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Versioning, commit and branch rules |
 

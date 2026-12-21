@@ -7,7 +7,7 @@
 |---|---|
 | الإصدار | 0.1 (مسودة للمراجعة) |
 | التاريخ | 2026-12-21 |
-| الحالة | تصميم فقط — لا يوجد كود بعد |
+| الحالة | MVP مبني (P1 + P2) — انظر [MVP_SCOPE.md](MVP_SCOPE.md) |
 
 ---
 
@@ -47,7 +47,7 @@
 | Python / Node | 3.13.5 / 22.23 | |
 | Ollama | 0.34.2 | |
 | الصوت | PipeWire (`pw-record` موجود) | |
-| AT-SPI (شجرة الوصول) | غير مثبت (`python3-gobject` ناقص) | اختياري، مرحلة 3 |
+| AT-SPI (شجرة الوصول) | متاح في Python النظام (`/usr/bin/python3`)، لا في الـ venv | النافذة النشطة مستخدمة في الـ Policy منذ الـ MVP؛ شجرة العناصر مرحلة 3 |
 
 ### 2.1 الموديلات — نتائج اختبار فعلي على جهازك
 
@@ -130,8 +130,9 @@ flowchart LR
 
 ### 4.2 Hotkey Service
 - **الأساسي:** `org.freedesktop.portal.GlobalShortcuts` (متوفر). اختصاران:
-  - `Super+Space` ← إظهار/إخفاء الـ Popup وبدء الاستماع.
-  - `Super+Escape` ← **Kill switch**: إيقاف فوري للوكيل وإلغاء أي إجراء معلق.
+  - `Super+Alt+Space` ← إظهار/إخفاء الـ Popup وبدء الاستماع.
+  - `Super+Alt+Escape` ← **Kill switch**: إيقاف فوري للوكيل وإلغاء أي إجراء معلق.
+  - **قرار نهائي:** `Super+Space` و`Super+Escape` (من المسودة الأولى) لا يُستخدمان: الأول هو اختصار GNOME لتبديل لغة الإدخال (`switch-input-source`) والثاني محجوز للنظام، وأخذهما يكسر تبديل العربية/الإنجليزية. انظر notes.md.
 - **Push-to-talk يحتاج حدث الرفع:** يعتمد على إشارة `Deactivated` من الـ portal عند رفع الإصبع. لم نتحقق بعد أن GNOME يرسلها، ولا أنه يقبل عملية Python غير مغلّفة (يحتاج app-id عبر ملف `.desktop`). كلاهما ضمن Spike P0-1.
   - **البديل إن لم يتوفر الرفع:** ضغطة لبدء التسجيل وضغطة ثانية للإيقاف، أو VAD يوقف تلقائياً عند الصمت.
 - **الاحتياطي:** أمر CLI (`deskpilot toggle` / `deskpilot stop`) يرسل إشارة للعملية عبر Unix socket، ويُربط باختصار مخصص في إعدادات GNOME.
@@ -268,7 +269,7 @@ sequenceDiagram
     participant MG as Model Gateway
     participant OL as Ollama (gemma4)
 
-    U->>HK: Super+Space (مضغوط)
+    U->>HK: Super+Alt+Space (مضغوط)
     HK->>UI: show()
     UI->>MG: preload (keep_alive 15m)
     MG->>OL: /api/chat (فارغ)
