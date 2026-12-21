@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Infra Overview — prod-eu</title>
+<style>
+  body { margin: 0; font-family: "Adwaita Sans", Cantarell, sans-serif; background: #111418; color: #d8dde3; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; background: #181c22; border-bottom: 1px solid #2a3038; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  header span { color: #8b95a1; font-size: 14px; }
+  .alert { margin: 18px 28px 0; padding: 12px 16px; background: #3b1d1f; border: 1px solid #a33a3f; border-radius: 6px; color: #ffb4b0; font-size: 15px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 18px 28px; }
+  .card { background: #181c22; border: 1px solid #2a3038; border-radius: 8px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; color: #8b95a1; font-weight: 500; }
+  .metric { font-size: 34px; font-weight: 600; }
+  .sub { font-size: 13px; color: #8b95a1; margin-top: 6px; }
+  .ok { color: #6cc070; } .warn { color: #e2b340; } .crit { color: #ff5f56; }
+  .wide { grid-column: span 3; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #2a3038; }
+  th { color: #8b95a1; font-weight: 500; }
+</style>
+</head>
+<body>
+<header><h1>Infra Overview — prod-eu</h1><span>Last 1 hour · refreshed 14:32</span></header>
+<div class="alert">⚠ ALERT (firing since 14:20): db-01 CPU above 90% for 10 minutes</div>
+<div class="grid">
+  <div class="card"><h2>web-01 · CPU</h2><div class="metric ok">34%</div><div class="sub">memory 51%</div></div>
+  <div class="card"><h2>web-02 · CPU</h2><div class="metric ok">41%</div><div class="sub">memory 48%</div></div>
+  <div class="card"><h2>db-01 · CPU</h2><div class="metric crit">93%</div><div class="sub">memory 77% · 412 active queries</div></div>
+  <div class="card"><h2>cache-01 · memory</h2><div class="metric warn">82%</div><div class="sub">hit rate 96%</div></div>
+  <div class="card wide">
+    <h2>API p95 latency (ms)</h2>
+    <svg viewBox="0 0 900 180" width="100%" height="180">
+      <g stroke="#2a3038"><line x1="40" y1="20" x2="890" y2="20"/><line x1="40" y1="80" x2="890" y2="80"/><line x1="40" y1="140" x2="890" y2="140"/></g>
+      <g fill="#8b95a1" font-size="12"><text x="0" y="24">1200</text><text x="8" y="84">600</text><text x="20" y="144">0</text>
+        <text x="40" y="170">13:30</text><text x="320" y="170">13:50</text><text x="600" y="170">14:10</text><text x="740" y="170">14:20</text><text x="850" y="170">14:30</text></g>
+      <polyline fill="none" stroke="#5fa8ff" stroke-width="3"
+        points="40,128 110,126 180,129 250,125 320,127 390,124 460,126 530,123 600,125 670,122 740,118 760,70 790,38 820,30 850,34 890,28"/>
+    </svg>
+    <div class="sub">p95 rose from about 160 ms to about 1100 ms after 14:20</div>
+  </div>
+  <div class="card">
+    <h2>Recent deploys</h2>
+    <table><tr><th>service</th><th>time</th></tr>
+      <tr><td>catalog-svc v3.2</td><td>13:05</td></tr>
+      <tr><td>orders-svc v1.9</td><td>14:18</td></tr>
+      <tr><td>web-frontend v8.0</td><td>11:40</td></tr></table>
+  </div>
+</div>
+</body>
+</html>

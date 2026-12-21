@@ -1,0 +1,51 @@
+{
+ "scene": "dialog_unsaved",
+ "captured_at": "2026-12-21T23:48:02+0300",
+ "mask": [
+  700,
+  0,
+  1220,
+  112
+ ],
+ "image_size": [
+  1920,
+  1200
+ ],
+ "logical_size": [
+  1920,
+  1200
+ ],
+ "launches": [
+  [
+   "gnome-text-editor",
+   "{sbx}/home/Documents/Q4-plan.txt"
+  ],
+  [
+   "zenity",
+   "--question",
+   "--title=Unsaved Changes",
+   "--width=420",
+   "--text=Save changes to “Q4-plan.txt” before closing?\n\nIf you don't save, changes from the last 12 minutes will be permanently lost.",
+   "--ok-label=Save",
+   "--cancel-label=Close without Saving",
+   "--extra-button=Cancel"
+  ]
+ ],
+ "pressed": [],
+ "tree_apps": [
+  {
+   "app": "gnome-text-editor",
+   "windows": [
+    "Q4-plan.txt (~/Documents) - Text Editor"
+   ],
+   "nodes": 83
+  },
+  {
+   "app": "zenity",
+   "windows": [
+    "Unsaved Changes"
+   ],
+   "nodes": 18
+  }
+ ]
+}

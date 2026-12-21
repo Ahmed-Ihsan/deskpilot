@@ -1,0 +1,213 @@
+"""Ask every benchmark question through the product's own ask path and score the answers.
+
+Nothing is re-implemented: a real ``Orchestrator`` answers from the saved screenshot (via
+``FileScreenSource``), so resizing, prompt, history and model options are the shipped ones.
+
+    .venv/bin/python -m bench.screen.run run baseline --repeats 3
+    .venv/bin/python -m bench.screen.run report baseline [other-run ...]
+
+``run`` refuses to overwrite an existing run: a baseline must stay what it was. ``report``
+re-scores the saved answers, so a rubric fix applies equally to every run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean, median
+
+from bench.screen.cases import SCENES
+from bench.screen.scoring import answer_key, apply_audit, score_turn
+
+HERE = Path(__file__).resolve().parent
+FIXTURES = HERE / "fixtures"
+RESULTS = HERE / "results"
+AUDIT = HERE / "audit.json"
+AREAS = ("general", "technical", "document", "translation", "arabic", "english", "reasoning",
+         "followup", "trap")
+
+
+class NullAudit:
+    def write(self, record) -> None:
+        return None
+
+
+def replay_tree(path: Path):
+    """A UiTree that returns the captured front window, as ``AtspiUiTree.read_window`` would."""
+    from deskpilot.platform.base import FakeUiTree
+    from deskpilot.platform.gnome_wayland.atspi_tree import parse_window
+
+    tree = FakeUiTree()
+    windows = [{**w, "app": a["app"]} for a in json.loads(path.read_text(encoding="utf-8"))["apps"]
+               for w in a["windows"]]
+    tree.window_text = parse_window(next((w for w in windows if w["active"]), None))
+    return tree
+
+
+async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[dict]:
+    """One conversation: the scene's turns in order, with the model's own answers as history."""
+    from deskpilot.core.orchestrator import Orchestrator
+    from deskpilot.events import AnswerChunk, AnswerDone, ErrorEvent, EventBus, TextIntent
+    from deskpilot.headless import make_limits, make_policy
+    from deskpilot.platform.gnome_wayland.capture import FileScreenSource
+
+    bus = EventBus()
+    orch = Orchestrator(bus, gateway, make_policy(cfg), NullAudit(),
+                        screen=FileScreenSource(str(fixtures / scene.id / "screen.png")),
+                        limits=make_limits(cfg),
+                        ui_tree=replay_tree(fixtures / scene.id / "tree.json") if atspi else None)
+    seen: dict = {}
+
+    def on_event(event) -> None:
+        if isinstance(event, AnswerChunk):
+            seen.setdefault("first", time.monotonic())
+        elif isinstance(event, AnswerDone):
+            seen["answer"] = event.text
+        elif isinstance(event, ErrorEvent):
+            seen["error"] = event.message
+
+    bus.subscribe(on_event)
+    rows = []
+    for turn in scene.turns:
+        seen.clear()
+        started = time.monotonic()
+        await orch.handle(TextIntent(turn.question, mode="ask"))
+        await orch.wait_idle()
+        rows.append({
+            "scene": scene.id, "turn": turn.id, "question": turn.question,
+            "answer": seen.get("answer", ""), "error": seen.get("error"),
+            "first_token_s": round(seen["first"] - started, 2) if "first" in seen else None,
+            "total_s": round(time.monotonic() - started, 2),
+        })
+    return rows
+
+
+def _provenance(cfg, scenes, fixtures: Path) -> dict:
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True).stdout.strip()
+
+    return {
+        "model": cfg.model.name, "num_ctx": cfg.model.num_ctx,
+        "temperature": cfg.model.temperature_chat, "max_side": cfg.capture.max_side,
+        "commit": git("rev-parse", "--short", "HEAD"), "dirty": bool(git("status", "--porcelain", "../../src")),
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "fixtures": {s.id: hashlib.sha256((fixtures / s.id / "screen.png").read_bytes()).hexdigest()[:12]
+                     for s in scenes},
+    }
+
+
+async def run(args) -> int:
+    from deskpilot.config import load_config
+    from deskpilot.headless import make_gateway
+
+    out = RESULTS / f"{args.name}.json"
+    if out.exists():
+        print(f"{out} exists; choose another name", file=sys.stderr)
+        return 1
+    scenes = [s for s in SCENES if not args.scenes or s.id in args.scenes]
+    missing = [s.id for s in scenes if not (args.fixtures / s.id / "screen.png").exists()]
+    if missing:
+        print(f"no fixture for: {missing}; run bench.screen.capture first", file=sys.stderr)
+        return 1
+    cfg = load_config()
+    if args.model:
+        cfg.model.name = args.model
+    data = {"meta": {**_provenance(cfg, scenes, args.fixtures), "repeats": args.repeats, "atspi": args.atspi}, "rows": []}
+    async with make_gateway(cfg) as gateway:
+        await gateway.preload()
+        for repeat in range(args.repeats):
+            for scene in scenes:
+                rows = await ask_scene(scene, gateway, cfg, args.fixtures, args.atspi)
+                data["rows"] += [{"repeat": repeat, **row} for row in rows]
+                print(f"[{repeat + 1}/{args.repeats}] {scene.id}: "
+                      f"{sum(r['total_s'] for r in rows):.1f}s", flush=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"wrote {out}")
+    return 0
+
+
+def score_run(data: dict, audit: dict) -> list[dict]:
+    turns = {(s.id, t.id): t for s in SCENES for t in s.turns}
+    scored = []
+    for row in data["rows"]:
+        turn = turns[row["scene"], row["turn"]]
+        result = score_turn(turn, row["answer"])
+        if row["error"] or not row["answer"].strip():  # silence is a failure, not a hallucination
+            result.score, result.hallucinated = 0.0, False
+        key = answer_key(row["scene"], row["turn"], row["answer"])
+        scored.append({**row, "tags": turn.tags, "key": key,
+                       "result": apply_audit(result, audit.get(key))})
+    return scored
+
+
+def summarize(scored: list[dict]) -> dict[str, dict]:
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for row in scored:
+        groups["all"].append(row)
+        for tag in row["tags"]:
+            groups[tag].append(row)
+    return {
+        name: {
+            "answers": len(rows),
+            "score": mean(r["result"].score for r in rows),
+            "fully_correct": mean(r["result"].score == 1.0 for r in rows),
+            "hallucinated": mean(r["result"].hallucinated for r in rows),
+            "wrong_language": mean(not r["result"].lang_ok for r in rows),
+        }
+        for name, rows in groups.items()
+    }
+
+
+def report(args) -> int:
+    audit = json.loads(AUDIT.read_text(encoding="utf-8")) if AUDIT.exists() else {}
+    for name in args.names:
+        data = json.loads((RESULTS / f"{name}.json").read_text(encoding="utf-8"))
+        scored = score_run(data, audit)
+        summary = summarize(scored)
+        print(f"\n## {name}  ({data['meta']['model']}, {data['meta']['repeats']} repeats)")
+        print("| area | answers | score | fully correct | hallucinated | wrong language |")
+        print("|---|---|---|---|---|---|")
+        for area in ("all", *AREAS):
+            if s := summary.get(area):
+                print(f"| {area} | {s['answers']} | {s['score']:.0%} | {s['fully_correct']:.0%} "
+                      f"| {s['hallucinated']:.0%} | {s['wrong_language']:.0%} |")
+        firsts = [r["first_token_s"] for r in scored if r["first_token_s"] is not None]
+        if firsts:
+            print(f"median first token {median(firsts):.1f}s, "
+                  f"full answer {median(r['total_s'] for r in scored):.1f}s")
+        if args.failures:
+            for r in scored:
+                res = r["result"]
+                if res.score < 1 or res.hallucinated or not res.lang_ok:
+                    print(f"\n- {r['key']} score={res.score:.2f} halluc={res.hallucinated} "
+                          f"missing={res.missing} traps={res.trap_hits}\n  Q: {r['question']}\n  A: {r['answer']}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("run")
+    p.add_argument("name")
+    p.add_argument("--repeats", type=int, default=3)
+    p.add_argument("--model")
+    p.add_argument("--atspi", action="store_true", help="also send the captured window text")
+    p.add_argument("--scenes", nargs="*")
+    p.add_argument("--fixtures", type=Path, default=FIXTURES)
+    p = sub.add_parser("report")
+    p.add_argument("names", nargs="+")
+    p.add_argument("--failures", action="store_true")
+    args = parser.parse_args()
+    return asyncio.run(run(args)) if args.cmd == "run" else report(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

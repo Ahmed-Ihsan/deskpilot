@@ -1,0 +1,22 @@
+dev@laptop:~/stock$ cat stock.json
+[
+  {"name": "USB-C hub", "price": 24.0, "qty": 12},
+  {"name": "Desk lamp", "price": 18.5, "qty": 3},
+  {"name": "Cable ties", "price": 2.0, "quantity": 40},
+  {"name": "Webcam", "price": 5.0, "qty": 7}
+]
+dev@laptop:~/stock$ python3 inventory.py
+Items: 4
+Average price: 12.375
+Traceback (most recent call last):
+  File "/home/dev/stock/inventory.py", line 29, in <module>
+    main()
+    ~~~~^^
+  File "/home/dev/stock/inventory.py", line 25, in main
+    print("Low stock:", ", ".join(low_stock(items)))
+                                  ~~~~~~~~~^^^^^^^
+  File "/home/dev/stock/inventory.py", line 18, in low_stock
+    return [item["name"] for item in items if item["qty"] < LOW_STOCK_LIMIT]
+                                              ~~~~^^^^^^^
+KeyError: 'qty'
+dev@laptop:~/stock$ 

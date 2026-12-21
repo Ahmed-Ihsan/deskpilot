@@ -1,0 +1,709 @@
+{
+ "apps": [
+  {
+   "app": "gnome-text-editor",
+   "pid": 924584,
+   "windows": [
+    {
+     "title": "api-gateway.log (~/Documents) - Text Editor",
+     "role": "frame",
+     "active": true,
+     "nodes": [
+      {
+       "d": 0,
+       "role": "frame",
+       "name": "api-gateway.log (~/Documents) - Text Editor",
+       "states": [
+        "active",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 1,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 2,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 3,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 4,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "api-gateway.log",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "text",
+       "name": "",
+       "text": "2026-12-18 09:12:01 INFO  gateway   started on :8443 (version 4.7.2)\n2026-12-18 09:12:02 INFO  gateway   connected to auth-svc (12 ms)\n2026-12-18 09:12:02 INFO  gateway   connected to catalog-svc (9 ms)\n2026-12-18 09:12:03 INFO  gateway   connected to payments-svc (31 ms)\n2026-12-18 09:12:40 INFO  http      GET  /api/v1/products        200  48 ms\n2026-12-18 09:12:41 INFO  http      GET  /api/v1/products/118    200  22 ms\n2026-12-18 09:13:05 INFO  http      POST /api/v1/cart            201  64 ms\n2026-12-18 09:13:30 WARN  pool      payments-svc pool 18/20 connections in use\n2026-12-18 09:13:52 INFO  http      POST /api/v1/login           200  95 ms\n2026-12-18 09:14:07 ERROR upstream  payments-svc timed out after 5000 ms\n2026-12-18 09:14:07 ERROR http      POST /api/v1/checkout        502  5004 ms\n2026-12-18 09:14:20 INFO  http      GET  /api/v1/products        200  51 ms\n2026-12-18 09:14:33 WARN  disk      /var/log usage 85%\n2026-12-18 09:14:58 ERROR upstream  payments-svc timed out after 5000 ms\n2026-12-18 09:14:58 ERROR http      POST /api/v1/checkout        502  5002 ms\n2026-12-18 09:15:10 INFO  http      GET  /api/v1/orders/77       200  30 ms\n2026-12-18 09:15:41 WARN  retry     payments-svc retry 1/3 for order 77\n2026-12-18 09:15:46 ERROR upstream  payments-svc timed out after 5000 ms\n2026-12-18 09:15:46 ERROR http      POST /api/v1/checkout        502  5003 ms\n2026-12-18 09:16:02 INFO  health    auth-svc ok, catalog-svc ok, payments-svc DEGRADED\n2026-12-18 09:16:30 INFO  http      GET  /api/v1/products/42     200  25 ms",
+       "states": [
+        "focused",
+        "editable",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 24,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "scroll bar",
+       "name": "",
+       "value": 0.0,
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "value": 0.0,
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "button",
+       "name": "Open",
+       "desc": "Recently Used Documents",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "toggle button",
+       "name": "Open",
+       "desc": "Recently Used Documents",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "label",
+       "name": "Open",
+       "text": "Open",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "image",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "button",
+       "name": "New Tab",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "label",
+       "name": "api-gateway.log",
+       "text": "api-gateway.log",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "label",
+       "name": "~/Documents",
+       "text": "~/Documents",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "toggle button",
+       "name": "Document Properties",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "toggle button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "button",
+       "name": "Close",
+       "desc": "Close the window",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice INV-2026-0418</title>
+<style>
+  @page { size: A4; margin: 20mm; }
+  body { font-family: "Adwaita Sans", Cantarell, sans-serif; font-size: 11pt; color: #222; }
+  .top { display: flex; justify-content: space-between; }
+  h1 { font-size: 24pt; margin: 0; letter-spacing: 1px; }
+  .muted { color: #666; }
+  table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+  th { text-align: left; border-bottom: 2px solid #222; padding: 6px; }
+  td { border-bottom: 1px solid #ccc; padding: 6px; }
+  .num { text-align: right; }
+  .totals { width: 40%; margin-left: auto; margin-top: 12px; }
+  .totals td { border: none; padding: 4px 6px; }
+  .grand td { font-weight: 700; font-size: 13pt; border-top: 2px solid #222; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>INVOICE</h1><div class="muted">No. INV-2026-0418</div></div>
+  <div class="num"><b>Northwind Office Supplies</b><br>14 Harbour Road, Dubai<br>billing@northwind.example</div>
+</div>
+<p><b>Bill to:</b> Basra Tech Hub, Al-Jazair Street, Basra<br>
+<b>Issue date:</b> 16 December 2026 &nbsp; · &nbsp; <b>Due date:</b> 15 January 2027</p>
+<table>
+  <tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr>
+  <tr><td>Ergonomic chair</td><td class="num">2</td><td class="num">145.00</td><td class="num">290.00</td></tr>
+  <tr><td>Standing desk</td><td class="num">1</td><td class="num">420.00</td><td class="num">420.00</td></tr>
+  <tr><td>Monitor arm</td><td class="num">3</td><td class="num">38.50</td><td class="num">115.50</td></tr>
+</table>
+<table class="totals">
+  <tr><td>Subtotal</td><td class="num">825.50</td></tr>
+  <tr><td>VAT 10%</td><td class="num">82.55</td></tr>
+  <tr class="grand"><td>Total due (USD)</td><td class="num">918.05</td></tr>
+</table>
+<p class="muted">Payment by bank transfer within 30 days. Late payments incur a 2% monthly fee.</p>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+ "scene": "files_atlas",
+ "captured_at": "2026-12-21T23:47:53+0300",
+ "mask": [
+  700,
+  0,
+  1220,
+  112
+ ],
+ "image_size": [
+  1920,
+  1200
+ ],
+ "logical_size": [
+  1920,
+  1200
+ ],
+ "launches": [
+  [
+   "nautilus",
+   "--new-window",
+   "{sbx}/home/Documents/project-atlas"
+  ]
+ ],
+ "pressed": [],
+ "tree_apps": [
+  {
+   "app": "org.gnome.Nautilus",
+   "windows": [
+    "project-atlas"
+   ],
+   "nodes": 151
+  }
+ ]
+}
