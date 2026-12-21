@@ -7,6 +7,16 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Ask mode sends the front window's exact text (AT-SPI) next to the screenshot.
+- Screen-understanding benchmark (`bench/screen`): 12 scenes, 57 questions, scored on accuracy,
+  hallucination and language. With qwen3.5:9b: 80% from the screenshot alone, 93% with window text.
+- Agent actions on UI elements by id (`press` / `set_text`) through AT-SPI.
+
+### Changed
+- The default model is `qwen3.5:9b` (was `gemma4:e4b`). It has no audio input: voice needs
+  `[model] name = "gemma4:e4b"` in the config.
+
 ## [0.3.0-alpha.1] - 2026-12-21
 
 ### Added

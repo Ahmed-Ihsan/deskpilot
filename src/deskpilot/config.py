@@ -26,7 +26,7 @@ class ConfigError(ValueError):
 
 @dataclass
 class ModelConfig:
-    name: str = "gemma4:e4b"
+    name: str = "qwen3.5:9b"
     host: str = "http://127.0.0.1:11434"
     num_ctx: int = 8192
     keep_alive: str = "15m"

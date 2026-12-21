@@ -86,7 +86,7 @@ async def test_health_ok_caches_capabilities(gateway: OllamaGateway, fake: FakeO
     await gateway.health()
     assert await gateway.capabilities() == ["completion", "vision", "audio"]
     assert fake.count("/api/show") == 1
-    assert fake.bodies("/api/show") == [{"model": "gemma4:e4b"}]
+    assert fake.bodies("/api/show") == [{"model": "qwen3.5:9b"}]
 
 
 async def test_health_ollama_down() -> None:
@@ -100,7 +100,7 @@ async def test_health_ollama_down() -> None:
 
 async def test_health_model_missing(gateway: OllamaGateway, fake: FakeOllama) -> None:
     fake.show_status = 404
-    with pytest.raises(ModelMissing, match="ollama pull gemma4:e4b"):
+    with pytest.raises(ModelMissing, match="ollama pull qwen3.5:9b"):
         await gateway.health()
 
 
@@ -130,7 +130,7 @@ async def test_every_chat_body_has_fixed_options(gateway: OllamaGateway, fake: F
     bodies = fake.bodies("/api/chat")
     assert len(bodies) == 5
     for body in bodies:
-        assert body["model"] == "gemma4:e4b"
+        assert body["model"] == "qwen3.5:9b"
         assert "keep_alive" in body
         if body["messages"]:
             assert body["think"] is False
@@ -142,7 +142,7 @@ async def test_preload_and_unload_bodies(gateway: OllamaGateway, fake: FakeOllam
     await gateway.preload()
     await gateway.unload()
     preload, unload = fake.bodies("/api/chat")
-    assert preload == {"model": "gemma4:e4b", "messages": [], "keep_alive": "15m", "stream": False}
+    assert preload == {"model": "qwen3.5:9b", "messages": [], "keep_alive": "15m", "stream": False}
     assert unload["keep_alive"] == 0 and unload["messages"] == [] and unload["stream"] is False
 
 
@@ -234,6 +234,7 @@ async def test_chat_stream_retries_once_before_first_chunk(fake: FakeOllama) -> 
 
 
 async def test_plan_step_valid(gateway: OllamaGateway, fake: FakeOllama) -> None:
+    gateway.model = "gemma4:e4b"  # answers in image pixels; Qwen's 0-1000 grid is tested below
     fake.chat = lambda body: chat_response(json.dumps(VALID_STEP))
     step = await gateway.plan_step([{"role": "user", "content": "go"}], (1280, 720))
     assert step.action.type == "click" and (step.action.x, step.action.y) == (100, 50)
