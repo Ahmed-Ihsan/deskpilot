@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local runtime data (never commit screenshots, audio or tokens)
+*.wav
+*.png.capture
+debug_capture/
+audit.jsonl
+.env
+*.restore_token
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
