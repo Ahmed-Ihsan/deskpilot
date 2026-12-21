@@ -2,9 +2,7 @@
 
 import pytest
 
-from bench.screen.cases import SCENES, all_turns
-from bench.screen.run import FIXTURES
-from bench.screen.session_cases import HELDOUT_SCENES, SESSION_SCENES
+from bench.screen.run import ALL_SCENES, FIXTURES
 from bench.screen.scoring import (
     Turn,
     abstained,
@@ -66,20 +64,20 @@ def test_audit_override_is_keyed_to_the_exact_answer():
 
 
 def test_scene_and_turn_ids_are_unique():
-    assert len({s.id for s in SCENES}) == len(SCENES)
-    for scene in SCENES:
+    assert len({s.id for s in ALL_SCENES}) == len(ALL_SCENES)
+    for scene in ALL_SCENES:
         assert len({t.id for t in scene.turns}) == len(scene.turns)
 
 
-@pytest.mark.parametrize("scene,turn", [*all_turns(), *((s, t) for s in (*SESSION_SCENES, *HELDOUT_SCENES) for t in s.turns)], ids=lambda v: getattr(v, "id", ""))
+@pytest.mark.parametrize("scene,turn", [(s, t) for s in ALL_SCENES for t in s.turns], ids=lambda v: getattr(v, "id", ""))
 def test_each_expected_answer_passes_its_own_rubric(scene, turn):
     result = score_turn(turn, turn.expected)
     assert result.score == 1.0, (scene.id, turn.id, result.missing, result.trap_hits)
     assert result.lang_ok, (scene.id, turn.id)
 
 
-def test_session_scenes_start_on_an_existing_fixture():
-    for scene in (*SESSION_SCENES, *HELDOUT_SCENES):
-        assert scene.turns[0].screen, scene.id
+def test_scenes_only_use_an_existing_fixture():
+    for scene in ALL_SCENES:
+        assert scene.turns[0].screen or (FIXTURES / scene.id).exists(), scene.id
         for t in scene.turns:
             assert t.screen is None or (FIXTURES / t.screen / "screen.png").exists(), (scene.id, t.id)

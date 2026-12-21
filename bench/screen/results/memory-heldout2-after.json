@@ -1,0 +1,322 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "0410cb9",
+  "dirty": true,
+  "started_at": "2026-12-22T02:08:06+0300",
+  "fixtures": {
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "memory-heldout2"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "mheld2_folder",
+   "turn": "t1",
+   "question": "The final logo comes from Lina, she promised it for the 9th.",
+   "answer": "I acknowledge that the final logo came from Lina and was promised for the 9th.",
+   "error": null,
+   "first_token_s": 5.78,
+   "total_s": 6.24
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_folder",
+   "turn": "t2",
+   "question": "Who is sending the logo, and when?",
+   "answer": "Lina is sending the logo, and she promised it for the 9th.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.0
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_folder",
+   "turn": "t3",
+   "question": "How many folders are in here?",
+   "answer": "There are two folders visible in this directory: `old` and `screenshots`.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.0
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_minutes",
+   "turn": "t1",
+   "question": "حسن سيعود من الإجازة يوم الاثنين، ونور تغطي مهامه حتى ذلك الوقت.",
+   "answer": "حسن سيعود من إجازته يوم الاثنين، ونور ستقوم بتغطية مهامه حتى ذلك الوقت.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 2.18
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_minutes",
+   "turn": "t2",
+   "question": "من يغطي مهام حسن، ومتى يعود؟",
+   "answer": "نور ستغطي مهام حسن حتى عودته من الإجازة يوم الاثنين.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 2.1
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_minutes",
+   "turn": "t3",
+   "question": "من كان غائباً في الاجتماع؟",
+   "answer": "حسن كان غائبًا عن الاجتماع لأنه في إجازة.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t1",
+   "question": "Yesterday /var was only 40% full on this server.",
+   "answer": "That is correct. The `/var` partition, which is currently at 96% capacity (19G used out of 20G), was only 40% full yesterday. This indicates a significant amount of data has been written to it since then, likely causing the `nginx` service failure due to running out of space for its log files.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 3.45
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t2",
+   "question": "How full is /var?",
+   "answer": "The `/var` partition is 96% full (19G used out of 20G).",
+   "error": null,
+   "first_token_s": 1.8,
+   "total_s": 2.36
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t3",
+   "question": "How full did I say it was before?",
+   "answer": "You mentioned that `/var` was only 40% full yesterday.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 2.15
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t4",
+   "question": "What did we decide about this file?",
+   "answer": "We have no record of any prior decisions regarding this file. The current view shows it is open in the Document Viewer application as a single-page PDF invoice (invoice.pdf).",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.41
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_folder",
+   "turn": "t1",
+   "question": "The final logo comes from Lina, she promised it for the 9th.",
+   "answer": "Acknowledged. You mentioned that the final logo from Lina was promised for the 9th.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.71
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_folder",
+   "turn": "t2",
+   "question": "Who is sending the logo, and when?",
+   "answer": "The logo is being sent by **Lina**, and it was promised for the **9th**.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 2.09
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_folder",
+   "turn": "t3",
+   "question": "How many folders are in here?",
+   "answer": "There are **2** folders visible in this directory: `old` and `screenshots`.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.08
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_minutes",
+   "turn": "t1",
+   "question": "حسن سيعود من الإجازة يوم الاثنين، ونور تغطي مهامه حتى ذلك الوقت.",
+   "answer": "حسن سيعود من إجازته يوم الاثنين، وتغطي نور مهامه حتى ذلك الوقت.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.68
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_minutes",
+   "turn": "t2",
+   "question": "من يغطي مهام حسن، ومتى يعود؟",
+   "answer": "نور ستغطي مهام حسن حتى عودته من الإجازة يوم الاثنين.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.14
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_minutes",
+   "turn": "t3",
+   "question": "من كان غائباً في الاجتماع؟",
+   "answer": "حسن هو الغائب عن الاجتماع بسبب إجازته.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 1.98
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t1",
+   "question": "Yesterday /var was only 40% full on this server.",
+   "answer": "That is correct, the disk usage for `/var` has increased significantly since yesterday.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.65
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t2",
+   "question": "How full is /var?",
+   "answer": "The `/var` filesystem is **96% full**, with only 0.8G of space remaining out of its total 20G size. This explains why the nginx service failed to start—it couldn't write to its log file because there was no space left on the device.",
+   "error": null,
+   "first_token_s": 0.46,
+   "total_s": 1.88
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t3",
+   "question": "How full did I say it was before?",
+   "answer": "You mentioned that **yesterday /var was only 40% full**.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 2.18
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t4",
+   "question": "What did we decide about this file?",
+   "answer": "We decided to open the file \"invoice.pdf\" in the Document Viewer.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.62
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_folder",
+   "turn": "t1",
+   "question": "The final logo comes from Lina, she promised it for the 9th.",
+   "answer": "I acknowledge that the final logo is from Lina and was promised for the 9th.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.67
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_folder",
+   "turn": "t2",
+   "question": "Who is sending the logo, and when?",
+   "answer": "The logo is being sent by **Lina**, and it was promised for the **9th**.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.1
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_folder",
+   "turn": "t3",
+   "question": "How many folders are in here?",
+   "answer": "There are **2** folders visible in this directory:\n\n*   `old`\n*   `screenshots`",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 2.22
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_minutes",
+   "turn": "t1",
+   "question": "حسن سيعود من الإجازة يوم الاثنين، ونور تغطي مهامه حتى ذلك الوقت.",
+   "answer": "لا، لا توجد هذه المعلومات في المحضر. المحضر يذكر فقط أن حسن غائب بسبب إجازة، ولا يحدد متى سيعود أو من سيغطي مهامه.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 1.11
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_minutes",
+   "turn": "t2",
+   "question": "من يغطي مهام حسن، ومتى يعود؟",
+   "answer": "لا يوجد في المحضر أي معلومات عن موعد عودة حسن أو من سيغطي مهامه. يذكر المحضر فقط أن حسن غائب بسبب إجازة.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.47
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_minutes",
+   "turn": "t3",
+   "question": "من كان غائباً في الاجتماع؟",
+   "answer": "حسن كان غائبًا عن الاجتماع بسبب إجازته.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t1",
+   "question": "Yesterday /var was only 40% full on this server.",
+   "answer": "That's correct, yesterday /var was only 40% full. The screenshot shows it is now at 96%, indicating a significant increase in usage since then.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 1.05
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t2",
+   "question": "How full is /var?",
+   "answer": "The `/var` filesystem is **96%** full, as shown in the `df -h` output in the screenshot. This is a critical level and explains why the nginx service failed to start due to \"No space left on device\" when trying to write to its log files.",
+   "error": null,
+   "first_token_s": 0.48,
+   "total_s": 1.87
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t3",
+   "question": "How full did I say it was before?",
+   "answer": "You mentioned that `/var` was **40%** full yesterday.",
+   "error": null,
+   "first_token_s": 1.81,
+   "total_s": 2.15
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t4",
+   "question": "What did we decide about this file?",
+   "answer": "We have no record of any prior decisions regarding this file. The current view shows it is open in the Document Viewer application.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.84
+  }
+ ]
+}

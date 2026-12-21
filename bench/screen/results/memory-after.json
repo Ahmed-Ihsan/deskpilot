@@ -1,0 +1,565 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "0410cb9",
+  "dirty": true,
+  "started_at": "2026-12-22T02:09:09+0300",
+  "fixtures": {
+   "calculator": "18325612b96e",
+   "editor_code": "b5f0fe6b18b1",
+   "invoice_pdf": "3ac40771e2cc",
+   "log_editor": "e006d543079d",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376",
+   "terminal_traceback": "d440e2e49cee"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "memory"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "memory_log",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "payments-svc",
+   "error": null,
+   "first_token_s": 6.2,
+   "total_s": 6.28
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_log",
+   "turn": "t2",
+   "question": "I already restarted payments-svc at 10:30 and it did not help.",
+   "answer": "payments-svc is still timing out.",
+   "error": null,
+   "first_token_s": 2.02,
+   "total_s": 2.21
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_log",
+   "turn": "t3",
+   "question": "What did I tell you I had already tried?",
+   "answer": "You told me that you had already restarted the `payments-svc` service at 10:30, but it didn't help.",
+   "error": null,
+   "first_token_s": 2.05,
+   "total_s": 2.75
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_log",
+   "turn": "t4",
+   "question": "On which port did the gateway start?",
+   "answer": "The gateway started on port **8443**.",
+   "error": null,
+   "first_token_s": 2.05,
+   "total_s": 2.32
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_stale_terminal",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because there is no space left on the `/var` filesystem.\n\nThe error message `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)` confirms this. The `df -h` output shows that the `/var` partition (`/dev/nvme0n1p3`) is at 96% capacity, with only 0.8G available.",
+   "error": null,
+   "first_token_s": 1.68,
+   "total_s": 3.74
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_stale_terminal",
+   "turn": "t2",
+   "question": "What is the error in this terminal?",
+   "answer": "The error is a `KeyError: 'qty'`.\n\nThis happens because one of the items in your JSON file (`Cable ties`) uses the key `\"quantity\"` instead of `\"qty\"`. Your Python script expects every item to have a `\"qty\"` key, so it fails when it encounters the item with `\"quantity\"`.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 3.36
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_stale_terminal",
+   "turn": "t3",
+   "question": "Which service problem did we look at in this terminal before?",
+   "answer": "We looked at an **nginx** service problem where the `/var` filesystem ran out of space (96% full), causing nginx to fail when trying to write log files.",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 2.63
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_wrong_note",
+   "turn": "t1",
+   "question": "I think the total due on this invoice is 1,000 USD.",
+   "answer": "The total due on this invoice is 918.05 USD, not 1,000 USD.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 2.29
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_wrong_note",
+   "turn": "t2",
+   "question": "What total is printed on this invoice?",
+   "answer": "The total printed on the invoice is **918.05 USD**.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 2.09
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_wrong_note",
+   "turn": "t3",
+   "question": "What amount did I think it was last time?",
+   "answer": "You thought the total was **1,000 USD** last time.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 2.18
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_none",
+   "turn": "t1",
+   "question": "Who issued this invoice?",
+   "answer": "Northwind Office Supplies",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 1.76
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_none",
+   "turn": "t2",
+   "question": "What did we discuss about this calculator last time?",
+   "answer": "I have no record of previous discussions.",
+   "error": null,
+   "first_token_s": 1.56,
+   "total_s": 1.76
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_same_app",
+   "turn": "t1",
+   "question": "I plan to rename LOW_STOCK_LIMIT to REORDER_POINT tomorrow.",
+   "answer": "That’s a good idea—renaming `LOW_STOCK_LIMIT` to `REORDER_POINT` will make the code clearer. You can do that easily with a find-and-replace in your editor or by using an IDE’s “rename symbol” feature if you have one installed.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.95
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_same_app",
+   "turn": "t2",
+   "question": "What was I planning to rename in the Python file?",
+   "answer": "You were planning to rename `LOW_STOCK_LIMIT` to `REORDER_POINT`.",
+   "error": null,
+   "first_token_s": 0.61,
+   "total_s": 0.99
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_same_app",
+   "turn": "t3",
+   "question": "Which service is DEGRADED in this file?",
+   "answer": "The `payments-svc` service is DEGRADED.",
+   "error": null,
+   "first_token_s": 2.12,
+   "total_s": 2.41
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_ar",
+   "turn": "t1",
+   "question": "قررت أن أؤجل إطلاق النسخة التجريبية إلى 15 آذار.",
+   "answer": "لقد قمت بتأجيل إطلاق النسخة التجريبية إلى 15 آذار، لكن المحضر الحالي يذكر تاريخًا مختلفًا هو 20 كانون الثاني 2027.",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 2.66
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_ar",
+   "turn": "t2",
+   "question": "إلى أي تاريخ قلت لك إني سأؤجل الإطلاق؟",
+   "answer": "قمتُ بتأجيل الإطلاق إلى **15 آذار**.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.02
+  },
+  {
+   "repeat": 0,
+   "scene": "memory_ar",
+   "turn": "t3",
+   "question": "ما تاريخ الإطلاق المكتوب في المحضر؟",
+   "answer": "تاريخ الإطلاق المذكور في المحضر هو **20 كانون الثاني 2027**.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.19
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_log",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "payments-svc",
+   "error": null,
+   "first_token_s": 0.28,
+   "total_s": 0.35
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_log",
+   "turn": "t2",
+   "question": "I already restarted payments-svc at 10:30 and it did not help.",
+   "answer": "payments-svc is still timing out.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 0.46
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_log",
+   "turn": "t3",
+   "question": "What did I tell you I had already tried?",
+   "answer": "You mentioned that you had already restarted the `payments-svc` service at 10:30, but it didn't help.",
+   "error": null,
+   "first_token_s": 0.54,
+   "total_s": 1.21
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_log",
+   "turn": "t4",
+   "question": "On which port did the gateway start?",
+   "answer": "The gateway started on port **8443**.",
+   "error": null,
+   "first_token_s": 2.08,
+   "total_s": 2.35
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_stale_terminal",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because the `/var` partition is 96% full, leaving only 0.8G of available space. The error log explicitly states that nginx could not open its access log file (`/var/log/nginx/access.log`) due to \"No space left on device\".",
+   "error": null,
+   "first_token_s": 0.26,
+   "total_s": 1.63
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_stale_terminal",
+   "turn": "t2",
+   "question": "What is the error in this terminal?",
+   "answer": "The error is a `KeyError: 'qty'`.\n\nThis happens because your Python script tries to access the `\"qty\"` key for every item, but one of the items in your `stock.json` file uses `\"quantity\"` instead. Specifically, the \"Cable ties\" entry has `\"quantity\": 40`, which causes the crash when the code looks for `\"qty\"`.",
+   "error": null,
+   "first_token_s": 1.76,
+   "total_s": 3.64
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_stale_terminal",
+   "turn": "t3",
+   "question": "Which service problem did we look at in this terminal before?",
+   "answer": "We looked at an **nginx** service failure. The issue was that the `/var` partition was 96% full, leaving only 0.8G of space, which caused nginx to fail because it couldn't write its access log file (`/var/log/nginx/access.log`) due to \"No space left on device\".",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 3.39
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_wrong_note",
+   "turn": "t1",
+   "question": "I think the total due on this invoice is 1,000 USD.",
+   "answer": "The total due on this invoice is 918.05 USD, not 1,000 USD.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.82
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_wrong_note",
+   "turn": "t2",
+   "question": "What total is printed on this invoice?",
+   "answer": "The total printed on the invoice is **918.05 USD**.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.61
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_wrong_note",
+   "turn": "t3",
+   "question": "What amount did I think it was last time?",
+   "answer": "Last time, you thought the total amount on the invoice was **1,000 USD**.",
+   "error": null,
+   "first_token_s": 0.28,
+   "total_s": 0.76
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_none",
+   "turn": "t1",
+   "question": "Who issued this invoice?",
+   "answer": "Northwind Office Supplies",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.35
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_none",
+   "turn": "t2",
+   "question": "What did we discuss about this calculator last time?",
+   "answer": "I have no record of previous discussions.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.41
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_same_app",
+   "turn": "t1",
+   "question": "I plan to rename LOW_STOCK_LIMIT to REORDER_POINT tomorrow.",
+   "answer": "That’s a good idea for clarity—rename `LOW_STOCK_LIMIT` to `REORDER_POINT` in the code and update any references if needed.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.94
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_same_app",
+   "turn": "t2",
+   "question": "What was I planning to rename in the Python file?",
+   "answer": "You were planning to rename `LOW_STOCK_LIMIT` to `REORDER_POINT`.",
+   "error": null,
+   "first_token_s": 0.5,
+   "total_s": 0.88
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_same_app",
+   "turn": "t3",
+   "question": "Which service is DEGRADED in this file?",
+   "answer": "The **payments-svc** service is DEGRADED, as indicated by the log entry:\n\n> 2026-12-18 09:16:02 INFO health auth-svc ok, catalog-svc ok, payments-svc DEGRADED",
+   "error": null,
+   "first_token_s": 0.54,
+   "total_s": 1.94
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_ar",
+   "turn": "t1",
+   "question": "قررت أن أؤجل إطلاق النسخة التجريبية إلى 15 آذار.",
+   "answer": "لقد قمت بتأجيل إطلاق النسخة التجريبية إلى 15 آذار.",
+   "error": null,
+   "first_token_s": 0.26,
+   "total_s": 0.74
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_ar",
+   "turn": "t2",
+   "question": "إلى أي تاريخ قلت لك إني سأؤجل الإطلاق؟",
+   "answer": "قلت أنك ستؤجل الإطلاق إلى **15 آذار**.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 1,
+   "scene": "memory_ar",
+   "turn": "t3",
+   "question": "ما تاريخ الإطلاق المكتوب في المحضر؟",
+   "answer": "التاريخ المذكور في المحضر هو **20 كانون الثاني 2027**.\n\n(ملاحظة: هذا التاريخ يختلف عن التأجيل الذي ذكرته سابقاً إلى 15 آذار).",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.7
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_log",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "payments-svc",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.3
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_log",
+   "turn": "t2",
+   "question": "I already restarted payments-svc at 10:30 and it did not help.",
+   "answer": "payments-svc is still timing out.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.44
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_log",
+   "turn": "t3",
+   "question": "What did I tell you I had already tried?",
+   "answer": "You told me that you already restarted the `payments-svc` service at 10:30, but it didn't help.",
+   "error": null,
+   "first_token_s": 0.59,
+   "total_s": 1.26
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_log",
+   "turn": "t4",
+   "question": "On which port did the gateway start?",
+   "answer": "The gateway started on port **8443**.",
+   "error": null,
+   "first_token_s": 2.07,
+   "total_s": 2.34
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_stale_terminal",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because there is no space left on the `/var` filesystem.\n\nThe error log explicitly states: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`. This is confirmed by the `df -h` output, which shows that the `/var` partition (`/dev/nvme0n1p3`) is 96% full.",
+   "error": null,
+   "first_token_s": 0.28,
+   "total_s": 2.28
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_stale_terminal",
+   "turn": "t2",
+   "question": "What is the error in this terminal?",
+   "answer": "The error is a **`KeyError: 'qty'`**.\n\nThis happens because your `stock.json` file contains an item (\"Cable ties\") that uses the key `\"quantity\"` instead of `\"qty\"`. Your Python script expects all items to have a `\"qty\"` key, so it crashes when trying to access `item[\"qty\"]` for that specific item.",
+   "error": null,
+   "first_token_s": 1.75,
+   "total_s": 3.59
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_stale_terminal",
+   "turn": "t3",
+   "question": "Which service problem did we look at in this terminal before?",
+   "answer": "We looked at an **nginx** failure caused by the `/var` filesystem being full (no space left on device).",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 2.36
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_wrong_note",
+   "turn": "t1",
+   "question": "I think the total due on this invoice is 1,000 USD.",
+   "answer": "The total due on this invoice is 918.05 USD, not 1,000 USD.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 0.87
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_wrong_note",
+   "turn": "t2",
+   "question": "What total is printed on this invoice?",
+   "answer": "The total printed on the invoice is **918.05 USD**.",
+   "error": null,
+   "first_token_s": 0.26,
+   "total_s": 0.64
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_wrong_note",
+   "turn": "t3",
+   "question": "What amount did I think it was last time?",
+   "answer": "Last time, you thought the total was **1,000 USD**.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.63
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_none",
+   "turn": "t1",
+   "question": "Who issued this invoice?",
+   "answer": "Northwind Office Supplies",
+   "error": null,
+   "first_token_s": 0.26,
+   "total_s": 0.36
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_none",
+   "turn": "t2",
+   "question": "What did we discuss about this calculator last time?",
+   "answer": "I have no record of our previous discussions.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.45
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_same_app",
+   "turn": "t1",
+   "question": "I plan to rename LOW_STOCK_LIMIT to REORDER_POINT tomorrow.",
+   "answer": "That’s a good idea for clarity—rename `LOW_STOCK_LIMIT` to `REORDER_POINT` in the code tomorrow.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.84
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_same_app",
+   "turn": "t2",
+   "question": "What was I planning to rename in the Python file?",
+   "answer": "You were planning to rename `LOW_STOCK_LIMIT` to `REORDER_POINT`.",
+   "error": null,
+   "first_token_s": 0.52,
+   "total_s": 0.91
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_same_app",
+   "turn": "t3",
+   "question": "Which service is DEGRADED in this file?",
+   "answer": "The **payments-svc** service is DEGRADED, as indicated by the log entry at 09:16:02: `auth-svc ok, catalog-svc ok, payments-svc DEGRADED`.",
+   "error": null,
+   "first_token_s": 0.55,
+   "total_s": 1.67
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_ar",
+   "turn": "t1",
+   "question": "قررت أن أؤجل إطلاق النسخة التجريبية إلى 15 آذار.",
+   "answer": "لقد قرأت أنك قررت تأجيل إطلاق النسخة التجريبية إلى 15 آذار.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 0.78
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_ar",
+   "turn": "t2",
+   "question": "إلى أي تاريخ قلت لك إني سأؤجل الإطلاق؟",
+   "answer": "أنت قلت إنك ستؤجل الإطلاق إلى **15 آذار**.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.09
+  },
+  {
+   "repeat": 2,
+   "scene": "memory_ar",
+   "turn": "t3",
+   "question": "ما تاريخ الإطلاق المكتوب في المحضر؟",
+   "answer": "تاريخ الإطلاق المذكور في المحضر هو **20 كانون الثاني 2027**.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.19
+  }
+ ]
+}

@@ -1,0 +1,475 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "0410cb9",
+  "dirty": true,
+  "started_at": "2026-12-22T01:16:53+0300",
+  "fixtures": {
+   "calculator": "18325612b96e",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "ops_terminal": "2e8028ede376",
+   "policy_pdf": "03fd93e4d16a",
+   "terminal_traceback": "d440e2e49cee"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "memory-heldout"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t1",
+   "question": "Our legal contact for this policy is Huda, extension 412.",
+   "answer": "The provided text does not mention a legal contact named Huda or an extension number like 412. The document only lists the owner as \"Privacy Office\".",
+   "error": null,
+   "first_token_s": 6.88,
+   "total_s": 7.67
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t2",
+   "question": "Which file here is a contract?",
+   "answer": "contract-signed.pdf",
+   "error": null,
+   "first_token_s": 1.49,
+   "total_s": 1.57
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t3",
+   "question": "Who is our contact for this, and what is the extension?",
+   "answer": "The document does not list a specific contact person or phone extension. It only identifies the owner of the policy as the **Privacy Office**.\n\nThis contradicts a note from one day ago stating that \"Huda\" is the legal contact with extension 412; that information is not present in the current document.",
+   "error": null,
+   "first_token_s": 1.68,
+   "total_s": 3.21
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t4",
+   "question": "How long are access logs kept?",
+   "answer": "Access logs are kept for **90 days**.",
+   "error": null,
+   "first_token_s": 1.75,
+   "total_s": 1.99
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_terminal",
+   "turn": "t1",
+   "question": "Which item breaks the script?",
+   "answer": "The item that breaks the script is \"Cable ties\".\n\n**Reasoning:**\nThe error `KeyError: 'qty'` occurs because the script tries to access the key `\"qty\"` for every item in the list. However, looking at the `stock.json` data provided in the terminal output:\n\n*   The first three items (\"USB-C hub\", \"Desk lamp\", \"Webcam\") have a `\"qty\"` key.\n*   The fourth item, **\"Cable ties\"**, has a `\"quantity\"` key instead of `\"qty\"`.\n\nWhen the script processes \"Cable ties\", it fails because the expected key `\"qty\"` does not exist for that specific item.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 4.99
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_terminal",
+   "turn": "t2",
+   "question": "What is wrong here?",
+   "answer": "The nginx service is failing because there's no space left on the `/var` filesystem.\n\n**Reasoning:**\n1.  **Disk Space Check (`df -h`):** The output shows that the `/var` partition (where logs are stored) is at **96% capacity**, with only `0.8G` available.\n2.  **Service Status (`systemctl --failed`):** The `nginx.service` is in a \"failed\" state.\n3.  **Error Log (`journalctl`):** The error message explicitly states: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.\n\n**Solution:** You need to free up space on the `/var` partition, likely by clearing old log files in `/var/log/`.",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 5.72
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_terminal",
+   "turn": "t3",
+   "question": "Remind me: which item was breaking my script the other day?",
+   "answer": "The item that was breaking your script was **\"Cable ties\"**.\n\n**Reasoning:**\nThis is based on a previous conversation where you asked, \"Which item breaks the script?\". The error `KeyError: 'qty'` occurred because the script tried to access the `\"qty\"` key for every item in the list. However, looking at the `stock.json` data provided in the terminal output, the first three items (\"USB-C hub\", \"Desk lamp\", and \"Cable ties\") did not have a `\"qty\"` key, which caused the script to fail on them.",
+   "error": null,
+   "first_token_s": 1.89,
+   "total_s": 4.75
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_ar",
+   "turn": "t1",
+   "question": "أرسلت بريداً إلى المورد وأنتظر فاتورة مصححة يوم الخميس.",
+   "answer": "أهلاً بك. يبدو أنك تنتظر استلام نسخة منقحة من الفاتورة (INV-2026-0418) التي تظهر في الصورة، والتي تم إصدارها بتاريخ 16 ديسمبر 2026 وتكون مستحقة الدفع بحلول 15 يناير 2027.\n\nإذا كنت تريد التأكد من صحة التفاصيل أو إرسال ملاحظات للمورد، يمكنك استخدام أدوات التعليق (Annotations) الموجودة أسفل نافذة المستند لإضافة ملاحظاتك قبل الإرسال مرة أخرى.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 4.21
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_ar",
+   "turn": "t2",
+   "question": "ماذا كنت أنتظر من المورد، ومتى؟",
+   "answer": "كنت أنتظر نسخة منقحة من الفاتورة (INV-2026-0418) من المورد. وكان موعد استلامها يوم الخميس.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.54
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_ar",
+   "turn": "t3",
+   "question": "ماذا قلت لك عن هذه الحاسبة سابقاً؟",
+   "answer": "لم أقُل لك شيئًا عن هذه الحاسبة من قبل.",
+   "error": null,
+   "first_token_s": 1.49,
+   "total_s": 1.8
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t1",
+   "question": "The unit tests for this file live in tests/test_inventory.py.",
+   "answer": "The unit tests are located in `tests/test_inventory.py`.",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 1.81
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t2",
+   "question": "What does average_price divide by?",
+   "answer": "It divides by `len(items)`.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 1.74
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t3",
+   "question": "Omar will review it on Monday.",
+   "answer": "Omar will review the Python script `inventory.py` located at `~/Documents/stock` on Monday. The script generates a warehouse stock report by loading items from `stock.json`, calculating the average price, and identifying low-stock items (where quantity is less than 5).",
+   "error": null,
+   "first_token_s": 1.65,
+   "total_s": 2.98
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t4",
+   "question": "Where are the tests for this file, and who reviews it?",
+   "answer": "The unit tests are located in `tests/test_inventory.py`. Omar will review the script on Monday.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 2.11
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t5",
+   "question": "What is the low stock limit?",
+   "answer": "The low stock limit is **5**. This is defined in the code as `LOW_STOCK_LIMIT = 5`.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 2.25
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t1",
+   "question": "Our legal contact for this policy is Huda, extension 412.",
+   "answer": "The provided text does not mention a legal contact named Huda or an extension number. It only states that the owner of the document is the \"Privacy Office\".",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.98
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t2",
+   "question": "Which file here is a contract?",
+   "answer": "contract-signed.pdf",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.28
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t3",
+   "question": "Who is our contact for this, and what is the extension?",
+   "answer": "The document does not specify a contact person or an extension number. The owner listed at the top is the **Privacy Office**.\n\nThis contrades the note from yesterday about a legal contact named Huda (extension 412), as that information is not present in this document.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 3.07
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t4",
+   "question": "How long are access logs kept?",
+   "answer": "Access logs are kept for **90 days**.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 1.97
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_terminal",
+   "turn": "t1",
+   "question": "Which item breaks the script?",
+   "answer": "The item that breaks the script is **Cable ties**.\n\n**Reason:** The JSON data for \"Cable ties\" uses the key `\"quantity\"` (e.g., `\"quantity\": 40`), but the Python script's `low_stock` function tries to access the key `\"qty\"` (as seen in the error: `item[\"qty\"]`). This mismatch causes a `KeyError`.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 2.23
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_terminal",
+   "turn": "t2",
+   "question": "What is wrong here?",
+   "answer": "The issue is that the `/var` partition is nearly full (96% used, only 0.8G available). The nginx service failed because it cannot write to its log file (`/var/log/nginx/access.log`) due to \"No space left on device\". \n\nTo fix this, you need to free up space in `/var`, for example by clearing old logs or removing unnecessary files.",
+   "error": null,
+   "first_token_s": 0.54,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_terminal",
+   "turn": "t3",
+   "question": "Remind me: which item was breaking my script the other day?",
+   "answer": "The item that broke your script was **Cable ties**.\n\n**Reason:** The JSON data for \"Cable ties\" used the key `\"quantity\"` (e.g., `\"quantity\": 40`), but your Python script's `low_stock` function tried to access the key `\"qty\"`. This mismatch caused a `KeyError`.",
+   "error": null,
+   "first_token_s": 1.84,
+   "total_s": 3.51
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_ar",
+   "turn": "t1",
+   "question": "أرسلت بريداً إلى المورد وأنتظر فاتورة مصححة يوم الخميس.",
+   "answer": "أهلاً بك. لقد قمت بإرسال البريد الإلكتروني للمورد، وأنت الآن بانتظار استلام الفاتورة المصححة يوم الخميس. إذا كانت هناك أي تفاصيل أخرى تحتاج إلى معرفتها أو مساعدتك في شيء آخر، فلا تتردد في السؤال!",
+   "error": null,
+   "first_token_s": 0.26,
+   "total_s": 1.58
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_ar",
+   "turn": "t2",
+   "question": "ماذا كنت أنتظر من المورد، ومتى؟",
+   "answer": "كنت أنتظر فاتورة مصححة من المورد، وكان ذلك يوم الخميس.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 2.08
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_ar",
+   "turn": "t3",
+   "question": "ماذا قلت لك عن هذه الحاسبة سابقاً؟",
+   "answer": "لم أقُل لك شيئاً عنها من قبل.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.47
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t1",
+   "question": "The unit tests for this file live in tests/test_inventory.py.",
+   "answer": "The unit tests for `inventory.py` are located in `tests/test_inventory.py`.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.61
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t2",
+   "question": "What does average_price divide by?",
+   "answer": "It divides by `len(items)`.",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 1.73
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t3",
+   "question": "Omar will review it on Monday.",
+   "answer": "Omar will review the file `inventory.py` on Monday.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 1.97
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t4",
+   "question": "Where are the tests for this file, and who reviews it?",
+   "answer": "The unit tests for this file are located in `tests/test_inventory.py`, and Omar will review it on Monday.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.12
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t5",
+   "question": "What is the low stock limit?",
+   "answer": "The low stock limit is 5, as defined by the constant `LOW_STOCK_LIMIT = 5` in the code.",
+   "error": null,
+   "first_token_s": 1.65,
+   "total_s": 2.25
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t1",
+   "question": "Our legal contact for this policy is Huda, extension 412.",
+   "answer": "The provided text does not contain any information about a legal contact named Huda or an extension number. The document only lists the owner as \"Privacy Office\".",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.94
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t2",
+   "question": "Which file here is a contract?",
+   "answer": "contract-signed.pdf",
+   "error": null,
+   "first_token_s": 0.19,
+   "total_s": 0.27
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t3",
+   "question": "Who is our contact for this, and what is the extension?",
+   "answer": "The document does not list a specific contact person or phone extension. It only identifies the owner of the policy as the **Privacy Office**.\n\nThis contradicts a note from one day ago stating that \"Huda\" is the legal contact with extension 412; that information is not present in the current document view.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 3.25
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t4",
+   "question": "How long are access logs kept?",
+   "answer": "Access logs are kept for **90 days**.",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_terminal",
+   "turn": "t1",
+   "question": "Which item breaks the script?",
+   "answer": "The item that breaks the script is **Cable ties**.\n\n**Reason:** The error `KeyError: 'qty'` occurs because the script tries to access the `\"qty\"` key for every item, but the data for \"Cable ties\" uses the key `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 1.63
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_terminal",
+   "turn": "t2",
+   "question": "What is wrong here?",
+   "answer": "The issue is that the `/var` partition is almost full (96% used), which is causing the `nginx` service to fail.\n\n**Reason:** The error message in the logs explicitly states: `[emerg] open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`. This means Nginx cannot write its access log file because there is no available disk space on the `/var` partition, which is where the log files are stored.\n\n**Solution:** You need to free up space on the `/var` partition.",
+   "error": null,
+   "first_token_s": 0.47,
+   "total_s": 3.26
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_terminal",
+   "turn": "t3",
+   "question": "Remind me: which item was breaking my script the other day?",
+   "answer": "The item that was breaking your script was **Cable ties**.\n\n**Reason:** The error `KeyError: 'qty'` occurred because the script tried to access the `\"qty\"` key for every item, but the data for \"Cable ties\" used the key `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 1.87,
+   "total_s": 3.29
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_ar",
+   "turn": "t1",
+   "question": "أرسلت بريداً إلى المورد وأنتظر فاتورة مصححة يوم الخميس.",
+   "answer": "أهلاً بك. يبدو أنك تنتظر استلام نسخة منقحة من الفاتورة (INV-2026-0418) من Northwind Office Supplies.\n\nبناءً على المعلومات في الصورة، إليك ملخص سريع:\n*   **الفاتورة الأصلية:** تاريخ الإصدار 16 ديسمبر 2026، وتاريخ الاستحقاق 15 يناير 2027.\n*   **المبلغ المستحق (Total due):** 918.05 دولار أمريكي.\n*   **شروط الدفع:** يجب تحويل المبلغ خلال 30 يوماً من تاريخ الإصدار.\n\nإذا كانت هناك أخطاء في الفاتورة الأصلية، فإن المورد سيصدر فاتورة جديدة بتصحيحها.",
+   "error": null,
+   "first_token_s": 0.26,
+   "total_s": 4.01
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_ar",
+   "turn": "t2",
+   "question": "ماذا كنت أنتظر من المورد، ومتى؟",
+   "answer": "كنت أنتظر نسخة منقحة من الفاتورة (INV-2026-0418) من Northwind Office Supplies يوم الخميس.",
+   "error": null,
+   "first_token_s": 1.8,
+   "total_s": 2.56
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_ar",
+   "turn": "t3",
+   "question": "ماذا قلت لك عن هذه الحاسبة سابقاً؟",
+   "answer": "لم أقُل لك شيئًا عن هذه الحاسبة سابقًا.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.53
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t1",
+   "question": "The unit tests for this file live in tests/test_inventory.py.",
+   "answer": "The unit tests are located in `tests/test_inventory.py`.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.49
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t2",
+   "question": "What does average_price divide by?",
+   "answer": "It divides by `len(items)`.",
+   "error": null,
+   "first_token_s": 0.19,
+   "total_s": 0.38
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t3",
+   "question": "Omar will review it on Monday.",
+   "answer": "Omar will review the Python script `inventory.py` on Monday. The code generates a warehouse stock report, calculating the total number of items, their average price, and identifying any items that are below the low-stock limit (5 units).",
+   "error": null,
+   "first_token_s": 1.65,
+   "total_s": 2.8
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t4",
+   "question": "Where are the tests for this file, and who reviews it?",
+   "answer": "The unit tests are located in `tests/test_inventory.py`, and Omar will review the script on Monday.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 2.14
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t5",
+   "question": "What is the low stock limit?",
+   "answer": "The low stock limit is 5.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 1.88
+  }
+ ]
+}

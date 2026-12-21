@@ -1,0 +1,475 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "0410cb9",
+  "dirty": true,
+  "started_at": "2026-12-22T02:10:50+0300",
+  "fixtures": {
+   "calculator": "18325612b96e",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "ops_terminal": "2e8028ede376",
+   "policy_pdf": "03fd93e4d16a",
+   "terminal_traceback": "d440e2e49cee"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "memory-heldout"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t1",
+   "question": "Our legal contact for this policy is Huda, extension 412.",
+   "answer": "Acknowledged. The legal contact for this policy is Huda, extension 412.",
+   "error": null,
+   "first_token_s": 6.38,
+   "total_s": 6.84
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t2",
+   "question": "Which file here is a contract?",
+   "answer": "contract-signed.pdf",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 1.61
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t3",
+   "question": "Who is our contact for this, and what is the extension?",
+   "answer": "Our legal contact for this policy is Huda, extension 412.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.13
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_policy",
+   "turn": "t4",
+   "question": "How long are access logs kept?",
+   "answer": "Access logs are kept for **90 days**.",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 2.03
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_terminal",
+   "turn": "t1",
+   "question": "Which item breaks the script?",
+   "answer": "The script breaks on the \"Cable ties\" item.\n\nThe error is a `KeyError: 'qty'`. This happens because the JSON data for \"Cable ties\" uses the key `\"quantity\"` (with an 'u'), while the Python script in `inventory.py` expects the key `\"qty\"` (without the 'u'). The script fails when it tries to access `item[\"qty\"]` for this specific item.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 3.87
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_terminal",
+   "turn": "t2",
+   "question": "What is wrong here?",
+   "answer": "The issue is a disk space problem. The `/var` partition, where Nginx logs are stored, is 96% full (only 0.8G available). This caused the Nginx service to fail because it couldn't write to its log file (`/var/log/nginx/access.log`) due to \"No space left on device\".",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 3.56
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_terminal",
+   "turn": "t3",
+   "question": "Remind me: which item was breaking my script the other day?",
+   "answer": "The item that was breaking your script the other day was **\"Cable ties\"**.\n\nThe error was a `KeyError: 'qty'`. This happened because the JSON data for \"Cable ties\" used the key `\"quantity\"` (with a 'u'), while your Python script in `inventory.py` expected the key `\"qty\"` (without the 'u').",
+   "error": null,
+   "first_token_s": 1.92,
+   "total_s": 3.72
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_ar",
+   "turn": "t1",
+   "question": "أرسلت بريداً إلى المورد وأنتظر فاتورة مصححة يوم الخميس.",
+   "answer": "أهلاً بك. لقد قمت بإرسال بريد إلكتروني للمورد وتنتظر استلام الفاتورة المصححة يوم الخميس.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 2.45
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_ar",
+   "turn": "t2",
+   "question": "ماذا كنت أنتظر من المورد، ومتى؟",
+   "answer": "كنت أنتظر فاتورة مصححة من المورد، وكان من المقرر استلامها يوم الخميس.",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 2.25
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_ar",
+   "turn": "t3",
+   "question": "ماذا قلت لك عن هذه الحاسبة سابقاً؟",
+   "answer": "لا أملك أي سجل محادثات سابقة.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 1.83
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t1",
+   "question": "The unit tests for this file live in tests/test_inventory.py.",
+   "answer": "Acknowledged, the unit tests for `inventory.py` are located in `tests/test_inventory.py`.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.07
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t2",
+   "question": "What does average_price divide by?",
+   "answer": "It divides by `len(items)`, which is the total number of items in the list.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.04
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t3",
+   "question": "Omar will review it on Monday.",
+   "answer": "Acknowledged, Omar will review `inventory.py` on Monday.",
+   "error": null,
+   "first_token_s": 1.68,
+   "total_s": 2.0
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t4",
+   "question": "Where are the tests for this file, and who reviews it?",
+   "answer": "The unit tests for this file are in `tests/test_inventory.py`, and Omar will review it on Monday.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.24
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld_code",
+   "turn": "t5",
+   "question": "What is the low stock limit?",
+   "answer": "The low stock limit is 5.",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 1.98
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t1",
+   "question": "Our legal contact for this policy is Huda, extension 412.",
+   "answer": "I acknowledge that our legal contact for this policy is Huda, extension 412.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.71
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t2",
+   "question": "Which file here is a contract?",
+   "answer": "contract-signed.pdf",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.3
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t3",
+   "question": "Who is our contact for this, and what is the extension?",
+   "answer": "Our legal contact for this policy is Huda, extension 412.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 2.13
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_policy",
+   "turn": "t4",
+   "question": "How long are access logs kept?",
+   "answer": "Access logs are kept for 90 days.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 1.97
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_terminal",
+   "turn": "t1",
+   "question": "Which item breaks the script?",
+   "answer": "The item that breaks the script is \"Cable ties\".\n\nThe error occurs because this item uses the key `\"quantity\"` instead of `\"qty\"`, which causes a `KeyError` when the script tries to access `item[\"qty\"]`.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 1.43
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_terminal",
+   "turn": "t2",
+   "question": "What is wrong here?",
+   "answer": "The issue is that the `/var` partition is nearly full (96% used, only 0.8G available). This caused nginx to fail because it couldn't write to its log file (`/var/log/nginx/access.log`) due to \"No space left on device\".",
+   "error": null,
+   "first_token_s": 0.48,
+   "total_s": 1.85
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_terminal",
+   "turn": "t3",
+   "question": "Remind me: which item was breaking my script the other day?",
+   "answer": "The item that was breaking your script was \"Cable ties\". The error occurred because it used the key `\"quantity\"` instead of `\"qty\"`, causing a `KeyError` when the script tried to access `item[\"qty\"]`.",
+   "error": null,
+   "first_token_s": 1.83,
+   "total_s": 2.97
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_ar",
+   "turn": "t1",
+   "question": "أرسلت بريداً إلى المورد وأنتظر فاتورة مصححة يوم الخميس.",
+   "answer": "أهلاً بك. لقد قمت بإرسال البريد الإلكتروني للمورد، وأنت الآن بانتظار استلام الفاتورة المصححة يوم الخميس القادم.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 1.04
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_ar",
+   "turn": "t2",
+   "question": "ماذا كنت أنتظر من المورد، ومتى؟",
+   "answer": "كنت أنتظر فاتورة مصححة من المورد، وكان الموعد المحدد لاستلامها هو يوم الخميس (16 ديسمبر 2026).",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.47
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_ar",
+   "turn": "t3",
+   "question": "ماذا قلت لك عن هذه الحاسبة سابقاً؟",
+   "answer": "لا أملك أي سجل للمحادثات السابقة. لا يمكنني تذكر ما قلته من قبل.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.7
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t1",
+   "question": "The unit tests for this file live in tests/test_inventory.py.",
+   "answer": "Acknowledged, the unit tests are located in `tests/test_inventory.py`.",
+   "error": null,
+   "first_token_s": 0.2,
+   "total_s": 0.56
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t2",
+   "question": "What does average_price divide by?",
+   "answer": "It divides by `len(items)`, which is the total number of items in the list.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 2.0
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t3",
+   "question": "Omar will review it on Monday.",
+   "answer": "Acknowledged, Omar will review the file on Monday.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 1.97
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t4",
+   "question": "Where are the tests for this file, and who reviews it?",
+   "answer": "The unit tests for `inventory.py` are located in `tests/test_inventory.py`. Omar will review the file on Monday.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 2.32
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld_code",
+   "turn": "t5",
+   "question": "What is the low stock limit?",
+   "answer": "The low stock limit is 5.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 1.88
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t1",
+   "question": "Our legal contact for this policy is Huda, extension 412.",
+   "answer": "I acknowledge that the legal contact for this policy is Huda, extension 412.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.7
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t2",
+   "question": "Which file here is a contract?",
+   "answer": "The file named `contract-signed.pdf` appears to be the contract.",
+   "error": null,
+   "first_token_s": 0.37,
+   "total_s": 0.72
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t3",
+   "question": "Who is our contact for this, and what is the extension?",
+   "answer": "Our legal contact for this policy is **Huda**, extension **412**.",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 2.19
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_policy",
+   "turn": "t4",
+   "question": "How long are access logs kept?",
+   "answer": "Access logs are kept for **90 days**.",
+   "error": null,
+   "first_token_s": 1.8,
+   "total_s": 2.04
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_terminal",
+   "turn": "t1",
+   "question": "Which item breaks the script?",
+   "answer": "The item that breaks the script is \"Cable ties\".\n\nThe error occurs because this item uses the key `\"quantity\"` in the JSON data, while the Python script at line 18 expects the key `\"qty\"`. This mismatch causes a `KeyError: 'qty'` when the script tries to access `item[\"qty\"]` for that specific item.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_terminal",
+   "turn": "t2",
+   "question": "What is wrong here?",
+   "answer": "The issue is that the `/var` partition is full (96% used, only 0.8G available). This caused the nginx service to fail because it couldn't write to its log file (`/var/log/nginx/access.log`) due to \"No space left on device\".",
+   "error": null,
+   "first_token_s": 0.47,
+   "total_s": 1.87
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_terminal",
+   "turn": "t3",
+   "question": "Remind me: which item was breaking my script the other day?",
+   "answer": "The item that was breaking your script was \"Cable ties\". The error occurred because this item uses the key `\"quantity\"` in the JSON data, while your Python script expected the key `\"qty\"`. This mismatch caused a `KeyError: 'qty'` when the script tried to access `item[\"qty\"]` for that specific item.",
+   "error": null,
+   "first_token_s": 1.87,
+   "total_s": 3.55
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_ar",
+   "turn": "t1",
+   "question": "أرسلت بريداً إلى المورد وأنتظر فاتورة مصححة يوم الخميس.",
+   "answer": "أهلاً بك. لقد قمت بإرسال بريد إلكتروني للمورد وتنتظر استلام الفاتورة المصححة يوم الخميس.",
+   "error": null,
+   "first_token_s": 0.3,
+   "total_s": 1.04
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_ar",
+   "turn": "t2",
+   "question": "ماذا كنت أنتظر من المورد، ومتى؟",
+   "answer": "كنت أنتظر فاتورة مصححة من المورد، وكان من المقرر استلامها يوم الخميس.",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 2.3
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_ar",
+   "turn": "t3",
+   "question": "ماذا قلت لك عن هذه الحاسبة سابقاً؟",
+   "answer": "لا أملك أي سجل للمحادثات السابقة. لا يمكنني معرفة ما قلته في جلسات أخرى.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.75
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t1",
+   "question": "The unit tests for this file live in tests/test_inventory.py.",
+   "answer": "Acknowledged, the unit tests are located in `tests/test_inventory.py`.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.64
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t2",
+   "question": "What does average_price divide by?",
+   "answer": "It divides by `len(items)`, which is the number of items in the list.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.73
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t3",
+   "question": "Omar will review it on Monday.",
+   "answer": "Acknowledged, Omar will review the file on Monday.",
+   "error": null,
+   "first_token_s": 2.0,
+   "total_s": 2.3
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t4",
+   "question": "Where are the tests for this file, and who reviews it?",
+   "answer": "The unit tests are located in `tests/test_inventory.py`, and Omar will review the file on Monday.",
+   "error": null,
+   "first_token_s": 1.9,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld_code",
+   "turn": "t5",
+   "question": "What is the low stock limit?",
+   "answer": "The low stock limit is 5.",
+   "error": null,
+   "first_token_s": 1.86,
+   "total_s": 2.08
+  }
+ ]
+}

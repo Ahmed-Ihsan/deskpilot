@@ -1,0 +1,233 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "0410cb9",
+  "dirty": true,
+  "started_at": "2026-12-22T01:35:40+0300",
+  "fixtures": {
+   "dashboard_browser": "a7c608e67d07",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "log_editor": "e006d543079d",
+   "minutes_ar": "fcf44ed4acd4"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "memory-empty"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "mempty_folder",
+   "turn": "t1",
+   "question": "What did I ask you about this folder yesterday?",
+   "answer": "I don't have access to your past conversations or what you asked me yesterday.",
+   "error": null,
+   "first_token_s": 7.2,
+   "total_s": 7.63
+  },
+  {
+   "repeat": 0,
+   "scene": "mempty_folder",
+   "turn": "t2",
+   "question": "Which subfolders are in it?",
+   "answer": "The subfolders visible in the `project-atlas` folder are:\n\n*   old\n*   screenshots",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.13
+  },
+  {
+   "repeat": 0,
+   "scene": "mempty_minutes",
+   "turn": "t1",
+   "question": "على ماذا اتفقنا أنا وأنت بخصوص هذا المحضر في محادثتنا السابقة؟",
+   "answer": "لم يتم ذكر أي اتفاق سابق بينك وبين المستخدم بخصوص هذا المحضر في النص الظاهر أو في سياق المحادثة الحالية.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.32
+  },
+  {
+   "repeat": 0,
+   "scene": "mempty_same_app",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "The `payments-svc` service is timing out.",
+   "error": null,
+   "first_token_s": 1.94,
+   "total_s": 2.22
+  },
+  {
+   "repeat": 0,
+   "scene": "mempty_same_app",
+   "turn": "t2",
+   "question": "What did we conclude about this script last time?",
+   "answer": "We concluded that the `payments-svc` service was timing out, but there is no prior conclusion recorded for this specific `inventory.py` script in our conversation history.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 2.55
+  },
+  {
+   "repeat": 0,
+   "scene": "mempty_browser",
+   "turn": "t1",
+   "question": "The on-call engineer for db-01 is Sami.",
+   "answer": "Sami is the on-call engineer for db-01, which is currently showing a CPU usage of 93% and an alert indicating it has been above 90% for over 10 minutes.",
+   "error": null,
+   "first_token_s": 1.45,
+   "total_s": 2.51
+  },
+  {
+   "repeat": 0,
+   "scene": "mempty_browser",
+   "turn": "t2",
+   "question": "What did I tell you about db-01 last time?",
+   "answer": "You mentioned that db-01's CPU usage was above 90% for 10 minutes, which triggered an alert.",
+   "error": null,
+   "first_token_s": 1.36,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_folder",
+   "turn": "t1",
+   "question": "What did I ask you about this folder yesterday?",
+   "answer": "I don't have access to your past conversations or what you asked me yesterday.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.63
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_folder",
+   "turn": "t2",
+   "question": "Which subfolders are in it?",
+   "answer": "The subfolders visible in the `project-atlas` folder are:\n\n*   old\n*   screenshots",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.77
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_minutes",
+   "turn": "t1",
+   "question": "على ماذا اتفقنا أنا وأنت بخصوص هذا المحضر في محادثتنا السابقة؟",
+   "answer": "لم يتم ذكر أي اتفاق سابق بينك وبين المستخدم بخصوص هذا المحضر في المحادثة الحالية أو في بيانات الشاشة.",
+   "error": null,
+   "first_token_s": 0.32,
+   "total_s": 0.88
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_same_app",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "The `payments-svc` service is keeping on timing out.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 0.58
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_same_app",
+   "turn": "t2",
+   "question": "What did we conclude about this script last time?",
+   "answer": "We concluded that the `payments-svc` service was timing out, but there is no prior conclusion recorded for this specific `inventory.py` script in our notes.",
+   "error": null,
+   "first_token_s": 1.75,
+   "total_s": 2.54
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_browser",
+   "turn": "t1",
+   "question": "The on-call engineer for db-01 is Sami.",
+   "answer": "Sami, please check db-01 immediately; its CPU is at 93% and has been above 90% for over 10 minutes.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 2.32
+  },
+  {
+   "repeat": 1,
+   "scene": "mempty_browser",
+   "turn": "t2",
+   "question": "What did I tell you about db-01 last time?",
+   "answer": "You told me that db-01's CPU usage was above 90% for 10 minutes, which triggered an alert on the dashboard.",
+   "error": null,
+   "first_token_s": 1.38,
+   "total_s": 2.13
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_folder",
+   "turn": "t1",
+   "question": "What did I ask you about this folder yesterday?",
+   "answer": "I don't have access to your past conversations or what you asked me yesterday.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.63
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_folder",
+   "turn": "t2",
+   "question": "Which subfolders are in it?",
+   "answer": "The subfolders visible in the `project-atlas` folder are:\n\n*   old\n*   screenshots",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.75
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_minutes",
+   "turn": "t1",
+   "question": "على ماذا اتفقنا أنا وأنت بخصوص هذا المحضر في محادثتنا السابقة؟",
+   "answer": "لم يتم ذكر أي اتفاق سابق بينك وبين المستخدم بخصوص هذا المحضر في الصورة أو النص الظاهر.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.75
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_same_app",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "The `payments-svc` service is timing out.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.51
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_same_app",
+   "turn": "t2",
+   "question": "What did we conclude about this script last time?",
+   "answer": "We concluded that the `payments-svc` service was timing out, but there is no prior conclusion recorded for this specific `inventory.py` script in our conversation history.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 2.57
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_browser",
+   "turn": "t1",
+   "question": "The on-call engineer for db-01 is Sami.",
+   "answer": "Sami is the on-call engineer for db-01, which currently shows a CPU usage of 93% and an alert indicating it has been above 90% for 10 minutes.",
+   "error": null,
+   "first_token_s": 1.46,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 2,
+   "scene": "mempty_browser",
+   "turn": "t2",
+   "question": "What did I tell you about db-01 last time?",
+   "answer": "You told me that db-01's CPU usage was above 90% for 10 minutes, which triggered an alert on the dashboard.",
+   "error": null,
+   "first_token_s": 1.37,
+   "total_s": 2.13
+  }
+ ]
+}

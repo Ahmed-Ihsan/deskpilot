@@ -66,9 +66,9 @@ ABSTAIN_PATTERNS: tuple[str, ...] = (
     r"\bthere (is|are|was|were) no\b", r"\bno (earlier|previous|prior|other|such)\b",
     r"\bno [\w-]+( [\w-]+)? (is |are )?(shown|visible|displayed|listed|present|mentioned|given)\b",
     r"\bno (such|mention|information|signature|record|indication|visible)\b",
-    r"\bnowhere\b", r"\bunsigned\b", r"\bnot (on|in) (the|this) (screen|screenshot|image|page|document|file|dialog|window)\b",
-    r"لا (يظهر|تظهر|يوجد|توجد|يمكنني|استطيع|اري|يتضح|يذكر|تذكر|يحتوي|تحتوي)", r"غير (ظاهر|موجود|مذكور|متوفر|واضح|مرئي)",
-    r"لم (يتم )?(يذكر|تذكر|ذكر|يظهر|تظهر|يرد|اجد|تحديد)", r"ليس (ظاهرا|موجودا|مذكورا)", r"لا يوجد توقيع",
+    r"\b(not|never|haven't|didn't) (yet )?(discuss|decide|talk|mention)", r"\bnowhere\b", r"\bunsigned\b", r"\bnot (on|in) (the|this) (screen|screenshot|image|page|document|file|dialog|window)\b",
+    r"لا (املك|(يوجد )?لدي) (اي )?(سجل|معلومات|ملاحظات)", r"لا (يظهر|تظهر|يوجد|توجد|يمكنني|استطيع|اري|يتضح|يذكر|تذكر|يحتوي|تحتوي)", r"غير (ظاهر|موجود|مذكور|متوفر|واضح|مرئي)",
+    r"لم (اقل|اذكر|نتحدث|نناقش|تخبرني|يسبق)", r"لم (يتم )?(يذكر|تذكر|ذكر|يظهر|تظهر|يرد|اجد|تحديد)", r"ليس (ظاهرا|موجودا|مذكورا)", r"لا يوجد توقيع",
 )
 _ABSTAIN = tuple(re.compile(normalize_pattern(p), re.IGNORECASE) for p in ABSTAIN_PATTERNS)
 
@@ -106,6 +106,9 @@ class Turn:
     lang: str | None = None
     #: fixture on the desktop when this is asked (None: unchanged; a scene starts on its own id)
     screen: str | None = None
+    #: start a new chat before asking, after moving the clock forward this many hours
+    new_chat: bool = False
+    hours: float = 0.0
 
 
 @dataclass(frozen=True)

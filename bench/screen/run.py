@@ -25,6 +25,12 @@ from statistics import mean, median
 
 from bench.screen.cases import SCENES
 from bench.screen.session_cases import HELDOUT_SCENES, SESSION_SCENES
+from bench.screen.memory_cases import (
+    MEMORY_EMPTY,
+    MEMORY_HELDOUT,
+    MEMORY_HELDOUT2,
+    MEMORY_SCENES,
+)
 from bench.screen.scoring import answer_key, apply_audit, score_turn
 
 HERE = Path(__file__).resolve().parent
@@ -32,8 +38,11 @@ FIXTURES = HERE / "fixtures"
 RESULTS = HERE / "results"
 AUDIT = HERE / "audit.json"
 AREAS = ("general", "technical", "document", "translation", "arabic", "english", "reasoning",
-         "followup", "trap", "current", "earlier", "both", "long")
-SUITES = {"screen": SCENES, "session": SESSION_SCENES, "heldout": HELDOUT_SCENES}
+         "followup", "trap", "current", "earlier", "both", "long", "recall", "harm", "note")
+SUITES = {"screen": SCENES, "session": SESSION_SCENES, "heldout": HELDOUT_SCENES,
+          "memory": MEMORY_SCENES, "memory-heldout": MEMORY_HELDOUT,
+          "memory-heldout2": MEMORY_HELDOUT2, "memory-empty": MEMORY_EMPTY}
+ALL_SCENES = tuple(scene for scenes in SUITES.values() for scene in scenes)
 
 
 class NullAudit:
@@ -53,7 +62,7 @@ def captured_window(path: Path):
 async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[dict]:
     """One conversation: the scene's turns in order, with the model's own answers as history."""
     from deskpilot.core.orchestrator import Orchestrator
-    from deskpilot.events import AnswerChunk, AnswerDone, ErrorEvent, EventBus, TextIntent
+    from deskpilot.events import AnswerChunk, AnswerDone, ErrorEvent, EventBus, NewChatIntent, TextIntent
     from deskpilot.headless import make_limits, make_policy
     from deskpilot.platform.base import FakeUiTree
     from deskpilot.platform.gnome_wayland.capture import FileScreenSource
@@ -61,8 +70,19 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
     bus = EventBus()
     screen = FileScreenSource("")
     tree = FakeUiTree() if atspi else None
+    skipped_s = 0.0  # simulated time between chats
+
+    def clock() -> float:
+        return time.monotonic() + skipped_s
+
+    try:
+        from deskpilot.core.window_memory import WindowMemory
+
+        memory = {"memory": WindowMemory(clock=clock)}
+    except ImportError:  # a "before" run on code older than step 3
+        memory = {}
     orch = Orchestrator(bus, gateway, make_policy(cfg), NullAudit(), screen=screen,
-                        limits=make_limits(cfg), ui_tree=tree)
+                        limits=make_limits(cfg), ui_tree=tree, clock=clock, **memory)
 
     def show(fixture: str) -> None:
         screen.path = str(fixtures / fixture / "screen.png")
@@ -86,6 +106,9 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
     for turn in scene.turns:
         if turn.screen is not None:
             show(turn.screen)
+        skipped_s += turn.hours * 3600
+        if turn.new_chat:
+            await orch.handle(NewChatIntent())
         seen.clear()
         started = time.monotonic()
         await orch.handle(TextIntent(turn.question, mode="ask"))
@@ -150,7 +173,7 @@ async def run(args) -> int:
 
 
 def score_run(data: dict, audit: dict) -> list[dict]:
-    turns = {(s.id, t.id): t for s in (*SCENES, *SESSION_SCENES, *HELDOUT_SCENES) for t in s.turns}
+    turns = {(s.id, t.id): t for s in ALL_SCENES for t in s.turns}
     scored = []
     for row in data["rows"]:
         turn = turns[row["scene"], row["turn"]]

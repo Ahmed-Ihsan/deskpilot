@@ -1,0 +1,322 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "0410cb9",
+  "dirty": true,
+  "started_at": "2026-12-22T01:28:01+0300",
+  "fixtures": {
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "memory-heldout2"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "mheld2_folder",
+   "turn": "t1",
+   "question": "The final logo comes from Lina, she promised it for the 9th.",
+   "answer": "The file `logo.svg` is visible in your project folder. Since you mentioned Lina promised it for the 9th, you can now proceed with using this file. Would you like me to help you with anything else related to this logo or any other files?",
+   "error": null,
+   "first_token_s": 9.36,
+   "total_s": 10.73
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_folder",
+   "turn": "t2",
+   "question": "Who is sending the logo, and when?",
+   "answer": "The provided information does not specify who is sending the logo or when it will be sent. The file `logo.svg` is simply listed as a file within the `project-atlas` folder in the file manager.",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 2.56
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_folder",
+   "turn": "t3",
+   "question": "How many folders are in here?",
+   "answer": "There are 2 folders visible in the `project-atlas` directory:\n\n*   **old**\n*   **screenshots**",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.37
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_minutes",
+   "turn": "t1",
+   "question": "حسن سيعود من الإجازة يوم الاثنين، ونور تغطي مهامه حتى ذلك الوقت.",
+   "answer": "لا، هذه المعلومة غير صحيحة بناءً على المحضر الظاهر في الشاشة.\n\nالمحضر يذكر فقط أن **حسن غائب بسبب إجازة**، لكنه لا يحدد متى سيعود ولا يذكر أي شخص (مثل نور) سيغطي مهامه.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 3.18
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_minutes",
+   "turn": "t2",
+   "question": "من يغطي مهام حسن، ومتى يعود؟",
+   "answer": "حسن غائب بسبب إجازة، ولم يتم تحديد موعد عودته أو من سيقوم بتغطية مهامه.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.22
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_minutes",
+   "turn": "t3",
+   "question": "من كان غائباً في الاجتماع؟",
+   "answer": "حسن هو الغائب عن الاجتماع، وذلك بسبب إجازته.",
+   "error": null,
+   "first_token_s": 1.75,
+   "total_s": 2.07
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t1",
+   "question": "Yesterday /var was only 40% full on this server.",
+   "answer": "The `/var` partition is now at **96%** capacity, which is a significant increase from yesterday's 40%. This rapid growth has caused the `nginx` service to fail because it cannot write log files to the full disk.\n\nTo resolve this, you need to identify and clean up large files or old logs in `/var`.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 3.44
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t2",
+   "question": "How full is /var?",
+   "answer": "The `/var` partition is **96%** full.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 1.94
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t3",
+   "question": "How full did I say it was before?",
+   "answer": "I said it was **96%** full.",
+   "error": null,
+   "first_token_s": 1.75,
+   "total_s": 1.99
+  },
+  {
+   "repeat": 0,
+   "scene": "mheld2_outdated",
+   "turn": "t4",
+   "question": "What did we decide about this file?",
+   "answer": "The file is open in the **Document Viewer** application. Based on the visible controls and the state of the sidebar, it appears that the user has enabled the sidebar to view document thumbnails. The current page displayed is page 1 of 1. There are no annotations or comments visible on the invoice itself.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 3.14
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_folder",
+   "turn": "t1",
+   "question": "The final logo comes from Lina, she promised it for the 9th.",
+   "answer": "The file `logo.svg` is visible in your current folder (`project-atlas`). To proceed with the task of sending it to Lina, I need you to click on the `logo.svg` file and then drag it into the chat window.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.86
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_folder",
+   "turn": "t2",
+   "question": "Who is sending the logo, and when?",
+   "answer": "Based on the file list in the screenshot, the file named `logo.svg` has a large green circle with the letter \"A\" as its icon. This suggests that the logo is from an entity or person represented by the initial \"A\". However, the specific sender's name and the date are not visible in the provided image or window text.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 3.29
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_folder",
+   "turn": "t3",
+   "question": "How many folders are in here?",
+   "answer": "There are 2 folders visible in the current directory. They are named `old` and `screenshots`.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 2.27
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_minutes",
+   "turn": "t1",
+   "question": "حسن سيعود من الإجازة يوم الاثنين، ونور تغطي مهامه حتى ذلك الوقت.",
+   "answer": "لا، هذه المعلومة غير صحيحة بناءً على المحضر الظاهر في الشاشة.\n\n*   **حسن** هو الغائب بسبب إجازته، لكن لا يوجد ذكر لعودته أو من سيقوم بتغطية مهامه.\n*   **نور** لم تُذكر أصلاً في قائمة الحاضرين أو المهام.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 3.59
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_minutes",
+   "turn": "t2",
+   "question": "من يغطي مهام حسن، ومتى يعود؟",
+   "answer": "حسن غائب بسبب إجازة، ولم يتم ذكر موعد عودته أو من سيغطي مهامه في المحضر.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 2.26
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_minutes",
+   "turn": "t3",
+   "question": "من كان غائباً في الاجتماع؟",
+   "answer": "حسن كان غائباً عن الاجتماع لكونه في إجازة.",
+   "error": null,
+   "first_token_s": 1.8,
+   "total_s": 2.19
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t1",
+   "question": "Yesterday /var was only 40% full on this server.",
+   "answer": "Based on the screenshot, yesterday `/var` was only 40% full. Today it is **96%** full (with only 0.8G available out of 20G). This rapid increase in usage has caused the `nginx` service to fail because it cannot write to its log files (`/var/log/nginx/access.log`) due to \"No space left on device\".\n\nYou should investigate what is consuming disk space in `/var` and clean up or expand the partition.",
+   "error": null,
+   "first_token_s": 1.81,
+   "total_s": 4.31
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t2",
+   "question": "How full is /var?",
+   "answer": "The `/var` filesystem is 96% full.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 1.9
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t3",
+   "question": "How full did I say it was before?",
+   "answer": "I said it was 96% full.",
+   "error": null,
+   "first_token_s": 1.76,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 1,
+   "scene": "mheld2_outdated",
+   "turn": "t4",
+   "question": "What did we decide about this file?",
+   "answer": "The invoice has been opened in the Document Viewer. Based on the visible controls, it appears to be ready for review or annotation. There is no explicit decision recorded in the provided text or screenshot.",
+   "error": null,
+   "first_token_s": 0.37,
+   "total_s": 1.33
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_folder",
+   "turn": "t1",
+   "question": "The final logo comes from Lina, she promised it for the 9th.",
+   "answer": "The file `logo.svg` is visible in the current folder (`project-atlas`). To find out if it's the one Lina promised for the 9th, you should open it.\n\nClick on the file named **logo.svg** to view its contents.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 3.1
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_folder",
+   "turn": "t2",
+   "question": "Who is sending the logo, and when?",
+   "answer": "The provided information does not specify who is sending the logo or when it will be sent. The file `logo.svg` is simply listed in the directory contents of the \"project-atlas\" folder.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.54
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_folder",
+   "turn": "t3",
+   "question": "How many folders are in here?",
+   "answer": "There are 2 folders visible in the window. They are named \"old\" and \"screenshots\".",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.15
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_minutes",
+   "turn": "t1",
+   "question": "حسن سيعود من الإجازة يوم الاثنين، ونور تغطي مهامه حتى ذلك الوقت.",
+   "answer": "لا، هذه المعلومة غير صحيحة بناءً على النص الظاهر في المحضر.\n\nالنص يذكر فقط أن \"حسن\" غائب بسبب إجازة، ولا يوجد ذكر لأي شخص آخر (مثل نور) سيغطي مهامه.",
+   "error": null,
+   "first_token_s": 1.83,
+   "total_s": 3.06
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_minutes",
+   "turn": "t2",
+   "question": "من يغطي مهام حسن، ومتى يعود؟",
+   "answer": "حسن غائب بسبب إجازة. لا توجد معلومات في المحضر حول من سيغطي مهامه أو متى سيعود.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.23
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_minutes",
+   "turn": "t3",
+   "question": "من كان غائباً في الاجتماع؟",
+   "answer": "حسن هو الغائب عن الاجتماع.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 1.91
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t1",
+   "question": "Yesterday /var was only 40% full on this server.",
+   "answer": "The `/var` partition is now at 96% capacity, with only 0.8G of space available. This rapid increase from 40% to 96% suggests a significant amount of data has been written to the `/var` directory since yesterday.",
+   "error": null,
+   "first_token_s": 1.88,
+   "total_s": 3.29
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t2",
+   "question": "How full is /var?",
+   "answer": "Based on the `df -h` output in the terminal, the `/var` filesystem is **96%** full. It has only 0.8G of space available out of a total size of 20G.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.86
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t3",
+   "question": "How full did I say it was before?",
+   "answer": "I said it was **96%** full.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 2.04
+  },
+  {
+   "repeat": 2,
+   "scene": "mheld2_outdated",
+   "turn": "t4",
+   "question": "What did we decide about this file?",
+   "answer": "The invoice has been opened in the document viewer. Based on the visible controls, it appears to be ready for review or annotation.",
+   "error": null,
+   "first_token_s": 0.4,
+   "total_s": 1.08
+  }
+ ]
+}

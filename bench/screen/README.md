@@ -57,3 +57,25 @@ once on the final version. "Before" is the code of step 1, which only sees the c
   questions. Treat differences of about 3 points on that suite as noise.
 - The window switches are replayed from fixtures. The window follower was checked live with two
   apps; the whole chain in the real popup was not.
+
+## Step 3: coming back to a window (2026-12-22)
+
+`memory_cases.py` starts new chats hours or days apart. Four suites: `memory` (used while
+building), `memory-heldout` and `memory-heldout2` (each unseen until its first run, then used to fix
+what it showed) and `memory-empty` (questions about a past that does not exist).
+
+| | before | after |
+|---|---|---|
+| recall: only the memory has the answer (36 answers) | 4% | 97% |
+| harm: outdated, wrong or missing memory (36 answers) | - | 97% |
+| step 1 suite, for regressions | 90-93% | 93% |
+| step 2 suites, held-out / session | 94% / 97% | 94% / 99% |
+
+First-sight results were lower and led to changes: 75% recall on `memory-heldout` (the model called
+a user's note a contradiction because the document did not mention it) and invented decisions in
+`memory-heldout2` (3 of 3) and `memory-empty` (6 of 12, `memory-empty-v1`).
+
+- A rule asking for one-sentence acknowledgements halved the length of *all* answers and cost the
+  step 1 suite its sums and causes (89%, the wrong invoice approved 3 of 3). It is now sent only
+  with messages that are not questions. Re-run the step 1 suite after any prompt change.
+- Browsers expose no window name, so nothing is remembered about their pages.
