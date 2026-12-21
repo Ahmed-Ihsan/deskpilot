@@ -1,0 +1,16 @@
+ops@web-03:~$ df -h
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2   98G   41G   52G  45% /
+/dev/nvme0n1p3   20G   19G  0.8G  96% /var
+/dev/nvme0n1p1  974M  212M  695M  24% /boot
+tmpfs           7.8G     0  7.8G   0% /dev/shm
+ops@web-03:~$ systemctl --failed
+  UNIT            LOAD   ACTIVE SUB    DESCRIPTION
+● nginx.service   loaded failed failed The nginx HTTP and reverse proxy server
+
+1 loaded units listed.
+ops@web-03:~$ journalctl -u nginx -n 3 --no-pager
+Dec 18 10:02:11 web-03 nginx[2231]: nginx: [emerg] open() "/var/log/nginx/access.log" failed (28: No space left on device)
+Dec 18 10:02:11 web-03 systemd[1]: nginx.service: Main process exited, code=exited, status=1/FAILURE
+Dec 18 10:02:11 web-03 systemd[1]: nginx.service: Failed with result 'exit-code'.
+ops@web-03:~$

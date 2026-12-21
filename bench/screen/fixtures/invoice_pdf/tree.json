@@ -1,0 +1,999 @@
+{
+ "apps": [
+  {
+   "app": "papers",
+   "pid": 925776,
+   "windows": [
+    {
+     "title": "Invoice INV-2026-0418 – invoice.pdf",
+     "role": "frame",
+     "active": true,
+     "nodes": [
+      {
+       "d": 0,
+       "role": "frame",
+       "name": "Invoice INV-2026-0418 – invoice.pdf",
+       "states": [
+        "active",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 1,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 2,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 3,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 4,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "grouping",
+       "name": "Document has been digitally signed.",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "document text",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "paragraph",
+       "name": "",
+       "text": "INVOICE\nNorthwind Office Supplies\n14 Harbour Road, Dubai\nbilling@northwind.example\nNo. INV-2026-0418\nBill to: Basra Tech Hub, Al-Jazair Street, Basra\nIssue date: 16 December 2026 · Due date: 15 January 2027\nItem\nQtyUnit priceAmount\nErgonomic chair2145.00290.00\nStanding desk1420.00420.00\nMonitor arm338.50115.50\nSubtotal\nVAT 10%825.50\n82.55\nTotal due (USD)918.05\nPayment by bank transfer within 30 days. Late payments incur a 2% monthly fee.",
+       "states": [
+        "focused",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "scroll bar",
+       "name": "",
+       "value": 0.0,
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "value": 0.0,
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "separator",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "button",
+       "name": "Zoom In",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "button",
+       "name": "Zoom Out",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "toggle button",
+       "name": "Toggle Sidebar",
+       "states": [
+        "pressed",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "label",
+       "name": "Invoice INV-2026-0418",
+       "text": "Invoice INV-2026-0418",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "label",
+       "name": "invoice.pdf",
+       "text": "invoice.pdf",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "text",
+       "name": "Select page",
+       "text": "1",
+       "states": [
+        "editable",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "label",
+       "name": "of 1",
+       "text": "of 1"
+      },
+      {
+       "d": 19,
+       "role": "button",
+       "name": "Document Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "toggle button",
+       "name": "Document Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "button",
+       "name": "Close",
+       "desc": "Close the window",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "Thumbnails",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "table",
+       "name": "Previews",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "1",
+       "states": [
+        "selected",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 24,
+       "role": "label",
+       "name": "1",
+       "text": "1",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "Annotations",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "page tab list",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "page tab",
+       "name": "Thumbnails",
+       "states": [
+        "checked",
+        "pressed",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "image",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "separator",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "page tab",
+       "name": "Annotations",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "image",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "toggle button",
+       "name": "Search",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "label",
+       "name": "Document Viewer",
+       "text": "Document Viewer",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "toggle button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

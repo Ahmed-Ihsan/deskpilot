@@ -1,0 +1,1238 @@
+{
+ "apps": [
+  {
+   "app": "org.gnome.Nautilus",
+   "pid": 922451,
+   "windows": [
+    {
+     "title": "project-atlas",
+     "role": "frame",
+     "active": true,
+     "nodes": [
+      {
+       "d": 0,
+       "role": "frame",
+       "name": "project-atlas",
+       "states": [
+        "active",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 1,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 2,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 3,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 4,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "project-atlas",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "table",
+       "name": "Content View",
+       "states": [
+        "focused",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "budget-2027.ods. File",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "contract-signed.pdf. File",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "logo.svg. File",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "meeting-notes.md. File",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "old. Folder",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "README.txt. File",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "table cell",
+       "name": "screenshots. Folder",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "tool bar",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "button",
+       "name": "Back"
+      },
+      {
+       "d": 22,
+       "role": "button",
+       "name": "Forward"
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 24,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 25,
+       "role": "button",
+       "name": "Home Home",
+       "desc": "Home",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 26,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 27,
+       "role": "image",
+       "name": "Home",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 27,
+       "role": "label",
+       "name": "Home",
+       "text": "Home",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 24,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 25,
+       "role": "label",
+       "name": "/",
+       "text": "/",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 25,
+       "role": "button",
+       "name": "Documents",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 26,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 27,
+       "role": "label",
+       "name": "Documents",
+       "text": "Documents",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 24,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 25,
+       "role": "label",
+       "name": "/",
+       "text": "/",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 25,
+       "role": "button",
+       "name": "project-atlas",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 26,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 27,
+       "role": "label",
+       "name": "project-atlas",
+       "text": "project-atlas",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "button",
+       "name": "Current Folder Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "toggle button",
+       "name": "Current Folder Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 23,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 24,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 25,
+       "role": "image",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "toggle button",
+       "name": "Search Current Folder",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "grouping",
+       "name": "List View",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "button",
+       "name": "View Options",
+       "desc": "View Options",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "separator",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "button",
+       "name": "View Options",
+       "desc": "View Options",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 21,
+       "role": "toggle button",
+       "name": "View Options",
+       "desc": "View Options",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 22,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "button",
+       "name": "Close",
+       "desc": "Close the window",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "list",
+       "name": "Sidebar",
+       "desc": "List of common shortcuts, mountpoints, and bookmarks.",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "list",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "list item",
+       "name": "Open Personal Folder",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "image",
+       "name": "Home",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "label",
+       "name": "Home",
+       "text": "Home",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "list item",
+       "name": "Recent Files",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "image",
+       "name": "Recent",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "label",
+       "name": "Recent",
+       "text": "Recent",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "list item",
+       "name": "Starred Files",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "image",
+       "name": "Starred",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "label",
+       "name": "Starred",
+       "text": "Starred",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "list item",
+       "name": "Open Network Locations",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "image",
+       "name": "Network",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "label",
+       "name": "Network",
+       "text": "Network",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "list item",
+       "name": "Open Trash",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "image",
+       "name": "Trash",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "label",
+       "name": "Trash",
+       "text": "Trash",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "toggle button",
+       "name": "Search Everywhere",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "label",
+       "name": "Files",
+       "text": "Files",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "toggle button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

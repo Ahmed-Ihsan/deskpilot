@@ -1,0 +1,938 @@
+{
+ "apps": [
+  {
+   "app": "gnome-calculator",
+   "pid": 923616,
+   "windows": [
+    {
+     "title": "Calculator",
+     "role": "frame",
+     "active": true,
+     "nodes": [
+      {
+       "d": 0,
+       "role": "frame",
+       "name": "Calculator",
+       "states": [
+        "active",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 1,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 2,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 3,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 4,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "list",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "list item",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "label",
+       "name": "1499*0.85",
+       "desc": "‎1499*0.85",
+       "text": "1499*0.85",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "label",
+       "name": "=",
+       "text": "=",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "label",
+       "name": "1274.15",
+       "desc": "‎1274.15",
+       "text": "1274.15",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "text",
+       "name": "",
+       "text": "1274.15",
+       "states": [
+        "focused",
+        "editable",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "button",
+       "name": "Backspace",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "text",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "C",
+       "desc": "Clear Display [Escape]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "C",
+       "text": "C",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "toggle button",
+       "name": "↑n",
+       "desc": "Superscript Mode [Ctrl]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "↑n",
+       "text": "↑n",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "toggle button",
+       "name": "↓n",
+       "desc": "Subscript Mode [Alt]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "↓n",
+       "text": "↓n",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "7",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "7",
+       "text": "7",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "8",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "8",
+       "text": "8",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "9",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "9",
+       "text": "9",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "4",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "4",
+       "text": "4",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "5",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "5",
+       "text": "5",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "6",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "6",
+       "text": "6",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "1",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "1",
+       "text": "1",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "2",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "2",
+       "text": "2",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "3",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "3",
+       "text": "3",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "0",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "0",
+       "text": "0",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": ".",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": ".",
+       "text": ".",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "x",
+       "desc": "Variables and Constants",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "toggle button",
+       "name": "x",
+       "desc": "Variables and Constants",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "label",
+       "name": "x",
+       "text": "x",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "f(x)",
+       "desc": "Additional Functions",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "toggle button",
+       "name": "f(x)",
+       "desc": "Additional Functions",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "label",
+       "name": "f(x)",
+       "text": "f(x)",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "÷",
+       "desc": "Divide [/]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "÷",
+       "text": "÷",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "×",
+       "desc": "Multiply [*]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "×",
+       "text": "×",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "−",
+       "desc": "Subtract [-]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "−",
+       "text": "−",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "+",
+       "desc": "Add [+]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "+",
+       "text": "+",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "mod",
+       "desc": "Modulus Divide",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "mod",
+       "text": "mod",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "%",
+       "desc": "Percentage [%]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "%",
+       "text": "%",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "‎( )",
+       "desc": "Group [()]",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "‎( )",
+       "text": "‎( )",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "=",
+       "desc": "Calculate Result",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "label",
+       "name": "=",
+       "text": "=",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "button",
+       "name": "Undo",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "button",
+       "name": "Redo"
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "button",
+       "name": "Basic",
+       "desc": "Mode Selection",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "toggle button",
+       "name": "Basic",
+       "desc": "Mode Selection",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "label",
+       "name": "Basic",
+       "text": "Basic",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "toggle button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "button",
+       "name": "Close",
+       "desc": "Close the window",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

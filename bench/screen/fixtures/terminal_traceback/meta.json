@@ -1,0 +1,40 @@
+{
+ "scene": "terminal_traceback",
+ "captured_at": "2026-12-21T23:48:21+0300",
+ "mask": [
+  700,
+  0,
+  1220,
+  112
+ ],
+ "image_size": [
+  1920,
+  1200
+ ],
+ "logical_size": [
+  1920,
+  1200
+ ],
+ "launches": [
+  [
+   "ptyxis",
+   "--standalone",
+   "--new-window",
+   "--",
+   "bash",
+   "--norc",
+   "-c",
+   "cat {sbx}/home/Documents/dev-session.txt; exec sleep infinity"
+  ]
+ ],
+ "pressed": [],
+ "tree_apps": [
+  {
+   "app": "ptyxis",
+   "windows": [
+    "bash"
+   ],
+   "nodes": 46
+  }
+ ]
+}

@@ -37,6 +37,10 @@ def describe_action(step: Step) -> str:
         return f"scroll {a.direction or ''}".rstrip()
     if kind == "open_app":
         return f"open_app {a.app or ''}".rstrip()
+    if kind == "press":
+        return f"press [{a.element}]"
+    if kind == "set_text":
+        return f'set_text [{a.element}] "{_clip(a.text or "")}"'
     if kind in ("answer", "ask_user", "done") and a.text:
         return f'{kind} "{_clip(a.text)}"'
     return kind
@@ -85,10 +89,13 @@ class ActionPreview(QFrame):
         decision: Decision,
         reason: str,
         preview_png: bytes | None = None,
+        target: str | None = None,
     ) -> None:
+        """``target`` names the UI element of a press/set_text step (it has no crop)."""
         self.thought_label.setText(step.thought)
         self.thought_label.setLayoutDirection(text_direction(step.thought))
-        self.action_label.setText(describe_action(step))
+        action = describe_action(step)
+        self.action_label.setText(f"{action} → {target}" if target else action)
         text = f"{decision.value}: {reason}" if reason else decision.value
         self.decision_label.setText(text)
         self.decision_label.setLayoutDirection(text_direction(reason))

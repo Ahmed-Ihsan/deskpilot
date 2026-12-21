@@ -103,7 +103,7 @@ class OllamaGateway:
     def __init__(
         self,
         *,
-        model: str = "gemma4:e4b",
+        model: str = "qwen3.5:9b",
         host: str = "http://127.0.0.1:11434",
         num_ctx: int = 8192,
         keep_alive: str = "15m",
@@ -242,7 +242,10 @@ class OllamaGateway:
 
     async def transcribe(self, wav: bytes) -> str:
         if not await self.supports_audio():
-            raise ModelError("model has no audio capability")
+            raise ModelError(
+                f"{self.model} has no audio capability: type the question, or set "
+                '[model] name = "gemma4:e4b" in the config to use voice'
+            )
         body = self._chat_body(build_transcribe_messages(wav), temperature=0.0, stream=False)
         started = time.monotonic()
         data = await self._post_json("/api/chat", body)

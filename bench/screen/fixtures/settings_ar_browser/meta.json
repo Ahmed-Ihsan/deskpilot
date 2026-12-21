@@ -1,0 +1,33 @@
+{
+ "scene": "settings_ar_browser",
+ "captured_at": "2026-12-21T23:49:15+0300",
+ "mask": [
+  700,
+  32,
+  1220,
+  144
+ ],
+ "image_size": [
+  1920,
+  1200
+ ],
+ "logical_size": [
+  1920,
+  1200
+ ],
+ "launches": [
+  [
+   "google-chrome",
+   "--user-data-dir={sbx}/chrome",
+   "--no-first-run",
+   "--no-default-browser-check",
+   "--password-store=basic",
+   "--disable-sync",
+   "--start-maximized",
+   "--new-window",
+   "file://{sbx}/home/Documents/settings-ar.html"
+  ]
+ ],
+ "pressed": [],
+ "tree_apps": []
+}

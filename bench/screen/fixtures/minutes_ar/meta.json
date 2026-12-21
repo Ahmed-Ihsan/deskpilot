@@ -1,0 +1,34 @@
+{
+ "scene": "minutes_ar",
+ "captured_at": "2026-12-21T23:48:55+0300",
+ "mask": [
+  700,
+  0,
+  1220,
+  112
+ ],
+ "image_size": [
+  1920,
+  1200
+ ],
+ "logical_size": [
+  1920,
+  1200
+ ],
+ "launches": [
+  [
+   "gnome-text-editor",
+   "{sbx}/home/Documents/meeting-minutes-ar.txt"
+  ]
+ ],
+ "pressed": [],
+ "tree_apps": [
+  {
+   "app": "gnome-text-editor",
+   "windows": [
+    "meeting-minutes-ar.txt (~/Documents) - Text Editor"
+   ],
+   "nodes": 85
+  }
+ ]
+}

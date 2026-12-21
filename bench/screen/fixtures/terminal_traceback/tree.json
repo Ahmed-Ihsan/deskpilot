@@ -1,0 +1,390 @@
+{
+ "apps": [
+  {
+   "app": "ptyxis",
+   "pid": 924345,
+   "windows": [
+    {
+     "title": "bash",
+     "role": "frame",
+     "active": true,
+     "nodes": [
+      {
+       "d": 0,
+       "role": "frame",
+       "name": "bash",
+       "states": [
+        "active",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 1,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 2,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 3,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 4,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 5,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 6,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 7,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "bash",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "scroll pane",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "terminal",
+       "name": "Terminal",
+       "text": "dev@laptop:~/stock$ cat stock.json\n[\n  {\"name\": \"USB-C hub\", \"price\": 24.0, \"qty\": 12},\n  {\"name\": \"Desk lamp\", \"price\": 18.5, \"qty\": 3},\n  {\"name\": \"Cable ties\", \"price\": 2.0, \"quantity\": 40},\n  {\"name\": \"Webcam\", \"price\": 5.0, \"qty\": 7}\n]\ndev@laptop:~/stock$ python3 inventory.py\nItems: 4\nAverage price: 12.375\nTraceback (most recent call last):\n  File \"/home/dev/stock/inventory.py\", line 29, in <module>\n    main()\n    ~~~~^^\n  File \"/home/dev/stock/inventory.py\", line 25, in main\n    print(\"Low stock:\", \", \".join(low_stock(items)))\n                                  ~~~~~~~~~^^^^^^^\n  File \"/home/dev/stock/inventory.py\", line 18, in low_stock\n    return [item[\"name\"] for item in items if item[\"qty\"] < LOW_STOCK_LIMIT]\n                                              ~~~~^^^^^^^\nKeyError: 'qty'\ndev@laptop:~/stock$ \n\n\n",
+       "states": [
+        "focused",
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 11,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 12,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 13,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 14,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 15,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "button",
+       "name": "New Terminal",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "label",
+       "name": "bash",
+       "text": "bash",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 16,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 17,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "toggle button",
+       "name": "Show Open Tabs",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "toggle button",
+       "name": "Main Menu",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 20,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 18,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 19,
+       "role": "button",
+       "name": "Close",
+       "desc": "Close the window",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 8,
+       "role": "grouping",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 9,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      },
+      {
+       "d": 10,
+       "role": "panel",
+       "name": "",
+       "states": [
+        "sensitive"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

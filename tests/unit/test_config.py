@@ -47,7 +47,7 @@ def test_paths_fall_back_to_home(
 def test_defaults_when_file_missing(tmp_path: Path) -> None:
     config = load_config(tmp_path / "absent.toml")
     assert config == Config()
-    assert config.model.name == "gemma4:e4b"
+    assert config.model.name == "qwen3.5:9b"
     assert config.model.host == "http://127.0.0.1:11434"
     assert config.model.num_ctx == 8192
     assert config.capture.max_side == 1280

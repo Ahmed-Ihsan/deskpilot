@@ -9,7 +9,7 @@ A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voi
 ```bash
 uv venv .venv --python 3.13
 uv pip install --python .venv/bin/python -e '.[dev]'
-ollama pull gemma4:e4b
+ollama pull qwen3.5:9b               # default; use gemma4:e4b instead if you need voice input
 .venv/bin/deskpilot install-desktop   # gives the portals an app id
 .venv/bin/deskpilot doctor            # checks Ollama, model, GStreamer, mic, portals
 .venv/bin/deskpilot                   # start the popup (approve the GNOME dialogs once)

@@ -1,0 +1,10 @@
+Q4 plan — draft
+
+Goals
+- Ship the offline mode to 30% of users
+- Cut support response time from 9h to 4h
+- Hire two backend engineers
+
+Open questions
+- Who owns the migration runbook?
+- Do we keep the old billing page after January?

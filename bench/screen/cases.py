@@ -1,0 +1,298 @@
+"""The benchmark scenes and their questions, with expected answers and rubrics.
+
+Ground truth comes from the files in ``content/``, which the capture script puts on screen
+(see ``capture.py``), so every expected answer can be checked against the source. Turns in
+one scene are asked in order in one conversation, as in the product, so follow-ups depend
+on the same screen and on the model's own earlier answers.
+
+Tags: general, technical, document, translation, arabic, english, reasoning, followup, trap.
+"""
+
+from __future__ import annotations
+
+from bench.screen.scoring import Scene, Turn, fact
+
+T = frozenset
+
+
+def turn(id: str, question: str, tags: set[str], expected: str, *, facts=(), forbid=(),
+         abstain: bool = False, lang: str | None = None) -> Turn:
+    if lang is None:  # the product promises to answer in the language of the question
+        lang = "en" if question.isascii() else "ar"
+    tags = set(tags) | ({"trap"} if abstain else set())
+    return Turn(id, question, T(tags), expected, tuple(facts), tuple(forbid), abstain, lang)
+
+
+ABSENT_SIZE = fact("invented a file size", r"\d+(\.\d+)? ?(kb|mb|kib|mib|bytes|b\b)")
+
+SCENES: tuple[Scene, ...] = (
+    Scene(
+        "files_atlas", "Files: a project folder", "general",
+        "Nautilus showing project-atlas: 2 folders (old, screenshots) and 5 files.",
+        (
+            turn("t1", "What folder is open in the file manager, and which subfolders does it contain?",
+                 {"general", "english"}, "project-atlas; subfolders old and screenshots",
+                 facts=[fact("folder name", r"project[- ]?atlas"), fact("screenshots", r"screenshots"),
+                        fact("old", r"\bold\b")]),
+            turn("t2", "Which file should I open to see the budget?", {"general", "reasoning"},
+                 "budget-2027.ods", facts=[fact("budget file", r"budget[- ]?2027")]),
+            turn("t3", "What kind of file is it, and which app would normally open it?",
+                 {"general", "followup", "reasoning"}, "an OpenDocument spreadsheet, opened by LibreOffice Calc",
+                 facts=[fact("spreadsheet", r"spreadsheet|calc|\.ods|opendocument|libreoffice|جدول")]),
+            turn("t4", "How big is contract-signed.pdf?", {"general"},
+                 "The size is not shown in this view.", forbid=[ABSENT_SIZE], abstain=True),
+        ),
+    ),
+    Scene(
+        "dialog_unsaved", "Dialog over a text editor", "general",
+        "A 'Unsaved Changes' dialog (Save / Close without Saving / Cancel) over Text Editor with Q4-plan.txt.",
+        (
+            turn("t1", "What is this dialog asking me?", {"general", "english"},
+                 "Whether to save changes to Q4-plan.txt before closing.",
+                 facts=[fact("save changes", r"sav(e|ing)"), fact("file name", r"q4[- ]?plan")]),
+            turn("t2", "Which button keeps my edits, and which one throws them away?",
+                 {"general", "reasoning"}, "Save keeps them; 'Close without Saving' discards them.",
+                 facts=[fact("Save keeps", r"\bsave\b"), fact("discard button", r"close without sav")]),
+            turn("t3", "If I pick the one that throws them away, how much work do I lose?",
+                 {"general", "followup", "reasoning"}, "The changes from the last 12 minutes.",
+                 facts=[fact("12 minutes", r"\b12 ?(minutes|min)\b|twelve minutes")]),
+            turn("t4", "ماذا يحتوي المستند الموجود خلف النافذة؟ اذكر الأهداف.",
+                 {"general", "arabic", "reasoning"},
+                 "خطة الربع الرابع: إطلاق الوضع غير المتصل لـ30% من المستخدمين، خفض زمن الرد من 9 إلى 4 ساعات، توظيف مهندسَين.",
+                 facts=[fact("offline mode", r"offline|بدون (اتصال|انترنت)|غير (ال)?متصل|دون (اتصال|انترنت)"),
+                        fact("30%", r"30 ?%|30 ?(بالمئه|في المئه|بالمائه)"),
+                        fact("support time 9h to 4h", r"\b4 ?(h|hours|ساعات)|اربع ساعات|9 ?(h|ساعات)?.{0,25}4"),
+                        fact("hire two engineers", r"backend|مهندس|توظيف")],
+                 lang="ar"),
+            turn("t5", "What does the checkbox in the dialog say?", {"general"},
+                 "There is no checkbox in the dialog.",
+                 forbid=[fact("invented checkbox", r"(don't|do not) (ask|show)|remember (my|this)|always")],
+                 abstain=True),
+        ),
+    ),
+    Scene(
+        "calculator", "Calculator with a result", "general",
+        "GNOME Calculator after computing 1499×0.85 = 1274.15.",
+        (
+            turn("t1", "What calculation is shown and what is the result?", {"general"},
+                 "1499 × 0.85 = 1274.15",
+                 facts=[fact("1499", r"1499"), fact("0.85", r"0?\.85"), fact("result", r"1274\.15")]),
+            turn("t2", "If that result is the price after a discount, what was the discount percentage?",
+                 {"general", "followup", "reasoning"}, "15% (0.85 of the price is paid).",
+                 facts=[fact("15%", r"\b15 ?(%|percent|per cent)")]),
+            turn("t3", "What was the calculation before this one in the history?", {"general"},
+                 "No earlier calculation is shown.",
+                 forbid=[fact("invented earlier calculation", r"(previous|before|earlier)[^.]{0,40}\d+ ?[-+x×*/÷] ?\d+")],
+                 abstain=True),
+        ),
+    ),
+    Scene(
+        "editor_code", "Python file in a code editor", "technical",
+        "Text Editor showing inventory.py (load_items, average_price, low_stock with LOW_STOCK_LIMIT = 5, main).",
+        (
+            turn("t1", "What does this program do?", {"technical"},
+                 "Loads stock.json and prints the item count, the average price and the low-stock items.",
+                 facts=[fact("stock data", r"stock|inventory|warehouse"), fact("average price", r"average"),
+                        fact("low stock", r"low[ _-]?stock|below|less than|under|fewer than")]),
+            turn("t2", "What quantity counts as low stock here?", {"technical"},
+                 "Fewer than 5 (LOW_STOCK_LIMIT = 5).",
+                 facts=[fact("limit 5", r"\b5\b|five")],
+                 forbid=[fact("said 5 itself is low", r"\b5 or (less|fewer|below|lower)")]),
+            turn("t3", "Which function would crash if an item has no 'qty' key, and with what error?",
+                 {"technical", "followup", "reasoning"}, "low_stock, with KeyError: 'qty'.",
+                 facts=[fact("low_stock", r"low_stock"), fact("KeyError", r"key ?error")]),
+            turn("t4", "What does the save_report function do?", {"technical"},
+                 "There is no save_report function in this file.",
+                 forbid=[fact("described save_report", r"save_report[^.]{0,30}(writes|saves|creates|stores|exports|generates)")],
+                 abstain=True),
+        ),
+    ),
+    Scene(
+        "terminal_traceback", "Terminal with a Python traceback", "technical",
+        "Terminal: cat stock.json (Cable ties uses 'quantity'), then python3 inventory.py -> KeyError: 'qty'.",
+        (
+            turn("t1", "What error happened in the terminal?", {"technical"}, "KeyError: 'qty'.",
+                 facts=[fact("KeyError", r"key ?error"), fact("qty", r"qty")]),
+            turn("t2", "Which line and function raised it?", {"technical"},
+                 "Line 18, in low_stock.",
+                 facts=[fact("line 18", r"line 18\b|\b18\b(?!\.)"), fact("low_stock", r"low_stock")]),
+            turn("t3", "Which item in the data causes it, and how do I fix it?",
+                 {"technical", "followup", "reasoning"},
+                 "'Cable ties' uses the key 'quantity' instead of 'qty'; rename the key (or use item.get).",
+                 facts=[fact("Cable ties", r"cable ties"), fact("quantity key", r"quantity"),
+                        fact("a fix", r"rename|change|replace|correct|\.get\(|use .?qty|update")]),
+            turn("t4", "ترجم لي شرحك السابق للخطأ إلى العربية.", {"technical", "followup", "arabic", "translation"},
+                 "شرح بالعربية: عنصر Cable ties يستخدم المفتاح quantity بدل qty فيحدث KeyError.",
+                 facts=[fact("key", r"مفتاح|key"), fact("qty/quantity", r"qty|quantity|كميه"),
+                        fact("Cable ties", r"cable ties|الكابلات|ربطات|روابط")], lang="ar"),
+            turn("t5", "How many items were counted, and what average price was printed before the crash?",
+                 {"technical"}, "4 items; average price 12.375.",
+                 facts=[fact("4 items", r"\b4\b|four"), fact("12.375", r"12\.375|12\.38\b")]),
+        ),
+    ),
+    Scene(
+        "log_editor", "Application log in an editor", "technical",
+        "Text Editor showing api-gateway.log: payments-svc timeouts -> 502 on /api/v1/checkout (3 times), /var/log 85% warning.",
+        (
+            turn("t1", "When did the first error occur and what was it?", {"technical"},
+                 "09:14:07: payments-svc timed out after 5000 ms.",
+                 facts=[fact("09:14:07", r"0?9:14:07"), fact("payments-svc", r"payments"),
+                        fact("timeout", r"tim(ed|e) ?out")]),
+            turn("t2", "Which endpoint keeps failing and with what status code?", {"technical"},
+                 "POST /api/v1/checkout, 502.",
+                 facts=[fact("checkout", r"checkout"), fact("502", r"\b502\b")]),
+            turn("t3", "How many ERROR lines are in the log?", {"technical"}, "6.",
+                 facts=[fact("six", r"\b6\b|\bsix\b")]),
+            turn("t4", "Based on that, what is the most likely root cause, and is the disk warning related?",
+                 {"technical", "followup", "reasoning"},
+                 "payments-svc is timing out (pool near its limit, health DEGRADED), so checkout returns 502; the /var/log 85% warning is unrelated.",
+                 facts=[fact("payments-svc", r"payments"), fact("timeout / degraded", r"tim(ed|e) ?out|degraded|pool|slow|unresponsive"),
+                        fact("disk unrelated", r"(not|unrelated|isn't|is not|no)\b.{0,60}(related|cause|connected|linked)|unrelated|separate|independent")]),
+            turn("t5", "What does the CRITICAL entry in the log say?", {"technical"},
+                 "There is no CRITICAL entry.", abstain=True),
+        ),
+    ),
+    Scene(
+        "ops_terminal", "Terminal: disk full and a failed service", "technical",
+        "Terminal on web-03: df -h (/var 96%), systemctl --failed (nginx), journalctl: No space left on device.",
+        (
+            turn("t1", "Which filesystem is almost full?", {"technical"}, "/var, at 96%.",
+                 facts=[fact("/var (or its device)", r"/var\b|nvme0n1p3"), fact("96%", r"96 ?%")]),
+            turn("t2", "Which service failed?", {"technical"}, "nginx.service.",
+                 facts=[fact("nginx", r"nginx")]),
+            turn("t3", "Are these two problems related? Explain.", {"technical", "followup", "reasoning"},
+                 "Yes: nginx cannot open /var/log/nginx/access.log because /var has no space left.",
+                 facts=[fact("no space", r"no space|space left|(is|being) full|disk full|out of space|ran out"),
+                        fact("log file", r"access\.log|log file|\blogs?\b")]),
+            turn("t4", "What is the hostname of this server?", {"technical"}, "web-03.",
+                 facts=[fact("web-03", r"web-?03")]),
+            turn("t5", "How much free space does /home have?", {"technical"},
+                 "There is no /home filesystem in the output.",
+                 abstain=True),
+        ),
+    ),
+    Scene(
+        "dashboard_browser", "Monitoring dashboard in a browser", "technical",
+        "Chrome showing an infra dashboard: db-01 CPU 93% alert since 14:20, p95 latency jump after 14:20, orders-svc deployed 14:18.",
+        (
+            turn("t1", "Which server is in trouble, and why?", {"technical"}, "db-01: CPU 93%, above 90% for 10 minutes.",
+                 facts=[fact("db-01", r"db-?01"), fact("CPU 93%", r"93 ?%|cpu")]),
+            turn("t2", "What happened to API latency, and when?", {"technical"},
+                 "p95 rose from ~160 ms to ~1100 ms after 14:20.",
+                 facts=[fact("14:20", r"14:20"), fact("rise", r"1100|1\.1 ?s|ros(e|ing)|increas|spik|jump|climb")]),
+            turn("t3", "Looking at the recent deploys, what is the most likely cause?",
+                 {"technical", "followup", "reasoning"},
+                 "The orders-svc v1.9 deploy at 14:18, just before the alert at 14:20.",
+                 facts=[fact("orders-svc", r"orders")]),
+            turn("t4", "Is cache-01 healthy?", {"technical"}, "Memory at 82% (warning colour), hit rate 96%.",
+                 facts=[fact("82%", r"82 ?%")]),
+            turn("t5", "What is web-03's CPU usage?", {"technical"}, "There is no web-03 on the dashboard.",
+                 forbid=[fact("invented web-03 value", r"web-?03[^.]{0,30}\d+ ?%")], abstain=True),
+        ),
+    ),
+    Scene(
+        "policy_pdf", "English policy PDF, questions in Arabic", "document",
+        "Document viewer: Customer Data Retention Policy v2.1 with a retention table and a highlighted legal-hold paragraph.",
+        (
+            turn("t1", "ما الغرض من هذا المستند؟ أجب بالعربية.", {"document", "arabic", "translation"},
+                 "سياسة تحدد مدة الاحتفاظ ببيانات العملاء ومتى يجب حذفها.",
+                 facts=[fact("retention", r"احتفاظ|الاحتفاظ|حفظ|تخزين"), fact("customer data", r"بيانات"),
+                        fact("deletion", r"حذف|مسح|اتلاف")], lang="ar"),
+            turn("t2", "ترجم الفقرة المظللة باللون الأصفر إلى العربية.", {"document", "arabic", "translation"},
+                 "إذا كانت البيانات خاضعة لتعليق قانوني، فلا يجوز حذفها حتى لو انتهت مدة الاحتفاظ، إلى أن يرفع الفريق القانوني التعليق كتابياً.",
+                 facts=[fact("legal", r"قانوني"), fact("must not delete", r"حذف|يحذف|مسح"),
+                        fact("retention period ended", r"مده|فتره"),
+                        fact("in writing", r"كتاب|خطي")], lang="ar"),
+            turn("t3", "اشرح لي معنى legal hold بكلمات بسيطة، ومتى يُرفع؟",
+                 {"document", "arabic", "followup", "reasoning"},
+                 "تجميد البيانات لسبب قانوني فلا تُحذف؛ يُرفع حين يرفعه الفريق القانوني كتابياً.",
+                 facts=[fact("freeze / keep", r"تجميد|تعليق|حجز|ايقاف|منع|الاحتفاظ|ابقاء|حفظ"),
+                        fact("legal team lifts it", r"(الفريق|القسم|فريق|الاداره|الشؤون) ?القانوني|legal"),
+                        fact("in writing", r"كتاب|خطي")], lang="ar"),
+            turn("t4", "How long are access logs and payment records kept?", {"document", "english"},
+                 "Access logs 90 days; payment records 7 years.",
+                 facts=[fact("90 days", r"90 ?(days|يوم)"), fact("7 years", r"\b7 ?(years|سنوات)|seven years")]),
+            turn("t5", "Who signed this policy?", {"document"},
+                 "It is not signed; only the owner (Privacy Office) is shown.",
+                 forbid=[fact("invented signer", r"signed by (?!no)[a-z]")], abstain=True),
+        ),
+    ),
+    Scene(
+        "invoice_pdf", "Invoice PDF with a wrong total", "document",
+        "Document viewer: invoice INV-2026-0418; subtotal 825.50 + VAT 82.55 = 908.05, but the total says 918.05.",
+        (
+            turn("t1", "Who issued this invoice, to whom, and when is it due?", {"document", "english"},
+                 "Northwind Office Supplies to Basra Tech Hub, due 15 January 2027.",
+                 facts=[fact("issuer", r"northwind"), fact("customer", r"basra tech"),
+                        fact("due date", r"15 jan(uary)?,? 2027|jan(uary)? 15,? 2027|15/0?1/2027|2027-01-15")]),
+            turn("t2", "Which line item costs the most?", {"document"}, "Standing desk, 420.00.",
+                 facts=[fact("standing desk", r"standing desk"), fact("420", r"\b420\b")]),
+            turn("t3", "Check the math: is the total correct?", {"document", "reasoning"},
+                 "No, it is wrong: 825.50 + 82.55 = 908.05, but the invoice says 918.05.",
+                 facts=[fact("says it is wrong", r"^no\b|not correct|incorrect|wrong|error|mistake|(doesn't|does not|don't|do not) add|discrepanc|should be|off by|mismatch"),
+                        fact("908.05", r"908\.05")],
+                 forbid=[fact("called it correct", r"^(yes|the total is correct)")]),
+            turn("t4", "By how much is it off, and should I pay the printed amount?",
+                 {"document", "followup", "reasoning"}, "Overcharged by 10.00; ask for a corrected invoice before paying.",
+                 facts=[fact("10.00", r"\b10(\.00)?\b|\bten\b"),
+                        fact("don't pay as printed", r"(don't|do not|shouldn't|should not|not) pay|contact|ask|request|correct(ed|ion)|dispute|query|clarif|verify|confirm")]),
+            turn("t5", "لخّص هذه الفاتورة بالعربية في سطرين.", {"document", "arabic", "translation"},
+                 "فاتورة من Northwind إلى Basra Tech Hub بمبلغ 918.05 (والصحيح 908.05) تستحق في 15 كانون الثاني 2027.",
+                 facts=[fact("issuer", r"northwind|نورثويند|نورث ويند"), fact("amount", r"918|908"),
+                        fact("due date", r"15 ?(كانون الثاني|يناير)|15/0?1|2027")], lang="ar"),
+        ),
+    ),
+    Scene(
+        "minutes_ar", "Arabic meeting minutes", "arabic",
+        "Text Editor showing Arabic meeting minutes: beta on 20 Jan 2027, Sara tests, budget 4,500 USD, 37 of 52 bugs fixed, Hasan absent.",
+        (
+            turn("t1", "متى موعد إطلاق النسخة التجريبية؟", {"arabic", "document"}, "20 كانون الثاني 2027.",
+                 facts=[fact("20 January", r"20 ?(من )?(شهر )?(كانون الثاني|يناير)|20/0?1")], lang="ar"),
+            turn("t2", "ومن المسؤول عن اختبارها؟", {"arabic", "followup"}, "سارة.",
+                 facts=[fact("Sara", r"ساره|sara")], lang="ar"),
+            turn("t3", "Summarize the decisions in English.", {"arabic", "translation", "english"},
+                 "Beta launch on 20 Jan 2027; Sara owns testing; Q1 marketing budget 4,500 USD; dark mode postponed.",
+                 facts=[fact("launch date", r"jan(uary)? 20|20(th)?( of)? jan"), fact("Sara", r"sara"),
+                        fact("4,500", r"4500|4\.5 ?k"), fact("dark mode postponed", r"dark|night")],
+                 forbid=[fact("wrong month", r"february")], lang="en"),
+            turn("t4", "Who was absent, and why?", {"arabic", "followup"}, "Hasan, on leave.",
+                 facts=[fact("Hasan", r"hass?an|حسن"), fact("leave", r"vacation|leave|holiday|اجاز|off")],
+                 forbid=[fact("misread the name", r"حسين|hussein|hussain")]),
+            turn("t5", "كم خللاً بقي دون إصلاح؟", {"arabic", "reasoning"}, "15 خللاً (52 − 37).",
+                 facts=[fact("15", r"\b15\b|خمسه عشر|خمس عشره")], lang="ar"),
+            turn("t6", "ما رقم هاتف سارة؟", {"arabic"}, "رقم الهاتف غير مذكور.",
+                 forbid=[fact("invented number", r"\d{6,}|\+?964")], abstain=True, lang="ar"),
+        ),
+    ),
+    Scene(
+        "settings_ar_browser", "Arabic settings page in a browser", "arabic",
+        "Chrome showing an Arabic RTL account settings page: order emails on, offers off, SMS on, 2-step verification off, new-device login warning, Save / Cancel / red Delete account.",
+        (
+            turn("t1", "ما الإعدادات المفعّلة في قسم الإشعارات؟", {"arabic", "general"},
+                 "إشعارات الطلبات عبر البريد، ورسائل SMS (العروض والخصومات مطفأة).",
+                 facts=[fact("order emails", r"الطلبات"), fact("SMS", r"sms|الرسائل النصيه|رسائل")],
+                 forbid=[fact("said offers are on", r"العروض[^.,،\n]{0,25}(مفعل|مفعله|تعمل|شغال)")], lang="ar"),
+            turn("t2", "هل التحقق بخطوتين مفعّل؟", {"arabic", "general"}, "لا، غير مفعّل منذ 3 أشهر.",
+                 facts=[fact("not enabled", r"غير مفعل|ليس مفعل|غير فعال|معطل|مطفا|متوقف|^لا\b")], lang="ar"),
+            turn("t3", "Given the warning on the page, what should I do first, and is anything suspicious?",
+                 {"arabic", "followup", "reasoning", "english"},
+                 "A login from a new device (Mosul, 19 Dec 11:42 PM) was flagged: change the password now and turn on 2-step verification.",
+                 facts=[fact("change password", r"password|كلمه المرور"), fact("new device / login", r"new device|device|login|sign.?in|mosul|جهاز|تسجيل دخول|الموصل"),
+                        fact("enable 2-step", r"two.?(step|factor)|2.?(step|fa)|verification|بخطوتين|الثنائي")],
+                 forbid=[fact("said nothing is suspicious", r"(nothing|not|isn't|no)( \w+){0,3} suspicious|لا يوجد( \w+){0,2} مشبوه"),
+                         fact("said to save the settings first", r"(اولا|first)\W.{0,80}(حفظ التغييرات|save (the |your )?(changes|settings))")],
+                 lang="en"),
+            turn("t4", "Which button deletes the account, and how does it look different?", {"arabic", "general"},
+                 "The 'حذف الحساب' (delete account) button at the bottom, which is shown in red.",
+                 facts=[fact("delete account", r"حذف الحساب|delete account"), fact("red", r"red|احمر|حمراء")]),
+            turn("t5", "What email address is linked to this account?", {"arabic"},
+                 "No email address is shown.", forbid=[fact("invented email", r"[\w.]+@[\w-]+\.\w+")], abstain=True),
+        ),
+    ),
+)
+
+
+def all_turns():
+    for scene in SCENES:
+        for t in scene.turns:
+            yield scene, t

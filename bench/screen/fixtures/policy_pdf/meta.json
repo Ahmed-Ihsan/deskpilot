@@ -1,0 +1,34 @@
+{
+ "scene": "policy_pdf",
+ "captured_at": "2026-12-21T23:48:42+0300",
+ "mask": [
+  700,
+  0,
+  1220,
+  112
+ ],
+ "image_size": [
+  1920,
+  1200
+ ],
+ "logical_size": [
+  1920,
+  1200
+ ],
+ "launches": [
+  [
+   "papers",
+   "{sbx}/home/Documents/retention-policy.pdf"
+  ]
+ ],
+ "pressed": [],
+ "tree_apps": [
+  {
+   "app": "papers",
+   "windows": [
+    "Customer Data Retention Policy – retention-policy.pdf"
+   ],
+   "nodes": 121
+  }
+ ]
+}

@@ -62,6 +62,7 @@ class DeskPilotApp:
         from deskpilot.events import ErrorEvent, EventBus
         from deskpilot.headless import make_gateway, make_limits, make_policy
         from deskpilot.ipc import AlreadyRunning, ControlServer
+        from deskpilot.platform.gnome_wayland.atspi_tree import AtspiUiTree
         from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
         from deskpilot.platform.gnome_wayland.portal import PortalConnection
         from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
@@ -72,6 +73,7 @@ class DeskPilotApp:
         self.conn = PortalConnection()
         self.session = RemoteDesktopSession(self.conn, RestoreTokenStore())
         self.popup: Popup | None = None
+        self.windows = AtspiWindowSource() if AtspiWindowSource.available() else None
         self.orch = Orchestrator(
             self.bus, self.gateway, make_policy(self.cfg), AuditLog(),
             limits=make_limits(self.cfg),
@@ -79,7 +81,8 @@ class DeskPilotApp:
             before_act=self._hide_popup,
             after_act=self._restore_popup,
             ensure_platform=self._open_portal,
-            windows=AtspiWindowSource() if AtspiWindowSource.available() else None,
+            windows=self.windows,
+            ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()
         self.popup = Popup(self.bus, self._send_intent, PushToTalkRecorder())
@@ -116,10 +119,22 @@ class DeskPilotApp:
     def toggle(self) -> None:
         """CLI `deskpilot toggle`: show/hide only."""
         assert self.popup is not None
+        if not self.popup.isVisible():
+            self._remember_window()
         self.popup.toggle()
         log.info("popup toggled: %s", "shown" if self.popup.isVisible() else "hidden")
         if self.popup.isVisible():
             self._spawn(self.orch.preload())
+
+    def _remember_window(self) -> None:
+        """Read the window in front before the popup takes focus (hint for the UI tree)."""
+        windows = getattr(self, "windows", None)
+        if windows is None:
+            return
+        window = windows.active_window_blocking()
+        if window is not None and window.app.lower() not in ("deskpilot", "mutter-x11-frames"):
+            self.orch.set_window_hint(window.app)
+            log.info("window in front: %s", window.app)
 
     #: A press held at least this long is push-to-talk; a shorter tap toggles listening.
     HOLD_SECONDS = 0.4
