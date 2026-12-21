@@ -28,7 +28,8 @@ class ConfigError(ValueError):
 class ModelConfig:
     name: str = "qwen3.5:9b"
     host: str = "http://127.0.0.1:11434"
-    num_ctx: int = 8192
+    #: Room for a chat that covers several screens; 16k costs qwen3.5:9b ~200 MB over 8k.
+    num_ctx: int = 16384
     keep_alive: str = "15m"
     temperature_agent: float = 0.1
     temperature_chat: float = 0.2

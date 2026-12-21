@@ -37,7 +37,13 @@ from deskpilot.core.ports import (
     ModelMissing,
     OllamaUnavailable,
 )
-from deskpilot.core.prompts import StepRecord, build_agent_messages, build_ask_messages
+from deskpilot.core.prompts import (
+    StepRecord,
+    build_agent_messages,
+    build_ask_messages,
+    build_session_messages,
+)
+from deskpilot.core.screen_session import ScreenSession, ScreenView
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
 from deskpilot.events import (
@@ -48,9 +54,12 @@ from deskpilot.events import (
     AnswerDone,
     ApprovalIntent,
     AudioIntent,
+    ChatCleared,
     Decision,
     ErrorEvent,
     EventBus,
+    NewChatIntent,
+    ScreenContext,
     StateChanged,
     StopIntent,
     TaskFinished,
@@ -70,6 +79,7 @@ from deskpilot.platform.base import (
     UiTree,
     WindowInfo,
     WindowSource,
+    WindowText,
 )
 
 log = logging.getLogger(__name__)
@@ -211,9 +221,10 @@ class Orchestrator:
         self._state = AgentState.IDLE
         self._task: asyncio.Task[None] | None = None
         self._approval: asyncio.Future[bool] | None = None
-        self._history: list[tuple[str, str]] = []
+        self._session = ScreenSession()
         # The app that was in front before the popup took focus (see set_window_hint).
         self._window_hint: str | None = None
+        self._window_title_hint: str | None = None
         # True while no task is in flight; _finish() fires only once per task.
         self._finished = True
 
@@ -226,6 +237,10 @@ class Orchestrator:
     async def handle(self, intent: UserIntent) -> None:
         if isinstance(intent, StopIntent):
             await self.stop()
+        elif isinstance(intent, NewChatIntent):
+            await self.stop()
+            self._session.clear()
+            self._publish(ChatCleared())
         elif isinstance(intent, ApprovalIntent):
             self._resolve_approval(intent.approved)
         elif isinstance(intent, (TextIntent, AudioIntent)):
@@ -246,13 +261,16 @@ class Orchestrator:
             self._finish("stopped", "Stopped")
         self._set_state(AgentState.IDLE)
 
-    def set_window_hint(self, app: str | None) -> None:
+    def set_window_hint(self, app: str | None, title: str | None = None) -> None:
         """Remember the app the user was in when they opened DeskPilot.
 
         While the popup has focus, the focused window is DeskPilot itself, which the UI tree
-        skips; this hint lets the first agent step still list the elements of the user's window.
+        skips; this hint lets the first agent step still list the elements of the user's window,
+        and ask mode read its text. None: the window in front is unknown, so nothing is read
+        rather than the text of a window the user already left.
         """
         self._window_hint = app or None
+        self._window_title_hint = title or None
 
     def attach_platform(self, screen: ScreenSource | None, input_sink: InputSink | None) -> None:
         """Attach capture/input once the portal permission is granted (they start as None)."""
@@ -332,28 +350,47 @@ class Orchestrator:
     async def _run_ask(self, text: str) -> None:
         self._set_state(AgentState.THINKING)
         frame = await self._try_grab_frame()
-        messages = build_ask_messages(
-            text,
-            frame_to_png_b64(frame) if frame is not None else None,
-            frame.size if frame is not None else None,
-            history=self._history,
-            max_history=self._limits.history_steps,
-            window_text=await self._read_window_text() if frame is not None else "",
-        )
-        answer = await self._stream_answer(messages)
+        screen = await self._observe_screen(frame) if frame is not None else None
+        answer = await self._stream_answer(self._ask_messages(text, screen))
         self._publish(AnswerDone(answer))
-        self._remember(text, answer)
+        self._session.remember(text, answer, screen, keep=self._limits.history_steps)
 
-    async def _read_window_text(self) -> str:
-        """Exact text of the front window, to go with the screenshot ("" when unavailable)."""
+    async def _observe_screen(self, frame: Frame) -> ScreenView:
+        """Add the captured screen to the conversation and tell the UI what it is about."""
+        window = await self._read_window()
+        screen = self._session.observe(
+            frame,
+            format_window_text(window) if window is not None else "",
+            app=window.app if window is not None else "",
+            title=window.title if window is not None else "",
+            now=self._clock(),
+        )
+        self._publish(ScreenContext(screen.label, tuple(s.label for s in self._session.earlier)))
+        return screen
+
+    def _ask_messages(self, text: str, screen: ScreenView | None) -> list[Message]:
+        history, keep = self._session.history, self._limits.history_steps
+        if screen is not None and any(e.screen not in (None, screen.number) for e in history):
+            return build_session_messages(text, screen, self._session.earlier, history, keep)
+        return build_ask_messages(
+            text,
+            frame_to_png_b64(screen.frame) if screen is not None else None,
+            screen.frame.size if screen is not None else None,
+            history=[(e.question, e.answer) for e in history],
+            max_history=keep,
+            window_text=screen.text if screen is not None else "",
+        )
+
+    async def _read_window(self) -> WindowText | None:
+        """What the front window says about itself, to go with the screenshot."""
         if self._ui_tree is None:
-            return ""
+            return None
         try:
-            window = await self._ui_tree.read_window(app_hint=self._window_hint)
+            return await self._ui_tree.read_window(
+                app_hint=self._window_hint, title_hint=self._window_title_hint)
         except PlatformError as exc:
             log.debug("window text unavailable: %s", exc)
-            return ""
-        return format_window_text(window) if window is not None else ""
+            return None
 
     async def _try_grab_frame(self) -> Frame | None:
         """Grab a frame for ask mode; fall back to text-only if capture is unavailable."""
@@ -373,11 +410,6 @@ class Orchestrator:
             parts.append(chunk)
             self._publish(AnswerChunk(chunk))
         return "".join(parts)
-
-    def _remember(self, question: str, answer: str) -> None:
-        self._history.append((question, answer))
-        keep = max(self._limits.history_steps, 0)
-        self._history = self._history[-keep:] if keep else []
 
     # ------------------------------------------------------------ agent loop
 

@@ -107,6 +107,11 @@ def frames_differ(a: Frame, b: Frame, threshold: float = 0.005) -> bool:
     return float(diff.mean()) > threshold or float((diff > _CELL_DELTA).mean()) >= _CHANGED_SHARE
 
 
+def changed_share(a: Frame, b: Frame) -> float:
+    """Share (0-1) of thumbnail cells that clearly changed between two frames."""
+    return float((np.abs(_thumbnail(a) - _thumbnail(b)) > _CELL_DELTA).mean())
+
+
 # ----------------------------------------------------------------- helpers
 
 def _validate_max_side(max_side: int) -> None:

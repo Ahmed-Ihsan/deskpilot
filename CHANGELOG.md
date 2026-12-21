@@ -11,11 +11,19 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Ask mode sends the front window's exact text (AT-SPI) next to the screenshot.
 - Screen-understanding benchmark (`bench/screen`): 12 scenes, 57 questions, scored on accuracy,
   hallucination and language. With qwen3.5:9b: 80% from the screenshot alone, 93% with window text.
+- Ask mode remembers up to three screens per chat, so follow-up questions still work after switching
+  windows. The popup shows which screens an answer can use, and "New chat" forgets them. They stay
+  in memory only and expire after 10 minutes without a question.
 - Agent actions on UI elements by id (`press` / `set_text`) through AT-SPI.
 
 ### Changed
+- The default context is 16k tokens (was 8k), to fit several screens.
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`). It has no audio input: voice needs
   `[model] name = "gemma4:e4b"` in the config.
+
+### Fixed
+- Switching windows while the popup is open no longer pairs the new screenshot with the text of the
+  window the user left.
 
 ## [0.3.0-alpha.1] - 2026-12-21
 

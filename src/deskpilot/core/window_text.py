@@ -24,7 +24,12 @@ CONTROL_ROLES = frozenset({
 _SHOWN_STATES = ("checked", "pressed", "selected")
 
 
-def format_window_text(window: WindowText, max_chars: int = 6000) -> str:
+#: Keeps three windows, their images and the history inside a 16k-token context. A little above
+#: the reader's own per-field limit, so a text cut around the cursor is not cut again at the end.
+MAX_CHARS = 4500
+
+
+def format_window_text(window: WindowText, max_chars: int = MAX_CHARS) -> str:
     """The text block for one window, or "" when the tree holds nothing worth sending."""
     controls: dict[str, str] = {}
     for node in window.nodes:

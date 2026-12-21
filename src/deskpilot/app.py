@@ -96,8 +96,7 @@ class DeskPilotApp:
 
         await self._check_model(ErrorEvent)
         self._spawn(self._start_platform(ErrorEvent))
-        self.popup.toggle()
-        self._spawn(self.orch.preload())
+        self.toggle()
         try:
             await self._quit.wait()
         finally:
@@ -122,6 +121,7 @@ class DeskPilotApp:
         if not self.popup.isVisible():
             self._remember_window()
         self.popup.toggle()
+        self._watch_windows(self.popup.isVisible())
         log.info("popup toggled: %s", "shown" if self.popup.isVisible() else "hidden")
         if self.popup.isVisible():
             self._spawn(self.orch.preload())
@@ -131,10 +131,33 @@ class DeskPilotApp:
         windows = getattr(self, "windows", None)
         if windows is None:
             return
-        window = windows.active_window_blocking()
-        if window is not None and window.app.lower() not in ("deskpilot", "mutter-x11-frames"):
-            self.orch.set_window_hint(window.app)
+        self._front_window_changed(windows.active_window_blocking())
+
+    def _front_window_changed(self, window) -> None:
+        """Point the UI tree at the window the user is in; forget it when it is unknown."""
+        if window is None:
+            if self.popup is not None and self.popup.isActiveWindow():
+                return  # the popup itself has focus: the user did not go anywhere
+            self.orch.set_window_hint(None)
+        elif window.app.lower() not in ("deskpilot", "mutter-x11-frames"):
+            self.orch.set_window_hint(window.app, window.title)
             log.info("window in front: %s", window.app)
+
+    def _watch_windows(self, visible: bool) -> None:
+        """Follow window switches while the popup is open (and only then)."""
+        watcher = getattr(self, "_window_watch", None)
+        if watcher is not None:
+            watcher.cancel()
+            self._window_watch = None
+        if not visible or getattr(self, "windows", None) is None:
+            return
+        from deskpilot.platform.gnome_wayland.atspi_tree import SKIP_APPS
+        from deskpilot.platform.gnome_wayland.windows import FrontWindowWatcher
+
+        self._window_watch = asyncio.ensure_future(
+            FrontWindowWatcher(self._front_window_changed, SKIP_APPS).run())
+        self._tasks.add(self._window_watch)
+        self._window_watch.add_done_callback(self._tasks.discard)
 
     #: A press held at least this long is push-to-talk; a shorter tap toggles listening.
     HOLD_SECONDS = 0.4

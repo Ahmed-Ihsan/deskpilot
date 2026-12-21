@@ -32,9 +32,12 @@ from deskpilot.events import (
     AnswerDone,
     ApprovalIntent,
     AudioIntent,
+    ChatCleared,
     ErrorEvent,
     EventBus,
     Mode,
+    NewChatIntent,
+    ScreenContext,
     StateChanged,
     StopIntent,
     TaskFinished,
@@ -86,6 +89,7 @@ QPushButton:checked { background: #3b5a8c; border-color: #8ab4f8; }
 QPushButton#approve:enabled { background: #1e6b3a; border-color: #81c995; }
 QPushButton#reject:enabled { background: #7a2b2b; border-color: #f28b82; }
 QPushButton#stop { color: #f28b82; }
+QLabel#screen { color: #9aa0a6; font-size: 11px; }
 QFrame#preview { background: #2b2c30; border: 1px solid #4a4c50; border-radius: 8px; }
 QLabel#previewAction { color: #fdd663; font-family: monospace; }
 QLabel#previewDecision { color: #9aa0a6; }
@@ -160,10 +164,20 @@ class Popup(QWidget):
         self.status_label = QLabel()
         self.stop_button = QPushButton("■ Stop")
         self.stop_button.setObjectName("stop")
+        self.new_chat_button = QPushButton("＋ New chat")
+        self.new_chat_button.setToolTip(
+            "محادثة جديدة: نسيان الأسئلة والشاشات المحفوظة / Forget this chat and its saved screens")
         status_row = QHBoxLayout()
         status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(self.new_chat_button)
         status_row.addWidget(self.stop_button)
         layout.addLayout(status_row)
+
+        self.screen_label = QLabel()
+        self.screen_label.setObjectName("screen")
+        self.screen_label.setTextFormat(Qt.TextFormat.PlainText)  # titles are untrusted
+        self.screen_label.hide()
+        layout.addWidget(self.screen_label)
 
         self.conversation = ConversationView()
         layout.addWidget(self.conversation, 1)
@@ -189,6 +203,7 @@ class Popup(QWidget):
     def _wire_signals(self) -> None:
         self.input.returnPressed.connect(self._submit_text)
         self.stop_button.clicked.connect(self._send_stop)
+        self.new_chat_button.clicked.connect(self._new_chat)
         self.approve_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(True)))
         self.reject_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(False)))
         self.mic_button.pressed.connect(self._mic_pressed)
@@ -279,6 +294,20 @@ class Popup(QWidget):
         self.conversation.add_line(text, USER_COLOR)
         self._send_intent(TextIntent(text, self.mode))
 
+    def _new_chat(self) -> None:
+        # The view is cleared by ChatCleared, after a running answer has really stopped.
+        self._send_intent(NewChatIntent())
+        self.input.setFocus()
+
+    def _show_screens(self, current: str, earlier: tuple[str, ...]) -> None:
+        """Say which screens the answer can use, so a mix-up is visible to the user."""
+        lines = [f"🖥 {current}"] + ([f"↩ {' · '.join(earlier)}"] if earlier else [])
+        metrics = self.screen_label.fontMetrics()
+        width = POPUP_WIDTH - 40
+        self.screen_label.setText(
+            "\n".join(metrics.elidedText(line, Qt.TextElideMode.ElideRight, width) for line in lines))
+        self.screen_label.show()
+
     def _send_stop(self) -> None:
         self._send_intent(StopIntent())
 
@@ -348,6 +377,12 @@ class Popup(QWidget):
         match event:
             case StateChanged(state=state):
                 self._apply_state(state)
+            case ChatCleared():
+                self.conversation.clear_all()
+                self._chunks_seen = False
+                self.screen_label.hide()
+            case ScreenContext(current=current, earlier=earlier):
+                self._show_screens(current, earlier)
             case TranscriptReady(text=text):
                 self.conversation.add_line(f"🎤 {text}", USER_COLOR)
             case AnswerChunk(text=text):

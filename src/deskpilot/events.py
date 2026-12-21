@@ -96,8 +96,21 @@ class ErrorEvent:
     message: str
 
 
+@dataclass(frozen=True)
+class ScreenContext:
+    """The screens the answer being prepared can use (labels hold window titles: untrusted)."""
+
+    current: str
+    earlier: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ChatCleared:
+    """A new chat started: nothing before this event belongs to it."""
+
+
 AgentEvent = Union[
-    StateChanged, TranscriptReady, AnswerChunk, AnswerDone,
+    StateChanged, ScreenContext, ChatCleared, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -126,7 +139,12 @@ class StopIntent:
     """Kill switch."""
 
 
-UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent]
+@dataclass(frozen=True)
+class NewChatIntent:
+    """Forget the conversation and its saved screens."""
+
+
+UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent]
 
 
 # ---------------------------------------------------------------- bus

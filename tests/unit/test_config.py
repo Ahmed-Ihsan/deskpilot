@@ -49,7 +49,7 @@ def test_defaults_when_file_missing(tmp_path: Path) -> None:
     assert config == Config()
     assert config.model.name == "qwen3.5:9b"
     assert config.model.host == "http://127.0.0.1:11434"
-    assert config.model.num_ctx == 8192
+    assert config.model.num_ctx == 16384
     assert config.capture.max_side == 1280
     assert config.agent.max_steps == 25
     assert config.agent.approve_every_step is True

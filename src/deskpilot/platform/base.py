@@ -208,7 +208,9 @@ class UiTree(abc.ABC):
         """Elements of the focused window (or of ``app_hint``'s window when nothing usable
         has focus). None when no window is known. Must not raise."""
 
-    async def read_window(self, app_hint: str | None = None) -> WindowText | None:
+    async def read_window(
+        self, app_hint: str | None = None, title_hint: str | None = None
+    ) -> WindowText | None:
         """The text of the same window, read-only. None when unavailable. Must not raise."""
         return None
 
@@ -231,7 +233,9 @@ class FakeUiTree(UiTree):
         self.hints: list[str | None] = []
         self.window_text: WindowText | None = None
 
-    async def read_window(self, app_hint: str | None = None) -> WindowText | None:
+    async def read_window(
+        self, app_hint: str | None = None, title_hint: str | None = None
+    ) -> WindowText | None:
         self.hints.append(app_hint)
         return self.window_text
 

@@ -448,3 +448,26 @@ def test_rtl_detection():
     assert is_rtl_text("🎤 مرحبا")
     assert not is_rtl_text("hello")
     assert not is_rtl_text("12 hello")
+
+
+# ---------------------------------------------------------------- screen session
+
+def test_screen_label_shows_current_and_earlier_screens_as_plain_text(h):
+    from deskpilot.events import ScreenContext
+
+    assert h.popup.screen_label.isHidden()
+    h.publish(ScreenContext("Screen 2: <b>x</b>", ("Screen 1: bash",)))
+    assert not h.popup.screen_label.isHidden()
+    assert h.popup.screen_label.text() == "🖥 Screen 2: <b>x</b>\n↩ Screen 1: bash"
+    assert h.popup.screen_label.textFormat() == Qt.TextFormat.PlainText
+
+
+def test_new_chat_button_clears_only_when_the_core_confirms(h):
+    from deskpilot.events import ChatCleared, NewChatIntent, ScreenContext
+
+    h.publish(ScreenContext("Screen 1"), AnswerChunk("old answer"))
+    QTest.mouseClick(h.popup.new_chat_button, Qt.MouseButton.LeftButton)
+    assert h.sent == [NewChatIntent()]
+    assert "old answer" in h.text()
+    h.publish(ChatCleared())
+    assert h.text() == "" and h.popup.screen_label.isHidden()

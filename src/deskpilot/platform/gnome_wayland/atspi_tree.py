@@ -123,6 +123,13 @@ def pick_window():
             if win.get_state_set().contains(S.ACTIVE):
                 return app, k, win
     hint = (req.get("app_hint") or "").strip().lower()
+    title = req.get("title_hint")
+    if hint and title:  # an app with several windows: the one the user was in
+        for app in usable:
+            if (app.get_name() or "").lower() == hint:
+                for k, win in children(app):
+                    if win.get_name() == title and win.get_state_set().contains(S.SHOWING):
+                        return app, k, win
     if hint:
         for app in usable:
             name = (app.get_name() or "").lower()
@@ -199,7 +206,7 @@ def read():
     app, _, win = pick_window()
     if app is None:
         out({"ok": True, "window": None})
-    limit, budget = int(req.get("text_max", 6000)), [int(req.get("max_nodes", 2500))]
+    limit, budget = int(req.get("text_max", 4000)), [int(req.get("max_nodes", 2500))]
     nodes, cut = [], [False]
 
     def walk(obj):
@@ -346,10 +353,13 @@ class AtspiUiTree(UiTree):
             return None
         return parse_snapshot(reply.get("snapshot"))
 
-    async def read_window(self, app_hint: str | None = None) -> WindowText | None:
+    async def read_window(
+        self, app_hint: str | None = None, title_hint: str | None = None
+    ) -> WindowText | None:
         try:
             reply = await self._call(
-                {"cmd": "read", "app_hint": app_hint, "skip_apps": list(self._skip_apps)})
+                {"cmd": "read", "app_hint": app_hint, "title_hint": title_hint,
+                 "skip_apps": list(self._skip_apps)})
         except PlatformError as exc:
             log.debug("AT-SPI read failed: %s", exc)
             return None

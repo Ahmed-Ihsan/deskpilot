@@ -89,3 +89,29 @@ def test_key_repeats_while_held_are_ignored_and_release_sends(monkeypatch):
     clock[0] += app.RELEASE_GAP
     app._check_released()
     assert popup.sent == 1 and not popup.is_listening
+
+
+# ---------------------------------------------------------------- window tracking
+
+class FakeOrch:
+    def __init__(self) -> None:
+        self.hints: list = []
+
+    def set_window_hint(self, app, title=None) -> None:
+        self.hints.append((app, title))
+
+
+def test_window_hint_follows_switches_and_is_dropped_when_unknown():
+    from deskpilot.platform.base import WindowInfo
+
+    popup = FakePopup()
+    popup.isActiveWindow = lambda: False
+    app = DeskPilotApp.__new__(DeskPilotApp)
+    app.popup, app.orch = popup, FakeOrch()
+    app._front_window_changed(WindowInfo("ptyxis", "bash"))
+    app._front_window_changed(WindowInfo("mutter-x11-frames", ""))  # our own frame
+    app._front_window_changed(None)  # a browser: its text is unknown
+    assert app.orch.hints == [("ptyxis", "bash"), (None, None)]
+    popup.isActiveWindow = lambda: True
+    app._front_window_changed(None)  # the popup has focus: keep the user's window
+    assert len(app.orch.hints) == 2

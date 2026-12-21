@@ -52,6 +52,11 @@ class ConversationView(QTextBrowser):
     def close_assistant(self) -> None:
         self._assistant_open = False
 
+    def clear_all(self) -> None:
+        self.clear()
+        self._has_content = False
+        self._assistant_open = False
+
     @property
     def assistant_open(self) -> bool:
         return self._assistant_open

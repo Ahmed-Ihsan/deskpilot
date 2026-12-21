@@ -134,7 +134,7 @@ async def test_every_chat_body_has_fixed_options(gateway: OllamaGateway, fake: F
         assert "keep_alive" in body
         if body["messages"]:
             assert body["think"] is False
-            assert body["options"]["num_ctx"] == 8192
+            assert body["options"]["num_ctx"] == 16384
             assert "temperature" in body["options"]
 
 

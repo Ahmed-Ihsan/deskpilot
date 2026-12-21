@@ -316,8 +316,8 @@ async def test_ask_survives_capture_failure():
     assert h.of(AnswerDone) == [AnswerDone("Hello")]
 
 
-async def test_ask_history_is_text_only():
-    h = make()
+async def test_ask_history_is_text_only_while_the_screen_stays_the_same():
+    h = make(screen=FakeScreenSource(changing_screens()[:1]))
     await h.run(TextIntent("first"))
     await h.run(TextIntent("second"))
 
