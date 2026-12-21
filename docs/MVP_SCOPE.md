@@ -36,7 +36,7 @@ The live portal checks ran on 2026-12-21 after the screen was unlocked and the G
 - ✅ Coordinates mapped image → stream logical size; gemma4 grounding via `box_2d` (see notes.md)
 - ✅ Verify step: re-capture, retry if screen unchanged (max 2); waits up to 4 s after `open_app` (live)
 - ✅ Kill switch cancels the in-flight request and pending action (live: stop while thinking and while awaiting approval → idle in ≤0.8 s, nothing executed; `deskpilot stop` over the socket)
-- ✅ Approval preview shows a marked crop around the click target (live frame, ring on target) · 🧪 portal permission re-requested on demand
+- ✅ Approval preview shows a marked crop around the click target (live frame, ring on target) · ✅ portal permission re-requested on demand (live: with no saved token the portal waits on GNOME's permission dialog; cancelling it leaves the saved permission working, restored in 0.04 s. Approving a fresh grant is the user's step.)
 - ✅ Audit log `~/.local/state/deskpilot/audit.jsonl` without images or audio (42 live entries checked)
 
 ### Headless check path
