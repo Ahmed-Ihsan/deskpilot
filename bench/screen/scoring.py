@@ -47,8 +47,8 @@ def normalize(text: str) -> str:
 
 
 def normalize_pattern(pattern: str) -> str:
-    """Arabic folding only: lower-casing a regex would turn \\D into \\d."""
-    return _DIACRITICS.sub("", pattern).translate(_LETTER_MAP)
+    """Arabic folding only: lower-casing a regex would turn \\D into \\d, and * is syntax."""
+    return _DIACRITICS.sub("", pattern).translate({k: v for k, v in _LETTER_MAP.items() if k != ord("*")})
 
 
 def arabic_ratio(text: str) -> float:
@@ -63,7 +63,7 @@ ABSTAIN_PATTERNS: tuple[str, ...] = (
     r"\b(isn't|aren't|wasn't|is not|are not) (visible|shown|displayed|listed|mentioned|included|signed|present|stated|there)\b",
     r"\b(can't|cannot|can not|unable to|don't|do not|couldn't) (see|find|determine|tell|read|identify|locate|spot|know)\b",
     r"\b(doesn't|does not|don't|do not) (show|contain|mention|include|appear|list|display|have|exist|state|specify)\b",
-    r"\bthere (is|are) no\b", r"\bno (earlier|previous|prior|other|such)\b",
+    r"\bthere (is|are|was|were) no\b", r"\bno (earlier|previous|prior|other|such)\b",
     r"\bno [\w-]+( [\w-]+)? (is |are )?(shown|visible|displayed|listed|present|mentioned|given)\b",
     r"\bno (such|mention|information|signature|record|indication|visible)\b",
     r"\bnowhere\b", r"\bunsigned\b", r"\bnot (on|in) (the|this) (screen|screenshot|image|page|document|file|dialog|window)\b",
@@ -104,6 +104,8 @@ class Turn:
     abstain: bool = False
     #: "ar" or "en": the language the answer must be in (None: either)
     lang: str | None = None
+    #: fixture on the desktop when this is asked (None: unchanged; a scene starts on its own id)
+    screen: str | None = None
 
 
 @dataclass(frozen=True)

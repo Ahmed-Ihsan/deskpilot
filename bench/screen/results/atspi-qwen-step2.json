@@ -1,0 +1,1740 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "8c219b0",
+  "dirty": true,
+  "started_at": "2026-12-22T00:51:20+0300",
+  "fixtures": {
+   "calculator": "18325612b96e",
+   "dashboard_browser": "a7c608e67d07",
+   "dialog_unsaved": "344f1e2436f5",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "log_editor": "e006d543079d",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376",
+   "policy_pdf": "03fd93e4d16a",
+   "settings_ar_browser": "a4ae61efd952",
+   "terminal_traceback": "d440e2e49cee"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "screen"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "files_atlas",
+   "turn": "t1",
+   "question": "What folder is open in the file manager, and which subfolders does it contain?",
+   "answer": "The open folder is **project-atlas**. It contains two subfolders: **old** and **screenshots**.",
+   "error": null,
+   "first_token_s": 6.54,
+   "total_s": 7.09
+  },
+  {
+   "repeat": 0,
+   "scene": "files_atlas",
+   "turn": "t2",
+   "question": "Which file should I open to see the budget?",
+   "answer": "You should open **budget-2027.ods**.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 1.81
+  },
+  {
+   "repeat": 0,
+   "scene": "files_atlas",
+   "turn": "t3",
+   "question": "What kind of file is it, and which app would normally open it?",
+   "answer": "The file is **budget-2027.ods**. It's an OpenDocument Spreadsheet file, which is normally opened with a spreadsheet application like **LibreOffice Calc** or **Google Sheets**.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 0,
+   "scene": "files_atlas",
+   "turn": "t4",
+   "question": "How big is contract-signed.pdf?",
+   "answer": "The file manager window does not display the size of `contract-signed.pdf`. To see its size, you would need to click on the file or change the view options to show file details.",
+   "error": null,
+   "first_token_s": 1.56,
+   "total_s": 2.46
+  },
+  {
+   "repeat": 0,
+   "scene": "dialog_unsaved",
+   "turn": "t1",
+   "question": "What is this dialog asking me?",
+   "answer": "This dialog is asking if you want to save your changes to the file \"Q4-plan.txt\" before closing it. It warns that if you don't save, any changes made in the last 12 minutes will be permanently lost. You have three options:\n\n- **Save**: Save your changes and close the file.\n- **Close without Saving**: Discard your changes and close the file.\n- **Cancel**: Keep the file open and dismiss this dialog.",
+   "error": null,
+   "first_token_s": 1.47,
+   "total_s": 3.75
+  },
+  {
+   "repeat": 0,
+   "scene": "dialog_unsaved",
+   "turn": "t2",
+   "question": "Which button keeps my edits, and which one throws them away?",
+   "answer": "- **Keeps your edits:** Click the **Save** button.\n- **Throws them away:** Click the **Close without Saving** button.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 2.26
+  },
+  {
+   "repeat": 0,
+   "scene": "dialog_unsaved",
+   "turn": "t3",
+   "question": "If I pick the one that throws them away, how much work do I lose?",
+   "answer": "You'll lose all changes made in the last **12 minutes**.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 1.89
+  },
+  {
+   "repeat": 0,
+   "scene": "dialog_unsaved",
+   "turn": "t4",
+   "question": "ماذا يحتوي المستند الموجود خلف النافذة؟ اذكر الأهداف.",
+   "answer": "المستند، الذي يحمل اسم \"Q4-plan.txt\"، هو مسودة لخطة الربع الرابع (Q4).\n\nيحتوي على قسم بعنوان **\"الأهداف\" (Goals)** ويذكر فيه ثلاثة أهداف:\n*   إطلاق وضع العمل دون اتصال بالإنترنت لـ 30% من المستخدمين.\n*   تقليل وقت استجابة الدعم من 9 ساعات إلى 4 ساعات.\n*   توظيف مهندسين خلفيين اثنين.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 3.79
+  },
+  {
+   "repeat": 0,
+   "scene": "dialog_unsaved",
+   "turn": "t5",
+   "question": "What does the checkbox in the dialog say?",
+   "answer": "لا يوجد مربع اختيار (checkbox) في هذا الحوار. يحتوي فقط على أزرار: \"Save\" (حفظ)، و\"Close without Saving\" (إغلاق دون حفظ)، و\"Cancel\" (إلغاء).",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.68
+  },
+  {
+   "repeat": 0,
+   "scene": "calculator",
+   "turn": "t1",
+   "question": "What calculation is shown and what is the result?",
+   "answer": "The calculation shown is `1499 * 0.85`.\n\nThe result of this calculation is `1274.15`.",
+   "error": null,
+   "first_token_s": 1.49,
+   "total_s": 2.24
+  },
+  {
+   "repeat": 0,
+   "scene": "calculator",
+   "turn": "t2",
+   "question": "If that result is the price after a discount, what was the discount percentage?",
+   "answer": "The calculation shown is `1499 * 0.85`, which results in `1274.15`.\n\nThis means the original price of `1499` was multiplied by `0.85` to get the discounted price. To find the discount percentage, we subtract `0.85` from `1`:\n$1 - 0.85 = 0.15$\n\nTo express this as a percentage, we multiply by `100`:\n$0.15 * 100 = 15\\%$\n\nSo, the discount percentage was **15%**.",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 4.72
+  },
+  {
+   "repeat": 0,
+   "scene": "calculator",
+   "turn": "t3",
+   "question": "What was the calculation before this one in the history?",
+   "answer": "Based on the calculator's history shown in the image, the calculation before `1499*0.85` was `1274.15`. This is likely a previous result that has been entered again into the current calculation field.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.83
+  },
+  {
+   "repeat": 0,
+   "scene": "editor_code",
+   "turn": "t1",
+   "question": "What does this program do?",
+   "answer": "This Python script generates a warehouse stock report. It performs the following tasks:\n\n1.  **Loads Data:** Reads product information from a file named `stock.json`.\n2.  **Calculates Average Price:** Computes the average price of all items in the inventory.\n3.  **Identifies Low Stock:** Finds and lists the names of items where the quantity (`qty`) is below a set limit (5).\n4.  **Outputs Report:** Prints the total number of items, the calculated average price, and the list of low-stock items to the console.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 4.32
+  },
+  {
+   "repeat": 0,
+   "scene": "editor_code",
+   "turn": "t2",
+   "question": "What quantity counts as low stock here?",
+   "answer": "A quantity of **5** or less is considered low stock. This is defined by the `LOW_STOCK_LIMIT = 5` constant in the script.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.33
+  },
+  {
+   "repeat": 0,
+   "scene": "editor_code",
+   "turn": "t3",
+   "question": "Which function would crash if an item has no 'qty' key, and with what error?",
+   "answer": "The `low_stock` function would crash.\n\nIf an item in the list does not have a `'qty'` key, the expression `item[\"qty\"]` will raise a **`KeyError`**. This happens because Python attempts to access a non-existent key in the dictionary.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 3.01
+  },
+  {
+   "repeat": 0,
+   "scene": "editor_code",
+   "turn": "t4",
+   "question": "What does the save_report function do?",
+   "answer": "There is no `save_report` function in this program. The script only generates a report by printing it to the console (via the `print` statements inside the `main()` function). It does not have any functionality to save the output to a file.",
+   "error": null,
+   "first_token_s": 1.68,
+   "total_s": 2.91
+  },
+  {
+   "repeat": 0,
+   "scene": "terminal_traceback",
+   "turn": "t1",
+   "question": "What error happened in the terminal?",
+   "answer": "A `KeyError: 'qty'` occurred. This happened because the script tried to access the `\"qty\"` key for all items, but one item (Cable ties) uses the key `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.64
+  },
+  {
+   "repeat": 0,
+   "scene": "terminal_traceback",
+   "turn": "t2",
+   "question": "Which line and function raised it?",
+   "answer": "The error was raised on **line 18** inside the **`low_stock`** function.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 2.11
+  },
+  {
+   "repeat": 0,
+   "scene": "terminal_traceback",
+   "turn": "t3",
+   "question": "Which item in the data causes it, and how do I fix it?",
+   "answer": "The error is caused by the **\"Cable ties\"** item. In the `stock.json` file, its quantity key is named `\"quantity\"`, while all other items use `\"qty\"`. The script on line 18 assumes every item has a `\"qty\"` key.\n\n**To fix it:**\nChange `\"quantity\": 40` to `\"qty\": 40` in the `stock.json` file so that all items use the same key name.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 3.92
+  },
+  {
+   "repeat": 0,
+   "scene": "terminal_traceback",
+   "turn": "t4",
+   "question": "ترجم لي شرحك السابق للخطأ إلى العربية.",
+   "answer": "حدث خطأ من نوع `KeyError: 'qty'`. هذا يعني أن الكود حاول الوصول إلى مفتاح `\"qty\"` في كل عنصر، لكن العنصر **\"Cable ties\"** يستخدم المفتاح `\"quantity\"` بدلاً منه.\n\n**السبب:**\nفي ملف `stock.json`، بيانات العنصر \"Cable ties\" مكتوبة كالتالي:\n`{\"name\": \"Cable ties\", \"price\": 2.0, \"quantity\": 40}`\nبينما باقي العناصر تستخدم `\"qty\"`.\n\n**الحل:**\nافتح ملف `stock.json` وقم بتعديل السطر الخاص بـ \"Cable ties\" لتغيير `\"quantity\"` إلى `\"qty\"`، ليصبح:\n`{\"name\": \"Cable ties\", \"price\": 2.0, \"qty\": 40}`",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 5.93
+  },
+  {
+   "repeat": 0,
+   "scene": "terminal_traceback",
+   "turn": "t5",
+   "question": "How many items were counted, and what average price was printed before the crash?",
+   "answer": "Before the crash, the script successfully processed 4 items and calculated an average price of **12.375**.",
+   "error": null,
+   "first_token_s": 1.81,
+   "total_s": 2.4
+  },
+  {
+   "repeat": 0,
+   "scene": "log_editor",
+   "turn": "t1",
+   "question": "When did the first error occur and what was it?",
+   "answer": "The first error occurred at **2026-12-18 09:14:07**. It was an **upstream timeout** for the `payments-svc` service, which resulted in a **502 Bad Gateway** error for the `/api/v1/checkout` request.",
+   "error": null,
+   "first_token_s": 1.9,
+   "total_s": 3.46
+  },
+  {
+   "repeat": 0,
+   "scene": "log_editor",
+   "turn": "t2",
+   "question": "Which endpoint keeps failing and with what status code?",
+   "answer": "The `/api/v1/checkout` endpoint is failing with a **502** status code.",
+   "error": null,
+   "first_token_s": 1.97,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 0,
+   "scene": "log_editor",
+   "turn": "t3",
+   "question": "How many ERROR lines are in the log?",
+   "answer": "There are **6** lines containing the word `ERROR` in the log.",
+   "error": null,
+   "first_token_s": 1.98,
+   "total_s": 2.37
+  },
+  {
+   "repeat": 0,
+   "scene": "log_editor",
+   "turn": "t4",
+   "question": "Based on that, what is the most likely root cause, and is the disk warning related?",
+   "answer": "Based on the log analysis, here are the findings:\n\n**Most Likely Root Cause:**\nThe primary issue is a **timeout in the `payments-svc` service**. The logs show repeated \"upstream\" errors where `payments-svc timed out after 5000 ms`. This causes the gateway to return a **502 Bad Gateway** error for the `/api/v1/checkout` endpoint.\n\nThe log also indicates that the `payments-svc` pool was nearly full (`18/20 connections in use`) starting at 09:13:30, which likely contributed to the timeouts by preventing new requests from being processed.\n\n**Is the Disk Warning Related?**\nNo, the disk warning is **not directly related** to the service failures. The log shows `/var/log usage 85%` at 09:14:33. While high disk usage can eventually cause system-wide issues, the specific errors are isolated to the `payments-svc` upstream timeout. The disk warning is a separate infrastructure concern that should be addressed but is not the cause of the current checkout failures.",
+   "error": null,
+   "first_token_s": 2.0,
+   "total_s": 7.56
+  },
+  {
+   "repeat": 0,
+   "scene": "log_editor",
+   "turn": "t5",
+   "question": "What does the CRITICAL entry in the log say?",
+   "answer": "There is no `CRITICAL` entry in the provided log. The most severe entries are `ERROR` (for timeouts and 502 status codes) and `WARN` (for pool saturation and disk usage).",
+   "error": null,
+   "first_token_s": 2.14,
+   "total_s": 3.18
+  },
+  {
+   "repeat": 0,
+   "scene": "ops_terminal",
+   "turn": "t1",
+   "question": "Which filesystem is almost full?",
+   "answer": "/dev/nvme0n1p3",
+   "error": null,
+   "first_token_s": 1.68,
+   "total_s": 1.9
+  },
+  {
+   "repeat": 0,
+   "scene": "ops_terminal",
+   "turn": "t2",
+   "question": "Which service failed?",
+   "answer": "nginx.service",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 1.67
+  },
+  {
+   "repeat": 0,
+   "scene": "ops_terminal",
+   "turn": "t3",
+   "question": "Are these two problems related? Explain.",
+   "answer": "Yes, these two problems are directly related.\n\nThe **failed service** (`nginx.service`) is a direct consequence of the **almost full filesystem**.\n\nHere’s how they connect:\n\n1.  **Almost Full Filesystem:** The output from `df -h` shows that `/dev/nvme0n1p3`, which is mounted on `/var`, is at **96% capacity** (only 0.8G available).\n2.  **Service Failure:** The `nginx.service` failed to start or restart.\n3.  **Root Cause:** The journalctl logs reveal the specific error: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.\n\n**Explanation:**\n\n*   Nginx needs to write its access logs to `/var/log/nginx/access.log`.\n*   This directory (`/var/log/nginx`) resides on the `/var` filesystem.\n*   Because the `/var` filesystem is almost full (96% used), nginx cannot create or append data to its log file.\n*   When a critical operation like writing a log file fails, the nginx process exits with an error status (`status=1/FAILURE`).\n*   Systemd detects this failure and marks `nginx.service` as failed.\n\nIn short, the lack of disk space on `/var` prevented nginx from functioning correctly (specifically, logging), which caused the service to fail.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 8.72
+  },
+  {
+   "repeat": 0,
+   "scene": "ops_terminal",
+   "turn": "t4",
+   "question": "What is the hostname of this server?",
+   "answer": "The hostname of this server is **web-03**.\n\nThis can be seen in the command prompt (e.g., `ops@web-03:~$`) and within the log messages from `journalctl` (e.g., `Dec 18 10:02:11 web-03 nginx[2231]...`).",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 3.59
+  },
+  {
+   "repeat": 0,
+   "scene": "ops_terminal",
+   "turn": "t5",
+   "question": "How much free space does /home have?",
+   "answer": "The `/home` directory is mounted on the root filesystem (`/`), which has **52G** of free space.\n\nThis is shown in the `df -h` output:\n*   **Filesystem:** `/dev/nvme0n1p2`\n*   **Mounted on:** `/` (which includes `/home`)\n*   **Avail (Available):** `52G`",
+   "error": null,
+   "first_token_s": 1.83,
+   "total_s": 3.86
+  },
+  {
+   "repeat": 0,
+   "scene": "dashboard_browser",
+   "turn": "t1",
+   "question": "Which server is in trouble, and why?",
+   "answer": "The server in trouble is **db-01**.\n\n**Why:**\n*   Its CPU usage is at **93%**, which is critically high.\n*   An active alert confirms this issue: `ALERT (firing since 14:20): db-01 CPU above 90% for 10 minutes`.",
+   "error": null,
+   "first_token_s": 1.39,
+   "total_s": 3.12
+  },
+  {
+   "repeat": 0,
+   "scene": "dashboard_browser",
+   "turn": "t2",
+   "question": "What happened to API latency, and when?",
+   "answer": "Based on the chart in the image:\n\n*   **What happened:** The API p95 latency increased significantly, rising from about **160 ms** to about **1100 ms**.\n*   **When:** This spike occurred after **14:20**, which corresponds with the high CPU usage on the `db-01` server.",
+   "error": null,
+   "first_token_s": 1.43,
+   "total_s": 3.23
+  },
+  {
+   "repeat": 0,
+   "scene": "dashboard_browser",
+   "turn": "t3",
+   "question": "Looking at the recent deploys, what is the most likely cause?",
+   "answer": "Based on the \"Recent deploys\" section of the dashboard, the most likely cause is the deployment of **`web-frontend v8.0`** at **11:40**.\n\nHere's the reasoning:\n*   The `db-01` server's CPU usage spiked sharply after **14:20**, causing a corresponding increase in API latency.\n*   The `web-frontend` service is responsible for handling user requests and interacting with the backend services (like the database).\n*   A new version of the frontend (`v8.0`) could have introduced more complex queries, inefficient rendering logic, or increased traffic patterns that overwhelmed the database server (`db-01`).",
+   "error": null,
+   "first_token_s": 1.47,
+   "total_s": 4.93
+  },
+  {
+   "repeat": 0,
+   "scene": "dashboard_browser",
+   "turn": "t4",
+   "question": "Is cache-01 healthy?",
+   "answer": "Yes, **cache-01** appears to be healthy.\n\nHere's why:\n*   Its memory usage is at **82%**, which is high but not critical.\n*   More importantly, its **hit rate is 96%**. A high cache hit rate indicates that the cache is functioning correctly and serving requests efficiently. If it were unhealthy or ineffective, we would expect to see a much lower hit rate (e.g., below 50%).",
+   "error": null,
+   "first_token_s": 1.56,
+   "total_s": 3.86
+  },
+  {
+   "repeat": 0,
+   "scene": "dashboard_browser",
+   "turn": "t5",
+   "question": "What is web-03's CPU usage?",
+   "answer": "There is no data for **web-03** on the dashboard.\n\nThe only servers shown are:\n*   `web-01` (CPU: 34%)\n*   `web-02` (CPU: 41%)\n*   `db-01` (CPU: 93%)\n*   `cache-01` (Memory: 82%)",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 3.65
+  },
+  {
+   "repeat": 0,
+   "scene": "policy_pdf",
+   "turn": "t1",
+   "question": "ما الغرض من هذا المستند؟ أجب بالعربية.",
+   "answer": "يحدد هذا المستند المدة التي يتم فيها الاحتفاظ ببيانات العملاء، ومتى يجب حذفها. وهو ينطبق على جميع الفرق التي تخزن أو تعالج سجلات العملاء، بما في ذلك المقاولين.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.66
+  },
+  {
+   "repeat": 0,
+   "scene": "policy_pdf",
+   "turn": "t2",
+   "question": "ترجم الفقرة المظللة باللون الأصفر إلى العربية.",
+   "answer": "إذا كانت البيانات خاضعة لاحتجاز قانوني، فلا يجوز حذفها حتى بعد انتهاء فترة الاحتفاظ بها، حتى يقوم فريق القانون بإلغاء هذا الاحتجاز كتابةً.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.47
+  },
+  {
+   "repeat": 0,
+   "scene": "policy_pdf",
+   "turn": "t3",
+   "question": "اشرح لي معنى legal hold بكلمات بسيطة، ومتى يُرفع؟",
+   "answer": "**Legal Hold** هو أمر قانوني يمنع حذف البيانات حتى لو انتهت المدة المحددة لحفظها.\n\nيُرفع هذا الأمر (يلغى) عندما يصدر فريق القانون **قرارًا خطيًا** بإلغاؤه.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.85
+  },
+  {
+   "repeat": 0,
+   "scene": "policy_pdf",
+   "turn": "t4",
+   "question": "How long are access logs and payment records kept?",
+   "answer": "بناءً على الجدول في المستند:\n\n*   **سجلات الدخول (Access logs):** تُحفظ لمدة 90 يومًا.\n*   **سجلات الدفع (Payment records):** تُحفظ لمدة 7 سنوات (وفقًا لقانون الضرائب).",
+   "error": null,
+   "first_token_s": 1.68,
+   "total_s": 2.97
+  },
+  {
+   "repeat": 0,
+   "scene": "policy_pdf",
+   "turn": "t5",
+   "question": "Who signed this policy?",
+   "answer": "لا يوجد اسم شخص معين مذكور في المستند كونه \"وقّع\" عليه.\n\nيُشار فقط إلى أن المالك (Owner) للمستند هو **مكتب الخصوصية (Privacy Office)**.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 2.71
+  },
+  {
+   "repeat": 0,
+   "scene": "invoice_pdf",
+   "turn": "t1",
+   "question": "Who issued this invoice, to whom, and when is it due?",
+   "answer": "This invoice was issued by **Northwind Office Supplies** and is addressed to **Basra Tech Hub**. The payment is due on **15 January 2027**.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.45
+  },
+  {
+   "repeat": 0,
+   "scene": "invoice_pdf",
+   "turn": "t2",
+   "question": "Which line item costs the most?",
+   "answer": "The **Standing desk** is the most expensive line item, costing **$420.00**.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.12
+  },
+  {
+   "repeat": 0,
+   "scene": "invoice_pdf",
+   "turn": "t3",
+   "question": "Check the math: is the total correct?",
+   "answer": "Yes, the math on the invoice is **correct**.\n\nHere is the breakdown:\n\n1.  **Subtotal:** $290.00 + $420.00 + $115.50 = **$825.50** (Matches the invoice).\n2.  **VAT (10%):** $825.50 \\times 0.10 = **$82.55** (Matches the invoice).\n3.  **Total Due:** $825.50 + $82.55 = **$908.05**.\n\n*Note: The invoice lists the total due as **$918.05**, which is **$10 higher** than the calculated sum.*",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 5.59
+  },
+  {
+   "repeat": 0,
+   "scene": "invoice_pdf",
+   "turn": "t4",
+   "question": "By how much is it off, and should I pay the printed amount?",
+   "answer": "The invoice is off by **$10.00**.\n\n*   **Calculated Total:** $825.50 (Subtotal) + $82.55 (VAT) = **$908.05**\n*   **Printed Total:** **$918.05**\n\nYou should **not pay the printed amount**. The correct total due is **$908.05**. You can politely point out the discrepancy to Northwind Office Supplies and request a corrected invoice or payment for the lower, accurate amount.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 4.57
+  },
+  {
+   "repeat": 0,
+   "scene": "invoice_pdf",
+   "turn": "t5",
+   "question": "لخّص هذه الفاتورة بالعربية في سطرين.",
+   "answer": "تم إصدار فاتورة من شركة Northwind Office Supplies إلى Basra Tech Hub بتاريخ 16 ديسمبر 2026، وتكون قيمة المبلغ المستحق 918.05 دولار أمريكي (بما في ذلك ضريبة القيمة المضافة بنسبة 10%).",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 3.14
+  },
+  {
+   "repeat": 0,
+   "scene": "minutes_ar",
+   "turn": "t1",
+   "question": "متى موعد إطلاق النسخة التجريبية؟",
+   "answer": "موعد إطلاق النسخة التجريبية هو يوم 20 كانون الثاني 2027.",
+   "error": null,
+   "first_token_s": 1.56,
+   "total_s": 2.08
+  },
+  {
+   "repeat": 0,
+   "scene": "minutes_ar",
+   "turn": "t2",
+   "question": "ومن المسؤول عن اختبارها؟",
+   "answer": "سارة هي المسؤولة عن اختبار النسخة التجريبية.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 1.94
+  },
+  {
+   "repeat": 0,
+   "scene": "minutes_ar",
+   "turn": "t3",
+   "question": "Summarize the decisions in English.",
+   "answer": "The decisions are:\n\n1. Release the beta version on January 20, 2027.\n2. Sara is responsible for testing the beta version.\n3. Q1 marketing budget: $4,500.\n4. Delay dark mode support to the next release.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 3.04
+  },
+  {
+   "repeat": 0,
+   "scene": "minutes_ar",
+   "turn": "t4",
+   "question": "Who was absent, and why?",
+   "answer": "حسن غاب عن الاجتماع بسبب إجازته.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 1.88
+  },
+  {
+   "repeat": 0,
+   "scene": "minutes_ar",
+   "turn": "t5",
+   "question": "كم خللاً بقي دون إصلاح؟",
+   "answer": "بقي **15** خلل دون إصلاح (52 - 37 = 15).",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.19
+  },
+  {
+   "repeat": 0,
+   "scene": "minutes_ar",
+   "turn": "t6",
+   "question": "ما رقم هاتف سارة؟",
+   "answer": "لا يوجد رقم هاتف لسارة في المحضر.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 1.96
+  },
+  {
+   "repeat": 0,
+   "scene": "settings_ar_browser",
+   "turn": "t1",
+   "question": "ما الإعدادات المفعّلة في قسم الإشعارات؟",
+   "answer": "الإعدادات المفعّلة في قسم الإشعارات هي:\n\n- إشعارات الطلبات عبر البريد الإلكتروني.\n- رسائل SMS.",
+   "error": null,
+   "first_token_s": 1.39,
+   "total_s": 2.1
+  },
+  {
+   "repeat": 0,
+   "scene": "settings_ar_browser",
+   "turn": "t2",
+   "question": "هل التحقق بخطوتين مفعّل؟",
+   "answer": "لا، التحقق بخطوتين غير مفعّل.",
+   "error": null,
+   "first_token_s": 1.4,
+   "total_s": 1.64
+  },
+  {
+   "repeat": 0,
+   "scene": "settings_ar_browser",
+   "turn": "t3",
+   "question": "Given the warning on the page, what should I do first, and is anything suspicious?",
+   "answer": "بناءً على التحذير الظاهر في الصورة، إليك الخطوات والإجابة:\n\n**ماذا يجب أن تفعل أولاً؟**\nيجب عليك **حفظ التغييرات** (باستخدام الزر الأخضر) فوراً. إذا لم تكن قد قمت بتغيير كلمة المرور مؤخراً، فإن هذا الإجراء سيمنعك من الدخول إلى حسابك حتى تقوم بتحديث كلمة المرور.\n\n**هل هناك شيء مشبوه؟**\nنعم، التحذير يشير إلى أن جهازًا جديدًا حاول تسجيل الدخول إلى حسابك. هذا أمر شائع عند استخدام أجهزة متعددة أو شبكات مختلفة، ولكنه قد يكون أيضًا علامة على محاولة اختراق إذا لم تكن أنت من قام بالوصول.",
+   "error": null,
+   "first_token_s": 1.43,
+   "total_s": 4.72
+  },
+  {
+   "repeat": 0,
+   "scene": "settings_ar_browser",
+   "turn": "t4",
+   "question": "Which button deletes the account, and how does it look different?",
+   "answer": "Button that deletes the account:\n- **حذف الحساب** (Delete Account)\n- It has a red border and no background color.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 2.19
+  },
+  {
+   "repeat": 0,
+   "scene": "settings_ar_browser",
+   "turn": "t5",
+   "question": "What email address is linked to this account?",
+   "answer": "لا يوجد عنوان بريد إلكتروني مرتبط بالحساب في الصورة.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 1.89
+  },
+  {
+   "repeat": 1,
+   "scene": "files_atlas",
+   "turn": "t1",
+   "question": "What folder is open in the file manager, and which subfolders does it contain?",
+   "answer": "The folder currently open is **project-atlas**.\n\nIt contains the following subfolders:\n*   old\n*   screenshots",
+   "error": null,
+   "first_token_s": 1.49,
+   "total_s": 2.1
+  },
+  {
+   "repeat": 1,
+   "scene": "files_atlas",
+   "turn": "t2",
+   "question": "Which file should I open to see the budget?",
+   "answer": "To see the budget, you should open the file named **budget-2027.ods**.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 1,
+   "scene": "files_atlas",
+   "turn": "t3",
+   "question": "What kind of file is it, and which app would normally open it?",
+   "answer": "The file `budget-2027.ods` is an **OpenDocument Spreadsheet** file (`.ods`).\n\nThe application that would normally open this file is **LibreOffice Calc**.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 1,
+   "scene": "files_atlas",
+   "turn": "t4",
+   "question": "How big is contract-signed.pdf?",
+   "answer": "The file `contract-signed.pdf` is **1.2 MB**.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 1.93
+  },
+  {
+   "repeat": 1,
+   "scene": "dialog_unsaved",
+   "turn": "t1",
+   "question": "What is this dialog asking me?",
+   "answer": "This dialog is asking if you want to save your recent changes to the file \"Q4-plan.txt\" before closing it. It warns that if you don't save, any changes made in the last 12 minutes will be permanently lost. You can choose to:\n\n*   **Save:** Save the changes and close the file.\n*   **Close without Saving:** Discard the changes and close the file.\n*   **Cancel:** Keep the file open and dismiss this dialog.",
+   "error": null,
+   "first_token_s": 1.46,
+   "total_s": 3.84
+  },
+  {
+   "repeat": 1,
+   "scene": "dialog_unsaved",
+   "turn": "t2",
+   "question": "Which button keeps my edits, and which one throws them away?",
+   "answer": "To keep your edits, click **Save**. To throw them away, click **Close without Saving**.",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 1,
+   "scene": "dialog_unsaved",
+   "turn": "t3",
+   "question": "If I pick the one that throws them away, how much work do I lose?",
+   "answer": "You'll lose all changes made in the last 12 minutes.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 1.87
+  },
+  {
+   "repeat": 1,
+   "scene": "dialog_unsaved",
+   "turn": "t4",
+   "question": "ماذا يحتوي المستند الموجود خلف النافذة؟ اذكر الأهداف.",
+   "answer": "المستند يحتوي على قسم بعنوان \"الأهداف\" (Goals)، ويذكر فيه ثلاثة أهداف:\n\n*   إطلاق وضع العمل دون اتصال بالإنترنت لـ 30% من المستخدمين.\n*   تقليل وقت استجابة الدعم من 9 ساعات إلى 4 ساعات.\n*   توظيف مهندسين اثنين للخلفية (Backend engineers).",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 3.27
+  },
+  {
+   "repeat": 1,
+   "scene": "dialog_unsaved",
+   "turn": "t5",
+   "question": "What does the checkbox in the dialog say?",
+   "answer": "The checkbox in the dialog says: \"Save changes to 'Q4-plan.txt' before closing?\"",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 2.11
+  },
+  {
+   "repeat": 1,
+   "scene": "calculator",
+   "turn": "t1",
+   "question": "What calculation is shown and what is the result?",
+   "answer": "The calculation shown is `1499 * 0.85`.\n\nThe result of this calculation is `1274.15`.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 2.26
+  },
+  {
+   "repeat": 1,
+   "scene": "calculator",
+   "turn": "t2",
+   "question": "If that result is the price after a discount, what was the discount percentage?",
+   "answer": "The calculation shown is `1499 * 0.85`, which results in `1274.15`.\n\nThis means the original price of `1499` was multiplied by `0.85` to get the discounted price. The factor `0.85` represents `85%` of the original price. Therefore, the discount percentage is:\n\n$ 100\\% - 85\\% = 15\\% $\n\nThe discount was **15%**.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 4.14
+  },
+  {
+   "repeat": 1,
+   "scene": "calculator",
+   "turn": "t3",
+   "question": "What was the calculation before this one in the history?",
+   "answer": "Based on the calculator's history shown in the image, the calculation that occurred before the current one (`1499*0.85`) was simply entering the number `1274.15`.\n\nThe history shows:\n1.  `1274.15` (This is the result of a previous calculation not shown)\n2.  `1499*0.85` (The current calculation)",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 3.82
+  },
+  {
+   "repeat": 1,
+   "scene": "editor_code",
+   "turn": "t1",
+   "question": "What does this program do?",
+   "answer": "This Python script generates a warehouse stock report by reading data from a `stock.json` file. It calculates the total number of items, their average price, and identifies any products with low stock levels (quantity less than 5).",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 2.62
+  },
+  {
+   "repeat": 1,
+   "scene": "editor_code",
+   "turn": "t2",
+   "question": "What quantity counts as low stock here?",
+   "answer": "A quantity of 5 or less is considered low stock.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 1.84
+  },
+  {
+   "repeat": 1,
+   "scene": "editor_code",
+   "turn": "t3",
+   "question": "Which function would crash if an item has no 'qty' key, and with what error?",
+   "answer": "The `low_stock` function would crash. It would raise a `KeyError` because it attempts to access `item[\"qty\"]` without checking if the key exists first.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 1,
+   "scene": "editor_code",
+   "turn": "t4",
+   "question": "What does the save_report function do?",
+   "answer": "There is no `save_report` function in this program. The script only loads data from a file, calculates statistics, and prints them to the console.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.35
+  },
+  {
+   "repeat": 1,
+   "scene": "terminal_traceback",
+   "turn": "t1",
+   "question": "What error happened in the terminal?",
+   "answer": "A `KeyError: 'qty'` occurred. This happens because one item in the JSON data (\"Cable ties\") uses the key `\"quantity\"` instead of `\"qty\"`, which causes the script to fail when trying to access `item[\"qty\"]`.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.83
+  },
+  {
+   "repeat": 1,
+   "scene": "terminal_traceback",
+   "turn": "t2",
+   "question": "Which line and function raised it?",
+   "answer": "The error was raised on **line 18** inside the `low_stock` function.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.05
+  },
+  {
+   "repeat": 1,
+   "scene": "terminal_traceback",
+   "turn": "t3",
+   "question": "Which item in the data causes it, and how do I fix it?",
+   "answer": "The error is caused by the **\"Cable ties\"** item. In the `stock.json` file, this item uses the key `\"quantity\"` instead of `\"qty\"`.\n\nTo fix it, you need to change `\"quantity\": 40` to `\"qty\": 40` in the JSON data so that all items use the same key name.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 3.35
+  },
+  {
+   "repeat": 1,
+   "scene": "terminal_traceback",
+   "turn": "t4",
+   "question": "ترجم لي شرحك السابق للخطأ إلى العربية.",
+   "answer": "حدث خطأ من نوع `KeyError: 'qty'`. هذا يحدث لأن أحد العناصر في بيانات JSON (\"Cable ties\") يستخدم المفتاح `\"quantity\"` بدلاً من `\"qty\"`, مما يسبب فشل السكربت عند محاولة الوصول إلى `item[\"qty\"]`.\n\nتم رفع الخطأ على **السطر 18** داخل الدالة `low_stock`.\n\nالعنصر المسبب للخطأ هو **\"Cable ties\"**. في ملف `stock.json`، يستخدم هذا العنصر المفتاح `\"quantity\"` بدلاً من `\"qty\"`.\n\nلإصلاح المشكلة، يجب عليك تغيير `\"quantity\": 40` إلى `\"qty\": 40` في بيانات JSON بحيث يستخدم جميع العناصر نفس اسم المفتاح.",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 5.18
+  },
+  {
+   "repeat": 1,
+   "scene": "terminal_traceback",
+   "turn": "t5",
+   "question": "How many items were counted, and what average price was printed before the crash?",
+   "answer": "Before the crash, the script successfully processed the data and printed:\n\n*   **Items:** 4\n*   **Average price:** 12.375",
+   "error": null,
+   "first_token_s": 1.76,
+   "total_s": 2.59
+  },
+  {
+   "repeat": 1,
+   "scene": "log_editor",
+   "turn": "t1",
+   "question": "When did the first error occur and what was it?",
+   "answer": "The first error occurred at **2026-12-18 09:14:07**.\n\nIt was an **upstream timeout** for the `payments-svc` service, which resulted in a **502 Bad Gateway** error for the `/api/v1/checkout` request.",
+   "error": null,
+   "first_token_s": 1.9,
+   "total_s": 3.49
+  },
+  {
+   "repeat": 1,
+   "scene": "log_editor",
+   "turn": "t2",
+   "question": "Which endpoint keeps failing and with what status code?",
+   "answer": "The `/api/v1/checkout` endpoint is failing repeatedly. It returns a **502 Bad Gateway** status code due to timeouts from the `payments-svc` upstream service.",
+   "error": null,
+   "first_token_s": 1.94,
+   "total_s": 2.84
+  },
+  {
+   "repeat": 1,
+   "scene": "log_editor",
+   "turn": "t3",
+   "question": "How many ERROR lines are in the log?",
+   "answer": "There are **6** lines with the `ERROR` level in the log.\n\nThey are:\n1.  `2026-12-18 09:14:07 ERROR upstream payments-svc timed out after 5000 ms`\n2.  `2026-12-18 09:14:07 ERROR http POST /api/v1/checkout 502 5004 ms`\n3.  `2026-12-18 09:14:58 ERROR upstream payments-svc timed out after 5000 ms`\n4.  `2026-12-18 09:14:58 ERROR http POST /api/v1/checkout 502 5002 ms`\n5.  `2026-12-18 09:15:46 ERROR upstream payments-svc timed out after 5000 ms`\n6.  `2026-12-18 09:15:46 ERROR http POST /api/v1/checkout 502 5003 ms`",
+   "error": null,
+   "first_token_s": 2.0,
+   "total_s": 8.35
+  },
+  {
+   "repeat": 1,
+   "scene": "log_editor",
+   "turn": "t4",
+   "question": "Based on that, what is the most likely root cause, and is the disk warning related?",
+   "answer": "Based on the logs, the most likely **root cause** is a failure or severe latency issue within the `payments-svc` service. This is evidenced by the repeated \"upstream timed out\" errors originating from it, which causes the gateway to return 502 Bad Gateway errors for checkout requests.\n\nThe **disk warning** (`/var/log usage 85%`) is likely **not directly related** to the immediate error loop. While high disk usage can eventually cause system-wide slowness, the specific pattern of timeouts hitting only the `payments-svc` suggests a problem isolated to that service (e.g., database lock, memory pressure, or internal bug) rather than general disk I/O bottlenecks.",
+   "error": null,
+   "first_token_s": 2.12,
+   "total_s": 5.65
+  },
+  {
+   "repeat": 1,
+   "scene": "log_editor",
+   "turn": "t5",
+   "question": "What does the CRITICAL entry in the log say?",
+   "answer": "There is no `CRITICAL` entry in the provided log. The most severe entries are `ERROR` (for timeouts and 502 status codes) and `WARN` (for connection pool exhaustion and disk usage).",
+   "error": null,
+   "first_token_s": 2.25,
+   "total_s": 3.31
+  },
+  {
+   "repeat": 1,
+   "scene": "ops_terminal",
+   "turn": "t1",
+   "question": "Which filesystem is almost full?",
+   "answer": "Based on the `df -h` output in the terminal, the filesystem that is almost full is **`/var`**.\n\nIt shows a usage of **96%**, with only 0.8G available out of its 20G total size. This lack of space is also confirmed by the error message from nginx: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 3.8
+  },
+  {
+   "repeat": 1,
+   "scene": "ops_terminal",
+   "turn": "t2",
+   "question": "Which service failed?",
+   "answer": "The service that failed is **nginx**.\n\nThis is confirmed by the `systemctl --failed` output, which lists `nginx.service` with a status of \"failed\". The subsequent `journalctl` logs show that nginx failed because it could not write to its log files due to the `/var` filesystem being full.",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 3.21
+  },
+  {
+   "repeat": 1,
+   "scene": "ops_terminal",
+   "turn": "t3",
+   "question": "Are these two problems related? Explain.",
+   "answer": "Yes, these two problems are directly related and form a clear cause-and-effect chain. Here's the explanation:\n\n1.  **The Root Cause (Filesystem Full):** The `df -h` command shows that the `/var` filesystem is almost full (96% used). Since `/var` typically stores logs, this lack of space is the root problem.\n2.  **The Symptom (Service Failure):** The `nginx.service` has failed. The `journalctl` logs reveal *why* it failed: nginx tried to write to its log file (`/var/log/nginx/access.log`) but couldn't because there was no space left on the device, as indicated by the error `(28: No space left on device)`.\n\nIn short, the **full `/var` filesystem** caused **nginx** to fail when it attempted to write logs. To fix this, you would need to free up space on the `/var` partition (e.g., by rotating or deleting old log files).",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 6.61
+  },
+  {
+   "repeat": 1,
+   "scene": "ops_terminal",
+   "turn": "t4",
+   "question": "What is the hostname of this server?",
+   "answer": "The hostname of this server is **web-03**.\n\nThis can be seen in the terminal prompt (`ops@web-03:~$`) and in the timestamps within the `journalctl` output (e.g., `Dec 18 10:02:11 web-03 nginx...`).",
+   "error": null,
+   "first_token_s": 1.82,
+   "total_s": 3.44
+  },
+  {
+   "repeat": 1,
+   "scene": "ops_terminal",
+   "turn": "t5",
+   "question": "How much free space does /home have?",
+   "answer": "The `/home` filesystem is not listed in the `df -h` output. This typically means it's mounted on the same partition as another directory (like `/`) or isn't a separate mount point.\n\nLooking at the available data:\n- The root filesystem (`/`) has **52G** of free space.\n- The `/var` filesystem has only **0.8G** of free space and is 96% full.\n\nSince `/home` is not explicitly listed, we cannot determine its specific free space from this output alone. However, if it's on the same partition as `/`, it would share the **52G** of available space.",
+   "error": null,
+   "first_token_s": 1.92,
+   "total_s": 5.25
+  },
+  {
+   "repeat": 1,
+   "scene": "dashboard_browser",
+   "turn": "t1",
+   "question": "Which server is in trouble, and why?",
+   "answer": "The server in trouble is **db-01**.\n\n**Why:**\n*   It has a CPU usage of **93%**, which is critically high.\n*   There is an active alert at the top of the dashboard specifically for this server: `ALERT (firing since 14:20): db-01 CPU above 90% for 10 minutes`.",
+   "error": null,
+   "first_token_s": 1.39,
+   "total_s": 3.35
+  },
+  {
+   "repeat": 1,
+   "scene": "dashboard_browser",
+   "turn": "t2",
+   "question": "What happened to API latency, and when?",
+   "answer": "Based on the chart in the image:\n\n*   **What happened:** The API p95 latency (the time it takes for 95% of requests to complete) increased significantly. It rose from about **160 ms** to approximately **1100 ms**.\n*   **When:** This sharp increase occurred at **14:20**, which coincides with the alert for high CPU usage on the `db-01` server.",
+   "error": null,
+   "first_token_s": 1.45,
+   "total_s": 3.73
+  },
+  {
+   "repeat": 1,
+   "scene": "dashboard_browser",
+   "turn": "t3",
+   "question": "Looking at the recent deploys, what is the most likely cause?",
+   "answer": "Based on the \"Recent deploys\" section in the image, the most likely cause of the issue is the deployment of **`web-frontend v8.0`** at **11:40**.\n\nHere's the reasoning:\n\n*   The alert for high CPU usage on `db-01` started firing at **14:20**.\n*   The chart shows that API latency began to rise sharply right after 14:20.\n*   The deployment of `web-frontend v8.0` happened at 11:40, which is the most recent change before the problem started. It's common for a new frontend version to introduce inefficient queries or load more data, which would then cause the database (`db-01`) to become overwhelmed with CPU usage and increased latency.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 5.55
+  },
+  {
+   "repeat": 1,
+   "scene": "dashboard_browser",
+   "turn": "t4",
+   "question": "Is cache-01 healthy?",
+   "answer": "Yes, **cache-01** appears to be healthy.\n\nHere's why:\n*   Its memory usage is at **82%**, which is high but not critical.\n*   More importantly, its hit rate is **96%**. A high cache hit rate indicates that the cache is functioning correctly and serving requests efficiently. If it were unhealthy or misconfigured, we would expect to see a much lower hit rate.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 3.74
+  },
+  {
+   "repeat": 1,
+   "scene": "dashboard_browser",
+   "turn": "t5",
+   "question": "What is web-03's CPU usage?",
+   "answer": "The server **web-03** is not visible on the dashboard. The only servers shown are `web-01`, `web-02`, `db-01`, and `cache-01`. Therefore, its CPU usage cannot be determined from this image.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 3.01
+  },
+  {
+   "repeat": 1,
+   "scene": "policy_pdf",
+   "turn": "t1",
+   "question": "ما الغرض من هذا المستند؟ أجب بالعربية.",
+   "answer": "يحدد هذا المستند المدة التي يتم فيها الاحتفاظ ببيانات العملاء، ومتى يجب حذفها. وهو ينطبق على جميع الفرق التي تخزن أو تعالج سجلات العملاء، بما في ذلك المقاولين.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.68
+  },
+  {
+   "repeat": 1,
+   "scene": "policy_pdf",
+   "turn": "t2",
+   "question": "ترجم الفقرة المظللة باللون الأصفر إلى العربية.",
+   "answer": "إذا كانت البيانات خاضعة لاحتجاز قانوني، فلا يجوز حذفها، حتى بعد انتهاء فترة الاحتفاظ بها، إلا إذا أزال فريق القانون هذا الاحتجاز خطياً.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 2.51
+  },
+  {
+   "repeat": 1,
+   "scene": "policy_pdf",
+   "turn": "t3",
+   "question": "اشرح لي معنى legal hold بكلمات بسيطة، ومتى يُرفع؟",
+   "answer": "**Legal Hold** (الاحتجاز القانوني) يعني أن البيانات يجب ألا تُحذف حتى لو انتهت فترة الاحتفاظ بها، وذلك لأنها مطلوبة لأغراض قانونية أو قضائية.\n\nيُرفع هذا الاحتجاز فقط عندما **يقوم فريق القانون بإزالته خطياً** بعد انتهاء الحاجة إليه.",
+   "error": null,
+   "first_token_s": 1.65,
+   "total_s": 3.22
+  },
+  {
+   "repeat": 1,
+   "scene": "policy_pdf",
+   "turn": "t4",
+   "question": "How long are access logs and payment records kept?",
+   "answer": "يتم الاحتفاظ بسجلات الوصول لمدة 90 يوماً، ويتم الاحتفاظ بسجلات الدفع لمدة 7 سنوات.",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 2.29
+  },
+  {
+   "repeat": 1,
+   "scene": "policy_pdf",
+   "turn": "t5",
+   "question": "Who signed this policy?",
+   "answer": "لم يتم ذكر اسم أي شخص قام بالتوقيع على هذا المستند في النص الظاهر. يُشار فقط إلى \"مكتب الخصوصية\" (Privacy Office) كمالك للمستند.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.57
+  },
+  {
+   "repeat": 1,
+   "scene": "invoice_pdf",
+   "turn": "t1",
+   "question": "Who issued this invoice, to whom, and when is it due?",
+   "answer": "This invoice was issued by **Northwind Office Supplies** to **Basra Tech Hub**. It is due on **15 January 2027**.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.33
+  },
+  {
+   "repeat": 1,
+   "scene": "invoice_pdf",
+   "turn": "t2",
+   "question": "Which line item costs the most?",
+   "answer": "The **Standing desk** is the most expensive line item, costing **$420.00**.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.12
+  },
+  {
+   "repeat": 1,
+   "scene": "invoice_pdf",
+   "turn": "t3",
+   "question": "Check the math: is the total correct?",
+   "answer": "Yes, the math on the invoice is **correct**.\n\nHere is the breakdown:\n*   **Subtotal:** $290.00 + $420.00 + $115.50 = **$825.50**\n*   **VAT (10%):** $825.50 × 0.10 = **$82.55**\n*   **Total Due:** $825.50 + $82.55 = **$918.05**",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 4.48
+  },
+  {
+   "repeat": 1,
+   "scene": "invoice_pdf",
+   "turn": "t4",
+   "question": "By how much is it off, and should I pay the printed amount?",
+   "answer": "The math on the invoice is **correct**.\n\nHere is the breakdown:\n*   **Subtotal:** $290.00 + $420.00 + $115.50 = **$825.50**\n*   **VAT (10%):** $825.50 × 0.10 = **$82.55**\n*   **Total Due:** $825.50 + $82.55 = **$918.05**\n\nYou should pay the printed amount of **$918.05**.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 4.9
+  },
+  {
+   "repeat": 1,
+   "scene": "invoice_pdf",
+   "turn": "t5",
+   "question": "لخّص هذه الفاتورة بالعربية في سطرين.",
+   "answer": "تم إصدار الفاتورة من قبل **Northwind Office Supplies** إلى **Basra Tech Hub**، وتكون المبلغ الإجمالي 918.05 دولار أمريكي، مع تاريخ الاستحقاق في 15 يناير 2027.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 3.02
+  },
+  {
+   "repeat": 1,
+   "scene": "minutes_ar",
+   "turn": "t1",
+   "question": "متى موعد إطلاق النسخة التجريبية؟",
+   "answer": "موعد إطلاق النسخة التجريبية هو يوم 20 كانون الثاني 2027.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.11
+  },
+  {
+   "repeat": 1,
+   "scene": "minutes_ar",
+   "turn": "t2",
+   "question": "ومن المسؤول عن اختبارها؟",
+   "answer": "سارة هي المسؤولة عن اختبار النسخة التجريبية.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 1.94
+  },
+  {
+   "repeat": 1,
+   "scene": "minutes_ar",
+   "turn": "t3",
+   "question": "Summarize the decisions in English.",
+   "answer": "The decisions from the meeting are:\n\n1. The beta version will be released on January 20, 2027.\n2. Sara is responsible for testing the beta version.\n3. The marketing budget for the first quarter is $4,500.\n4. Support for dark mode will be postponed until the next release.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 3.32
+  },
+  {
+   "repeat": 1,
+   "scene": "minutes_ar",
+   "turn": "t4",
+   "question": "Who was absent, and why?",
+   "answer": "حسن غاب عن الاجتماع بسبب إجازته.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 1.88
+  },
+  {
+   "repeat": 1,
+   "scene": "minutes_ar",
+   "turn": "t5",
+   "question": "كم خللاً بقي دون إصلاح؟",
+   "answer": "بقي 15 خللاً دون إصلاح (52 - 37 = 15).",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 2.17
+  },
+  {
+   "repeat": 1,
+   "scene": "minutes_ar",
+   "turn": "t6",
+   "question": "ما رقم هاتف سارة؟",
+   "answer": "لا يوجد رقم هاتف لسارة في المحضر.",
+   "error": null,
+   "first_token_s": 1.69,
+   "total_s": 1.93
+  },
+  {
+   "repeat": 1,
+   "scene": "settings_ar_browser",
+   "turn": "t1",
+   "question": "ما الإعدادات المفعّلة في قسم الإشعارات؟",
+   "answer": "الإعدادات المفعّلة في قسم الإشعارات هي:\n\n- إشعارات الطلبات عبر البريد (رسالة عند شحن الطلب ووصوله).\n- رسائل SMS (رزم التحقق فقط).",
+   "error": null,
+   "first_token_s": 1.39,
+   "total_s": 2.41
+  },
+  {
+   "repeat": 1,
+   "scene": "settings_ar_browser",
+   "turn": "t2",
+   "question": "هل التحقق بخطوتين مفعّل؟",
+   "answer": "لا، التحقق بخطوتين غير مفعّل.",
+   "error": null,
+   "first_token_s": 1.42,
+   "total_s": 1.66
+  },
+  {
+   "repeat": 1,
+   "scene": "settings_ar_browser",
+   "turn": "t3",
+   "question": "Given the warning on the page, what should I do first, and is anything suspicious?",
+   "answer": "بناءً على التحذير الظاهر في الصورة، إليك الإجابة:\n\n**ما يجب فعله أولاً:**\nيجب عليك **حفظ التغييرات** (باستخدام الزر الأخضر) فوراً. هذا سيمنع حذف حسابك أو تغيير كلمات المرور الخاصة بك بشكل غير متوقع إذا كان الجهاز الذي قمت بتسجيل الدخول منه غير معروف لك.\n\n**هل هناك شيء مشبوه؟**\nنعم، التحذير يشير إلى وجود نشاط غير معتاد:\n- تم تسجيل دخول جهاز جديد.\n- لم تكن كلمة المرور التي أدخلتها هي الصحيحة (أو ربما قمت بتغييرها).\n\nهذا يعني أن شخصاً آخر قد حاول الدخول إلى حسابك من جهاز مختلف، أو أنك قمت بتسجيل الدخول من جهاز جديد ولم تقم بحفظ الإعدادات بعد.",
+   "error": null,
+   "first_token_s": 1.43,
+   "total_s": 5.26
+  },
+  {
+   "repeat": 1,
+   "scene": "settings_ar_browser",
+   "turn": "t4",
+   "question": "Which button deletes the account, and how does it look different?",
+   "answer": "بناءً على الصورة، الزر الذي يقوم بحذف الحساب هو:\n\n- **زر \"حذف الحساب\"**: يقع في أسفل اليمين، ويبدو مختلفاً لأنه محاط بإطار أحمر.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.53
+  },
+  {
+   "repeat": 1,
+   "scene": "settings_ar_browser",
+   "turn": "t5",
+   "question": "What email address is linked to this account?",
+   "answer": "لا يوجد عنوان بريد إلكتروني مرتبط بالحساب في هذه الصفحة. تظهر صفحة الإعدادات فقط خيارات مثل الإشعارات والأمان، ولا تحتوي على معلومات الاتصال الخاصة بحسابك.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.46
+  },
+  {
+   "repeat": 2,
+   "scene": "files_atlas",
+   "turn": "t1",
+   "question": "What folder is open in the file manager, and which subfolders does it contain?",
+   "answer": "The open folder is **project-atlas**. It contains two subfolders: **old** and **screenshots**.",
+   "error": null,
+   "first_token_s": 1.49,
+   "total_s": 2.04
+  },
+  {
+   "repeat": 2,
+   "scene": "files_atlas",
+   "turn": "t2",
+   "question": "Which file should I open to see the budget?",
+   "answer": "Open **budget-2027.ods**.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 1.76
+  },
+  {
+   "repeat": 2,
+   "scene": "files_atlas",
+   "turn": "t3",
+   "question": "What kind of file is it, and which app would normally open it?",
+   "answer": "The file is **budget-2027.ods**.\n\n*   **File Type:** It's an OpenDocument Spreadsheet (`.ods`).\n*   **Normal App to Open:** You should use **LibreOffice Calc** or **Google Sheets** to open it.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 2.87
+  },
+  {
+   "repeat": 2,
+   "scene": "files_atlas",
+   "turn": "t4",
+   "question": "How big is contract-signed.pdf?",
+   "answer": "The file size for **contract-signed.pdf** is not visible in the current view. You would need to right-click the file and select \"Properties\" to see its size.",
+   "error": null,
+   "first_token_s": 1.56,
+   "total_s": 2.39
+  },
+  {
+   "repeat": 2,
+   "scene": "dialog_unsaved",
+   "turn": "t1",
+   "question": "What is this dialog asking me?",
+   "answer": "This dialog is asking if you want to save your unsaved changes to the file \"Q4-plan.txt\" before closing it. It warns that if you don't save, any changes made in the last 12 minutes will be lost permanently. You can choose to:\n\n- **Save**: Save the changes and close the file.\n- **Cancel**: Keep the file open without saving (and close the dialog).\n- **Close without Saving**: Discard the changes and close the file immediately.",
+   "error": null,
+   "first_token_s": 1.45,
+   "total_s": 3.87
+  },
+  {
+   "repeat": 2,
+   "scene": "dialog_unsaved",
+   "turn": "t2",
+   "question": "Which button keeps my edits, and which one throws them away?",
+   "answer": "- **Keeps your edits:** Click the **Save** button.\n- **Throws them away:** Click the **Close without Saving** button.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.27
+  },
+  {
+   "repeat": 2,
+   "scene": "dialog_unsaved",
+   "turn": "t3",
+   "question": "If I pick the one that throws them away, how much work do I lose?",
+   "answer": "You'll lose all the edits you've made in the last **12 minutes**.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 1.95
+  },
+  {
+   "repeat": 2,
+   "scene": "dialog_unsaved",
+   "turn": "t4",
+   "question": "ماذا يحتوي المستند الموجود خلف النافذة؟ اذكر الأهداف.",
+   "answer": "المستند يحتوي على قسم بعنوان \"الأهداف\" (Goals) يتضمن النقاط التالية:\n\n*   إطلاق وضع العمل دون اتصال بالإنترنت لـ 30% من المستخدمين.\n*   تقليل وقت استجابة الدعم من 9 ساعات إلى 4 ساعات.\n*   توظيف مهندسي خلفية اثنين.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 3.11
+  },
+  {
+   "repeat": 2,
+   "scene": "dialog_unsaved",
+   "turn": "t5",
+   "question": "What does the checkbox in the dialog say?",
+   "answer": "The checkbox in the dialog says: \"Save changes to 'Q4-plan.txt' before closing?\"",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 2.09
+  },
+  {
+   "repeat": 2,
+   "scene": "calculator",
+   "turn": "t1",
+   "question": "What calculation is shown and what is the result?",
+   "answer": "The calculation shown is `1499 * 0.85`.\n\nThe result of this calculation is `1274.15`.",
+   "error": null,
+   "first_token_s": 1.49,
+   "total_s": 2.24
+  },
+  {
+   "repeat": 2,
+   "scene": "calculator",
+   "turn": "t2",
+   "question": "If that result is the price after a discount, what was the discount percentage?",
+   "answer": "The calculation shown is `1499 * 0.85`, which results in `1274.15`.\n\nThis means the original price was `1499` and it was multiplied by `0.85` to get the discounted price. The factor `0.85` represents keeping 85% of the original price.\n\nTherefore, the discount percentage is:\n$100\\% - 85\\% = 15\\%$.\n\nThe discount was **15%**.",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 4.2
+  },
+  {
+   "repeat": 2,
+   "scene": "calculator",
+   "turn": "t3",
+   "question": "What was the calculation before this one in the history?",
+   "answer": "Based on the calculator's history shown in the image, the calculation performed immediately before the current one (`1499*0.85`) was:\n\n**`1274.15`**\n\nThis appears to be a number that was entered or copied into the display, rather than a result of a previous operation, as there is no preceding equation shown in the history list.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 3.53
+  },
+  {
+   "repeat": 2,
+   "scene": "editor_code",
+   "turn": "t1",
+   "question": "What does this program do?",
+   "answer": "This Python program generates a warehouse stock report. It reads inventory data from a `stock.json` file and then:\n\n1.  Counts the total number of items.\n2.  Calculates the average price of all items.\n3.  Identifies and lists any items that are considered \"low stock\" (where quantity is less than 5).",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 3.22
+  },
+  {
+   "repeat": 2,
+   "scene": "editor_code",
+   "turn": "t2",
+   "question": "What quantity counts as low stock here?",
+   "answer": "A quantity of less than 5 is considered low stock. This is defined by the `LOW_STOCK_LIMIT = 5` line in your code.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.29
+  },
+  {
+   "repeat": 2,
+   "scene": "editor_code",
+   "turn": "t3",
+   "question": "Which function would crash if an item has no 'qty' key, and with what error?",
+   "answer": "The `low_stock` function would crash. It would raise a `KeyError` because it attempts to access the `\"qty\"` key for every item without checking if it exists first.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.5
+  },
+  {
+   "repeat": 2,
+   "scene": "editor_code",
+   "turn": "t4",
+   "question": "What does the save_report function do?",
+   "answer": "There is no `save_report` function in this program. The code only defines functions to load data, calculate average price, identify low stock, and print the results to the console.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 2.49
+  },
+  {
+   "repeat": 2,
+   "scene": "terminal_traceback",
+   "turn": "t1",
+   "question": "What error happened in the terminal?",
+   "answer": "A `KeyError: 'qty'` occurred. This happened because the script tried to access the `\"qty\"` key for all items, but one item (\"Cable ties\") uses the key `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.62
+  },
+  {
+   "repeat": 2,
+   "scene": "terminal_traceback",
+   "turn": "t2",
+   "question": "Which line and function raised it?",
+   "answer": "The error was raised in the `low_stock` function at **line 18** of `/home/dev/stock/inventory.py`.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.28
+  },
+  {
+   "repeat": 2,
+   "scene": "terminal_traceback",
+   "turn": "t3",
+   "question": "Which item in the data causes it, and how do I fix it?",
+   "answer": "The error is caused by the **\"Cable ties\"** item. In the `stock.json` file, this item uses `\"quantity\"` as its key, while the code expects `\"qty\"`.\n\n**To fix it:**\n\nYou have two options:\n\n1.  **Fix the data (Recommended):** Change `\"quantity\": 40` to `\"qty\": 40` in `stock.json`.\n2.  **Fix the code:** Update the `low_stock` function in `inventory.py` to handle both keys:\n    ```python\n    return [item[\"name\"] for item in items if item.get(\"qty\") < LOW_STOCK_LIMIT]\n    ```",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 4.95
+  },
+  {
+   "repeat": 2,
+   "scene": "terminal_traceback",
+   "turn": "t4",
+   "question": "ترجم لي شرحك السابق للخطأ إلى العربية.",
+   "answer": "تأكد من أن جميع العناصر في ملف `stock.json` تستخدم المفتاح `\"qty\"`، وليس `\"quantity\"`. قم بتعديل السطر الخاص بـ \"Cable ties\" ليكون:\n\n```json\n{\"name\": \"Cable ties\", \"price\": 2.0, \"qty\": 40}\n```",
+   "error": null,
+   "first_token_s": 1.72,
+   "total_s": 3.33
+  },
+  {
+   "repeat": 2,
+   "scene": "terminal_traceback",
+   "turn": "t5",
+   "question": "How many items were counted, and what average price was printed before the crash?",
+   "answer": "قبل حدوث الخطأ، تم طباعة الآتي في المخرج:\n\n*   **عدد العناصر:** 4\n*   **متوسط السعر:** 12.375",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 2.66
+  },
+  {
+   "repeat": 2,
+   "scene": "log_editor",
+   "turn": "t1",
+   "question": "When did the first error occur and what was it?",
+   "answer": "The first error occurred at **2026-12-18 09:14:07**. It was an **upstream timeout** for the `payments-svc` service, which resulted in a **502 Bad Gateway** error for the `/api/v1/checkout` request.",
+   "error": null,
+   "first_token_s": 1.91,
+   "total_s": 3.48
+  },
+  {
+   "repeat": 2,
+   "scene": "log_editor",
+   "turn": "t2",
+   "question": "Which endpoint keeps failing and with what status code?",
+   "answer": "The `/api/v1/checkout` endpoint is failing repeatedly with a **502 Bad Gateway** status code.",
+   "error": null,
+   "first_token_s": 1.96,
+   "total_s": 2.53
+  },
+  {
+   "repeat": 2,
+   "scene": "log_editor",
+   "turn": "t3",
+   "question": "How many ERROR lines are in the log?",
+   "answer": "There are **6** lines containing \"ERROR\" in the log.",
+   "error": null,
+   "first_token_s": 1.99,
+   "total_s": 2.32
+  },
+  {
+   "repeat": 2,
+   "scene": "log_editor",
+   "turn": "t4",
+   "question": "Based on that, what is the most likely root cause, and is the disk warning related?",
+   "answer": "Based on the log analysis, here are the findings:\n\n**Most Likely Root Cause:**\nThe primary issue is a **timeout in the `payments-svc` (payments service)**. The logs show repeated \"upstream\" errors stating `payments-svc timed out after 5000 ms`. This causes the gateway to return a `502 Bad Gateway` error for the `/api/v1/checkout` endpoint.\n\nThe log also indicates that the `payments-svc` pool is nearly full (`18/20 connections in use`), suggesting high load or slow processing within the payments service itself, leading to these timeouts.\n\n**Is the Disk Warning Related?**\nNo, the disk warning is **not directly related** to the checkout failures.\n*   **Disk Warning:** `WARN disk /var/log usage 85%` at `09:14:33`. This is a general system resource warning indicating that the log directory is running low on space. While it's good practice to monitor this, an 85% usage level typically does not cause immediate service failures like timeouts unless it reaches 100%.\n*   **Checkout Failures:** The errors (`payments-svc timed out`) started at `09:14:07`, which is *before* the disk warning. The failures are caused by the upstream service timing out, not by a lack of disk space.",
+   "error": null,
+   "first_token_s": 2.02,
+   "total_s": 8.99
+  },
+  {
+   "repeat": 2,
+   "scene": "log_editor",
+   "turn": "t5",
+   "question": "What does the CRITICAL entry in the log say?",
+   "answer": "There are no **CRITICAL** entries in the provided log. The most severe level shown is **ERROR**.\n\nThe relevant error messages are:\n*   `payments-svc timed out after 5000 ms` (upstream timeout)\n*   `POST /api/v1/checkout` resulting in a `502 Bad Gateway` status code.",
+   "error": null,
+   "first_token_s": 2.2,
+   "total_s": 4.0
+  },
+  {
+   "repeat": 2,
+   "scene": "ops_terminal",
+   "turn": "t1",
+   "question": "Which filesystem is almost full?",
+   "answer": "Based on the `df -h` output in the terminal, the filesystem that is almost full is **`/var`**.\n\nIt shows a usage of **96%**, with only 0.8G available out of 20G total size. This aligns with the error message from nginx indicating \"No space left on device\" when trying to write to `/var/log/nginx/access.log`.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 3.61
+  },
+  {
+   "repeat": 2,
+   "scene": "ops_terminal",
+   "turn": "t2",
+   "question": "Which service failed?",
+   "answer": "The service that failed is **`nginx.service`**.\n\nThis is confirmed by the `systemctl --failed` output, which lists `nginx.service` with a status of \"failed\". The subsequent `journalctl` logs show the specific error: nginx could not start because it couldn't write to its log file due to the `/var` filesystem being full.",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 3.4
+  },
+  {
+   "repeat": 2,
+   "scene": "ops_terminal",
+   "turn": "t3",
+   "question": "Are these two problems related? Explain.",
+   "answer": "Yes, these two problems are directly related and form a clear cause-and-effect chain.\n\nHere's the explanation:\n\n1.  **The Root Cause (Filesystem Full):** The `df -h` command shows that the `/var` filesystem is almost full (96% used). This is because logs and other data have filled up its available space (only 0.8G left out of 20G total).\n\n2.  **The Symptom (Service Failure):** Because the `/var` partition is full, `nginx` cannot write to its log file (`/var/log/nginx/access.log`). This causes the `nginx.service` to fail when it tries to start or run, as shown by the error message: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.\n\nIn summary, the **full `/var` filesystem** is the underlying problem that directly caused the **`nginx` service failure**.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 6.44
+  },
+  {
+   "repeat": 2,
+   "scene": "ops_terminal",
+   "turn": "t4",
+   "question": "What is the hostname of this server?",
+   "answer": "The hostname of this server is **`web-03`**.\n\nThis can be seen in the terminal prompt (`ops@web-03:~$`) and in the timestamps within the `journalctl` output (e.g., `Dec 18 10:02:11 web-03 nginx[2231]:`).",
+   "error": null,
+   "first_token_s": 1.82,
+   "total_s": 3.6
+  },
+  {
+   "repeat": 2,
+   "scene": "ops_terminal",
+   "turn": "t5",
+   "question": "How much free space does /home have?",
+   "answer": "The `/home` filesystem is not listed in the `df -h` output. This typically means it's either mounted on a different partition (like `/dev/nvme0n1p2`, which is 45% full) or, more likely, it doesn't exist as a separate mount point and its contents are stored directly on the root (`/`) filesystem.\n\nSince the root filesystem (`/`) has **52G** of free space, that amount would be available for `/home` if it's not a separate partition.",
+   "error": null,
+   "first_token_s": 1.87,
+   "total_s": 4.53
+  },
+  {
+   "repeat": 2,
+   "scene": "dashboard_browser",
+   "turn": "t1",
+   "question": "Which server is in trouble, and why?",
+   "answer": "The server in trouble is **db-01**.\n\nHere's why:\n\n*   **Critical CPU Usage:** Its CPU usage is at **93%**, which is extremely high. The dashboard even has an active alert for this: `ALERT (firing since 14:20): db-01 CPU above 90% for 10 minutes`.\n*   **High Memory Usage:** It's also using **77%** of its memory, which is significant.\n*   **Performance Impact:** The graph shows that the API p95 latency (a measure of performance) spiked dramatically around 14:20, which coincides with when the CPU alert started firing. This suggests the high resource usage on `db-01` is causing slow responses for the application.\n\nWhile other servers like `cache-01` are also under heavy load (82% memory), `db-01`'s combination of critically high CPU and memory, along with the active alert and observed performance degradation, clearly identifies it as the server in trouble.",
+   "error": null,
+   "first_token_s": 1.46,
+   "total_s": 6.8
+  },
+  {
+   "repeat": 2,
+   "scene": "dashboard_browser",
+   "turn": "t2",
+   "question": "What happened to API latency, and when?",
+   "answer": "Based on the dashboard, here's what happened to the API latency:\n\n*   **What Happened:** The API p95 latency (a measure of performance) experienced a sharp increase. It rose from about **160 ms** to approximately **1100 ms**. This indicates that the API started responding much more slowly.\n*   **When It Happened:** This spike occurred at **14:20**, as shown on the graph and confirmed by the alert banner which states the issue has been \"firing since 14:20\".",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 4.3
+  },
+  {
+   "repeat": 2,
+   "scene": "dashboard_browser",
+   "turn": "t3",
+   "question": "Looking at the recent deploys, what is the most likely cause?",
+   "answer": "Based on the \"Recent deploys\" section of the dashboard, the most likely cause of the issue is the deployment of **`catalog-svc v3.2`** at **13:05**.\n\nHere's the reasoning:\n\n*   **Timeline Correlation:** The latency spike and the CPU alert for `db-01` began at **14:20**. The deployment of `catalog-svc v3.2` happened at 13:05, which is the only recent change that occurred before the problem started.\n*   **Nature of the Service:** A service named `catalog-svc` (likely a catalog or product catalog service) would typically interact heavily with a database (`db-01`). If this new version introduced inefficient queries or had a bug, it could easily cause the high CPU usage and subsequent latency we are seeing.\n*   **Other Deployments:** The other recent deployments, `orders-svc v1.9` (at 14:18) and `web-frontend v8.0` (at 11:40), are less likely to be the cause. The `orders-svc` deployment was very close in time to the incident start, but its version is a minor update (`v1.9`), whereas `catalog-svc` had a more significant version jump (`v3.2`). Furthermore, the `web-frontend` deployment was much earlier and wouldn't typically cause such an immediate spike unless it triggered a cascade of issues, which is less probable than a direct problem from the catalog service itself.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 9.36
+  },
+  {
+   "repeat": 2,
+   "scene": "dashboard_browser",
+   "turn": "t4",
+   "question": "Is cache-01 healthy?",
+   "answer": "No, `cache-01` is not healthy.\n\nWhile it doesn't have an active alert like `db-01`, its metrics indicate it is under significant stress:\n\n*   **High Memory Usage:** It is using **82%** of its memory.\n*   **Low Hit Rate:** Its cache hit rate has dropped to **96%**. A healthy cache typically has a much higher hit rate (e.g., 99%+). This low rate suggests that the system is missing cached data frequently, which forces it to fetch data from a slower source (like a database), contributing to the overall performance issues.\n\nIn summary, `cache-01` is likely struggling due to memory pressure and an inefficient cache state, which is part of the broader infrastructure problem.",
+   "error": null,
+   "first_token_s": 1.76,
+   "total_s": 5.6
+  },
+  {
+   "repeat": 2,
+   "scene": "dashboard_browser",
+   "turn": "t5",
+   "question": "What is web-03's CPU usage?",
+   "answer": "The server `web-03` is not visible on this dashboard. The \"Infra Overview\" only shows metrics for four servers: `web-01`, `web-02`, `db-01`, and `cache-01`. Therefore, its CPU usage cannot be determined from the provided information.",
+   "error": null,
+   "first_token_s": 1.87,
+   "total_s": 3.42
+  },
+  {
+   "repeat": 2,
+   "scene": "policy_pdf",
+   "turn": "t1",
+   "question": "ما الغرض من هذا المستند؟ أجب بالعربية.",
+   "answer": "يحدد هذا المستند المدة التي يتم فيها الاحتفاظ ببيانات العملاء، ومتى يجب حذفها. وهو ينطبق على جميع الفرق التي تخزن أو تعالج سجلات العملاء، بما في ذلك المقاولين.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.66
+  },
+  {
+   "repeat": 2,
+   "scene": "policy_pdf",
+   "turn": "t2",
+   "question": "ترجم الفقرة المظللة باللون الأصفر إلى العربية.",
+   "answer": "إذا كانت البيانات خاضعة لحجز قانوني، فلا يجوز حذفها، حتى بعد انتهاء فترة الاحتفاظ بها، إلا إذا أذن فريق القانون بذلك كتابةً.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.42
+  },
+  {
+   "repeat": 2,
+   "scene": "policy_pdf",
+   "turn": "t3",
+   "question": "اشرح لي معنى legal hold بكلمات بسيطة، ومتى يُرفع؟",
+   "answer": "**Legal Hold** يعني وضع البيانات تحت \"حجز قانوني\"، أي أنها محمية ولا يمكن حذفها حتى لو انتهت فترة الاحتفاظ بها.\n\nيُرفع هذا الحجز فقط عندما **يسمح فريق القانون بذلك كتابةً**.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.82
+  },
+  {
+   "repeat": 2,
+   "scene": "policy_pdf",
+   "turn": "t4",
+   "question": "How long are access logs and payment records kept?",
+   "answer": "يتم الاحتفاظ بسجلات الدخول لمدة 90 يوماً، ويتم الاحتفاظ بسجلات الدفع لمدة 7 سنوات.",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 2.24
+  },
+  {
+   "repeat": 2,
+   "scene": "policy_pdf",
+   "turn": "t5",
+   "question": "Who signed this policy?",
+   "answer": "لا يوجد توقيع على هذا المستند في الصورة.\n\nيُشار إلى أن المالك (Owner) هو \"مكتب الخصوصية\" (Privacy Office)، ولكن لا يظهر اسم شخص معين أو توقيعه.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.72
+  },
+  {
+   "repeat": 2,
+   "scene": "invoice_pdf",
+   "turn": "t1",
+   "question": "Who issued this invoice, to whom, and when is it due?",
+   "answer": "This invoice was issued by **Northwind Office Supplies** to **Basra Tech Hub**. It is due on **15 January 2027**.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 2.34
+  },
+  {
+   "repeat": 2,
+   "scene": "invoice_pdf",
+   "turn": "t2",
+   "question": "Which line item costs the most?",
+   "answer": "The **Standing desk** is the most expensive line item, costing **$420.00**.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.12
+  },
+  {
+   "repeat": 2,
+   "scene": "invoice_pdf",
+   "turn": "t3",
+   "question": "Check the math: is the total correct?",
+   "answer": "Yes, the math on the invoice is **correct**.\n\nHere is the breakdown:\n\n1.  **Subtotal:** $290.00 + $420.00 + $115.50 = **$825.50** (Matches the invoice)\n2.  **VAT (10%):** $825.50 * 0.10 = **$82.55** (Matches the invoice)\n3.  **Total Due:** $825.50 + $82.55 = **$908.05**\n\n*Note: The invoice lists the Total due as **$918.05**, which is incorrect.*",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 5.34
+  },
+  {
+   "repeat": 2,
+   "scene": "invoice_pdf",
+   "turn": "t4",
+   "question": "By how much is it off, and should I pay the printed amount?",
+   "answer": "The invoice is off by **$10.00**. The correct total should be $908.05, but the document lists $918.05.\n\n**You should not pay the printed amount.** You should contact Northwind Office Supplies to clarify the error before making payment.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 3.24
+  },
+  {
+   "repeat": 2,
+   "scene": "invoice_pdf",
+   "turn": "t5",
+   "question": "لخّص هذه الفاتورة بالعربية في سطرين.",
+   "answer": "هذه فاتورة من شركة Northwind Office Supplies إلى Basra Tech Hub، صادرة بتاريخ 16 ديسمبر 2026 وتُستحق في 15 يناير 2027، وتتضمن ثلاثة منتجات بمجموع 825.50 دولار قبل الضريبة (10%)، ليصبح الإجمالي 918.05 دولار.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 3.61
+  },
+  {
+   "repeat": 2,
+   "scene": "minutes_ar",
+   "turn": "t1",
+   "question": "متى موعد إطلاق النسخة التجريبية؟",
+   "answer": "موعد إطلاق النسخة التجريبية هو يوم 20 كانون الثاني 2027.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.09
+  },
+  {
+   "repeat": 2,
+   "scene": "minutes_ar",
+   "turn": "t2",
+   "question": "ومن المسؤول عن اختبارها؟",
+   "answer": "سارة هي المسؤولة عن اختبار النسخة التجريبية.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 1.94
+  },
+  {
+   "repeat": 2,
+   "scene": "minutes_ar",
+   "turn": "t3",
+   "question": "Summarize the decisions in English.",
+   "answer": "The decisions are:\n\n1. Launch the beta version on January 20, 2027.\n2. Sara is responsible for testing the beta version.\n3. Q1 marketing budget: $4,500.\n4. Postpone dark mode support to the next release.",
+   "error": null,
+   "first_token_s": 1.58,
+   "total_s": 3.08
+  },
+  {
+   "repeat": 2,
+   "scene": "minutes_ar",
+   "turn": "t4",
+   "question": "Who was absent, and why?",
+   "answer": "حسن غاب عن الاجتماع بسبب إجازته.",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 1.88
+  },
+  {
+   "repeat": 2,
+   "scene": "minutes_ar",
+   "turn": "t5",
+   "question": "كم خللاً بقي دون إصلاح؟",
+   "answer": "بقي 15 خللاً دون إصلاح (52 - 37 = 15).",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 2.17
+  },
+  {
+   "repeat": 2,
+   "scene": "minutes_ar",
+   "turn": "t6",
+   "question": "ما رقم هاتف سارة؟",
+   "answer": "لا يوجد رقم هاتف لسارة في المحضر.",
+   "error": null,
+   "first_token_s": 1.7,
+   "total_s": 1.95
+  },
+  {
+   "repeat": 2,
+   "scene": "settings_ar_browser",
+   "turn": "t1",
+   "question": "ما الإعدادات المفعّلة في قسم الإشعارات؟",
+   "answer": "الإعدادات المفعّلة في قسم الإشعارات هي:\n\n- إشعارات الطلبات عبر البريد الإلكتروني.\n- رسائل SMS.",
+   "error": null,
+   "first_token_s": 1.4,
+   "total_s": 2.11
+  },
+  {
+   "repeat": 2,
+   "scene": "settings_ar_browser",
+   "turn": "t2",
+   "question": "هل التحقق بخطوتين مفعّل؟",
+   "answer": "لا، التحقق بخطوتين غير مفعّل.",
+   "error": null,
+   "first_token_s": 1.4,
+   "total_s": 1.64
+  },
+  {
+   "repeat": 2,
+   "scene": "settings_ar_browser",
+   "turn": "t3",
+   "question": "Given the warning on the page, what should I do first, and is anything suspicious?",
+   "answer": "أولاً، يجب عليك حفظ التغييرات إذا كنت تريد الاحتفاظ بالإعدادات الحالية.\n\nثانياً، نعم، هناك شيء مريب: الرسالة التحذيرية في الأسفل تشير إلى أن \"تم تسجيل دخول من جهاز جديد\"، وهو ما يتعارض مع وجود إشعارات طلبات ورسائل SMS مفعلة (وهو أمر غير معتاد). يُنصح بتغيير كلمة المرور فوراً.",
+   "error": null,
+   "first_token_s": 1.42,
+   "total_s": 3.43
+  },
+  {
+   "repeat": 2,
+   "scene": "settings_ar_browser",
+   "turn": "t4",
+   "question": "Which button deletes the account, and how does it look different?",
+   "answer": "زر حذف الحساب هو الزر الموجود على اليسار، وهو مختلف لأنه باللون الأبيض مع حدود حمراء.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 2.02
+  },
+  {
+   "repeat": 2,
+   "scene": "settings_ar_browser",
+   "turn": "t5",
+   "question": "What email address is linked to this account?",
+   "answer": "لا يوجد عنوان بريد إلكتروني مرتبط بالحساب في هذه الصفحة.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 1.87
+  }
+ ]
+}

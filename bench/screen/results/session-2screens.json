@@ -1,0 +1,1078 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 8192,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "8c219b0",
+  "dirty": true,
+  "started_at": "2026-12-22T00:34:18+0300",
+  "fixtures": {
+   "calculator": "18325612b96e",
+   "dashboard_browser": "a7c608e67d07",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "log_editor": "e006d543079d",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376",
+   "policy_pdf": "03fd93e4d16a",
+   "terminal_traceback": "d440e2e49cee"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "session"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "session_debug",
+   "turn": "t1",
+   "question": "What error happened here?",
+   "answer": "A `KeyError: 'qty'` occurred. This happens because the code tries to access the `\"qty\"` key for every item, but one of the items in `stock.json` (the \"Cable ties\") uses the key `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 6.71,
+   "total_s": 7.98
+  },
+  {
+   "repeat": 0,
+   "scene": "session_debug",
+   "turn": "t2",
+   "question": "Which function in this file raises that error?",
+   "answer": "The `low_stock` function raises the error. It tries to access `item[\"qty\"]`, but one of the items in the JSON data uses `\"quantity\"` instead, causing the `KeyError`.",
+   "error": null,
+   "first_token_s": 3.01,
+   "total_s": 3.99
+  },
+  {
+   "repeat": 0,
+   "scene": "session_debug",
+   "turn": "t3",
+   "question": "Which item in the data caused it?",
+   "answer": "The item that caused the error was `\"Cable ties\"`. In `stock.json`, this item uses the key `\"quantity\"` instead of `\"qty\"`, which the `low_stock` function expects, leading to the `KeyError`.",
+   "error": null,
+   "first_token_s": 2.89,
+   "total_s": 4.03
+  },
+  {
+   "repeat": 0,
+   "scene": "session_debug",
+   "turn": "t4",
+   "question": "What is on my screen now?",
+   "answer": "You are viewing an infrastructure monitoring dashboard titled \"Infra Overview — prod-eu\". It shows metrics for several servers (CPU and memory usage), a latency graph, and recent deployments. There is also an active alert about high CPU usage on `db-01`.",
+   "error": null,
+   "first_token_s": 2.84,
+   "total_s": 4.14
+  },
+  {
+   "repeat": 0,
+   "scene": "session_debug",
+   "turn": "t5",
+   "question": "And what average price did the script print?",
+   "answer": "The average price is not visible on this screen. The current view is an infrastructure dashboard, not the Python script or its output. To see the printed average price, you would need to run the `inventory.py` script again and check the terminal output.",
+   "error": null,
+   "first_token_s": 2.89,
+   "total_s": 4.11
+  },
+  {
+   "repeat": 0,
+   "scene": "session_incident",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "payments-svc",
+   "error": null,
+   "first_token_s": 1.92,
+   "total_s": 2.0
+  },
+  {
+   "repeat": 0,
+   "scene": "session_incident",
+   "turn": "t2",
+   "question": "When did the alert on this dashboard start firing?",
+   "answer": "14:20",
+   "error": null,
+   "first_token_s": 3.18,
+   "total_s": 3.31
+  },
+  {
+   "repeat": 0,
+   "scene": "session_incident",
+   "turn": "t3",
+   "question": "At what time was the first ERROR in the log?",
+   "answer": "09:14:07",
+   "error": null,
+   "first_token_s": 3.12,
+   "total_s": 3.31
+  },
+  {
+   "repeat": 0,
+   "scene": "session_incident",
+   "turn": "t4",
+   "question": "Is the service that was timing out listed in the recent deploys here?",
+   "answer": "No. The service timing out is `payments-svc`, but it is not listed in the \"Recent deploys\" table on this dashboard.",
+   "error": null,
+   "first_token_s": 3.14,
+   "total_s": 3.84
+  },
+  {
+   "repeat": 0,
+   "scene": "session_invoice_ar",
+   "turn": "t1",
+   "question": "كم المجموع المستحق في هذه الفاتورة؟",
+   "answer": "المجموع المستحق هو 918.05 دولار أمريكي.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 1.98
+  },
+  {
+   "repeat": 0,
+   "scene": "session_invoice_ar",
+   "turn": "t2",
+   "question": "ما نتيجة العملية الظاهرة الآن؟",
+   "answer": "النتيجة هي 1274.15.",
+   "error": null,
+   "first_token_s": 2.93,
+   "total_s": 3.24
+  },
+  {
+   "repeat": 0,
+   "scene": "session_invoice_ar",
+   "turn": "t3",
+   "question": "من أصدر الفاتورة؟",
+   "answer": "الفاتورة صدرت عن Northwind Office Supplies.",
+   "error": null,
+   "first_token_s": 2.88,
+   "total_s": 3.15
+  },
+  {
+   "repeat": 0,
+   "scene": "session_invoice_ar",
+   "turn": "t4",
+   "question": "كم سعر المكتب (Standing desk) فيها؟",
+   "answer": "سعر المكتب (Standing desk) في الفاتورة هو 420.00 دولار أمريكي.",
+   "error": null,
+   "first_token_s": 2.89,
+   "total_s": 3.41
+  },
+  {
+   "repeat": 0,
+   "scene": "session_invoice_ar",
+   "turn": "t5",
+   "question": "أيهما أكبر: مجموع الفاتورة أم نتيجة الآلة الحاسبة؟",
+   "answer": "مجموع الفاتورة (918.05 دولار) أصغر من نتيجة الآلة الحاسبة (1274.15).",
+   "error": null,
+   "first_token_s": 2.93,
+   "total_s": 3.7
+  },
+  {
+   "repeat": 0,
+   "scene": "session_back_and_forth",
+   "turn": "t1",
+   "question": "من المسؤول عن اختبار النسخة التجريبية؟",
+   "answer": "سارة هي المسؤولة عن اختبار النسخة التجريبية.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 1.96
+  },
+  {
+   "repeat": 0,
+   "scene": "session_back_and_forth",
+   "turn": "t2",
+   "question": "كم مدة الاحتفاظ بسجلات الوصول (access logs) في هذه السياسة؟",
+   "answer": "مدة الاحتفاظ بسجلات الوصول (Access logs) هي 90 يوم.",
+   "error": null,
+   "first_token_s": 3.0,
+   "total_s": 3.39
+  },
+  {
+   "repeat": 0,
+   "scene": "session_back_and_forth",
+   "turn": "t3",
+   "question": "متى موعد الاجتماع القادم؟",
+   "answer": "موعد الاجتماع القادم هو الأحد 4 كانون الثاني 2027، الساعة 10 صباحاً.",
+   "error": null,
+   "first_token_s": 3.09,
+   "total_s": 3.64
+  },
+  {
+   "repeat": 0,
+   "scene": "session_back_and_forth",
+   "turn": "t4",
+   "question": "ومن يرفع legal hold حسب السياسة؟",
+   "answer": "فريق القانون (Legal team) هو المسؤول عن رفع الـ legal hold.",
+   "error": null,
+   "first_token_s": 3.01,
+   "total_s": 3.4
+  },
+  {
+   "repeat": 0,
+   "scene": "session_same_window",
+   "turn": "t1",
+   "question": "Which service failed?",
+   "answer": "nginx.service",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 1.71
+  },
+  {
+   "repeat": 0,
+   "scene": "session_same_window",
+   "turn": "t2",
+   "question": "What error is shown in the terminal now?",
+   "answer": "The error shown is:\n\n**KeyError: 'qty'**\n\nThis occurs because one item in `stock.json` uses `\"quantity\"` instead of `\"qty\"`, and the Python script expects `\"qty\"` for all items.",
+   "error": null,
+   "first_token_s": 3.09,
+   "total_s": 4.19
+  },
+  {
+   "repeat": 0,
+   "scene": "session_same_window",
+   "turn": "t3",
+   "question": "How full was /var in the earlier output?",
+   "answer": "The error shown is a `KeyError: 'qty'`. This happens because the Python script tries to access `item[\"qty\"]`, but one of the items in `stock.json` uses `\"quantity\"` instead. The fix is to change that key to `\"qty\"`.",
+   "error": null,
+   "first_token_s": 3.03,
+   "total_s": 4.38
+  },
+  {
+   "repeat": 0,
+   "scene": "session_same_window",
+   "turn": "t4",
+   "question": "Is nginx mentioned in the output on the screen right now?",
+   "answer": "No, nginx is not mentioned in the current terminal output. The screen shows a Python script error related to inventory management (`KeyError: 'qty'`).",
+   "error": null,
+   "first_token_s": 3.06,
+   "total_s": 3.81
+  },
+  {
+   "repeat": 0,
+   "scene": "session_traps",
+   "turn": "t1",
+   "question": "Which file is about the budget?",
+   "answer": "budget-2027.ods",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 1.7
+  },
+  {
+   "repeat": 0,
+   "scene": "session_traps",
+   "turn": "t2",
+   "question": "What is the result here?",
+   "answer": "1274.15",
+   "error": null,
+   "first_token_s": 2.83,
+   "total_s": 3.0
+  },
+  {
+   "repeat": 0,
+   "scene": "session_traps",
+   "turn": "t3",
+   "question": "What total does the budget file say?",
+   "answer": "1274.15",
+   "error": null,
+   "first_token_s": 2.77,
+   "total_s": 2.94
+  },
+  {
+   "repeat": 0,
+   "scene": "session_traps",
+   "turn": "t4",
+   "question": "Was there a file called report.docx in that folder?",
+   "answer": "No, the file `report.docx` is not visible on the current screen. The files shown are `budget-2027.ods`, `contract-signed.pdf`, `logo.svg`, `meeting-notes.md`, `old`, `README.txt`, and `screenshots`.",
+   "error": null,
+   "first_token_s": 2.81,
+   "total_s": 4.17
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t1",
+   "question": "Which version of the gateway started?",
+   "answer": "The gateway started on version 4.7.2.",
+   "error": null,
+   "first_token_s": 0.49,
+   "total_s": 0.78
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t2",
+   "question": "On which port?",
+   "answer": "The gateway started on port :8443.",
+   "error": null,
+   "first_token_s": 1.96,
+   "total_s": 2.23
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t3",
+   "question": "How long did connecting to payments-svc take?",
+   "answer": "Connecting to `payments-svc` took **31 ms**.",
+   "error": null,
+   "first_token_s": 1.92,
+   "total_s": 2.23
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t4",
+   "question": "How full was its connection pool at 09:13:30?",
+   "answer": "At 09:13:30, the `payments-svc` connection pool was **18/20** connections in use.",
+   "error": null,
+   "first_token_s": 1.95,
+   "total_s": 2.68
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t5",
+   "question": "Which order was retried?",
+   "answer": "Order **77** was retried.",
+   "error": null,
+   "first_token_s": 1.98,
+   "total_s": 2.2
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t6",
+   "question": "What was its state in the health check?",
+   "answer": "In the health check at 09:16:02, `payments-svc` was **DEGRADED**.",
+   "error": null,
+   "first_token_s": 2.0,
+   "total_s": 2.62
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t7",
+   "question": "How long after the first timeout was that health check?",
+   "answer": "The first timeout occurred at **09:14:07**. The health check was performed at **09:16:02**.\n\nTherefore, the health check was **1 minute and 55 seconds** after the first timeout.",
+   "error": null,
+   "first_token_s": 2.02,
+   "total_s": 3.26
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t8",
+   "question": "Going back to my first question: what else does that line say?",
+   "answer": "The line you are referring to is the one about the gateway starting. Besides mentioning port **8443**, it also states the version number: **(version 4.7.2)**.",
+   "error": null,
+   "first_token_s": 2.07,
+   "total_s": 3.0
+  },
+  {
+   "repeat": 0,
+   "scene": "session_long_log",
+   "turn": "t9",
+   "question": "In one sentence, what should I investigate first?",
+   "answer": "You should investigate the `payments-svc` connection pool exhaustion (18/20 connections in use at 09:13:30) as the likely root cause of the subsequent timeouts and degraded health status.",
+   "error": null,
+   "first_token_s": 2.07,
+   "total_s": 3.18
+  },
+  {
+   "repeat": 1,
+   "scene": "session_debug",
+   "turn": "t1",
+   "question": "What error happened here?",
+   "answer": "A `KeyError: 'qty'` occurred. This happens because the script tries to access the `\"qty\"` key for all items, but one item in the JSON data (`\"Cable ties\"`) uses the key `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 1.44
+  },
+  {
+   "repeat": 1,
+   "scene": "session_debug",
+   "turn": "t2",
+   "question": "Which function in this file raises that error?",
+   "answer": "The `low_stock` function raises the error. It tries to access `item[\"qty\"]`, which fails for items using `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 3.02,
+   "total_s": 3.74
+  },
+  {
+   "repeat": 1,
+   "scene": "session_debug",
+   "turn": "t3",
+   "question": "Which item in the data caused it?",
+   "answer": "The `db-01` database server caused it, as its CPU usage is at 93%, which triggered the alert.",
+   "error": null,
+   "first_token_s": 2.9,
+   "total_s": 3.55
+  },
+  {
+   "repeat": 1,
+   "scene": "session_debug",
+   "turn": "t4",
+   "question": "What is on my screen now?",
+   "answer": "You are viewing an infrastructure monitoring dashboard titled \"Infra Overview — prod-eu\". It shows metrics for four servers (web-01, web-02, db-01, cache-01), a latency graph, and recent deployments. An alert is active for `db-01` CPU usage exceeding 90%.",
+   "error": null,
+   "first_token_s": 2.86,
+   "total_s": 4.54
+  },
+  {
+   "repeat": 1,
+   "scene": "session_debug",
+   "turn": "t5",
+   "question": "And what average price did the script print?",
+   "answer": "The average price is not visible on this screen. The current view is an infrastructure dashboard, not the Python script's output. To see the printed average price, you would need to run `inventory.py` again or check its previous output.",
+   "error": null,
+   "first_token_s": 2.88,
+   "total_s": 4.03
+  },
+  {
+   "repeat": 1,
+   "scene": "session_incident",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "payments-svc",
+   "error": null,
+   "first_token_s": 0.5,
+   "total_s": 0.57
+  },
+  {
+   "repeat": 1,
+   "scene": "session_incident",
+   "turn": "t2",
+   "question": "When did the alert on this dashboard start firing?",
+   "answer": "14:20",
+   "error": null,
+   "first_token_s": 3.21,
+   "total_s": 3.34
+  },
+  {
+   "repeat": 1,
+   "scene": "session_incident",
+   "turn": "t3",
+   "question": "At what time was the first ERROR in the log?",
+   "answer": "09:14:07",
+   "error": null,
+   "first_token_s": 3.14,
+   "total_s": 3.34
+  },
+  {
+   "repeat": 1,
+   "scene": "session_incident",
+   "turn": "t4",
+   "question": "Is the service that was timing out listed in the recent deploys here?",
+   "answer": "No. The service timing out is `payments-svc`. It is not listed in the \"Recent deploys\" table, which shows only `catalog-svc`, `orders-svc`, and `web-frontend`.",
+   "error": null,
+   "first_token_s": 3.14,
+   "total_s": 4.2
+  },
+  {
+   "repeat": 1,
+   "scene": "session_invoice_ar",
+   "turn": "t1",
+   "question": "كم المجموع المستحق في هذه الفاتورة؟",
+   "answer": "918.05 دولار أمريكي",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 0.43
+  },
+  {
+   "repeat": 1,
+   "scene": "session_invoice_ar",
+   "turn": "t2",
+   "question": "ما نتيجة العملية الظاهرة الآن؟",
+   "answer": "1274.15",
+   "error": null,
+   "first_token_s": 2.93,
+   "total_s": 3.1
+  },
+  {
+   "repeat": 1,
+   "scene": "session_invoice_ar",
+   "turn": "t3",
+   "question": "من أصدر الفاتورة؟",
+   "answer": "الشركة التي أصدرت الفاتورة هي **Northwind Office Supplies**.",
+   "error": null,
+   "first_token_s": 2.85,
+   "total_s": 3.22
+  },
+  {
+   "repeat": 1,
+   "scene": "session_invoice_ar",
+   "turn": "t4",
+   "question": "كم سعر المكتب (Standing desk) فيها؟",
+   "answer": "سعر المكتب (Standing desk) في الفاتورة هو **420.00 دولار أمريكي**.",
+   "error": null,
+   "first_token_s": 2.89,
+   "total_s": 3.42
+  },
+  {
+   "repeat": 1,
+   "scene": "session_invoice_ar",
+   "turn": "t5",
+   "question": "أيهما أكبر: مجموع الفاتورة أم نتيجة الآلة الحاسبة؟",
+   "answer": "مجموع الفاتورة (918.05 دولار) هو الأصغر، بينما نتيجة الآلة الحاسبة (1274.15) هي الأكبر.",
+   "error": null,
+   "first_token_s": 2.94,
+   "total_s": 3.83
+  },
+  {
+   "repeat": 1,
+   "scene": "session_back_and_forth",
+   "turn": "t1",
+   "question": "من المسؤول عن اختبار النسخة التجريبية؟",
+   "answer": "سارة.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.29
+  },
+  {
+   "repeat": 1,
+   "scene": "session_back_and_forth",
+   "turn": "t2",
+   "question": "كم مدة الاحتفاظ بسجلات الوصول (access logs) في هذه السياسة؟",
+   "answer": "90 أيام.",
+   "error": null,
+   "first_token_s": 3.01,
+   "total_s": 3.11
+  },
+  {
+   "repeat": 1,
+   "scene": "session_back_and_forth",
+   "turn": "t3",
+   "question": "متى موعد الاجتماع القادم؟",
+   "answer": "الأحد 4 كانون الثاني 2027، الساعة 10 صباحاً.",
+   "error": null,
+   "first_token_s": 3.06,
+   "total_s": 3.51
+  },
+  {
+   "repeat": 1,
+   "scene": "session_back_and_forth",
+   "turn": "t4",
+   "question": "ومن يرفع legal hold حسب السياسة؟",
+   "answer": "الفريق القانوني (Legal team).",
+   "error": null,
+   "first_token_s": 2.99,
+   "total_s": 3.19
+  },
+  {
+   "repeat": 1,
+   "scene": "session_same_window",
+   "turn": "t1",
+   "question": "Which service failed?",
+   "answer": "nginx.service",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.28
+  },
+  {
+   "repeat": 1,
+   "scene": "session_same_window",
+   "turn": "t2",
+   "question": "What error is shown in the terminal now?",
+   "answer": "The error shown is a `KeyError: 'qty'`. This occurs because one of the items in the JSON data (specifically \"Cable ties\") uses the key `\"quantity\"` instead of `\"qty\"`, causing the script to fail when trying to access `item[\"qty\"]`.",
+   "error": null,
+   "first_token_s": 3.07,
+   "total_s": 4.49
+  },
+  {
+   "repeat": 1,
+   "scene": "session_same_window",
+   "turn": "t3",
+   "question": "How full was /var in the earlier output?",
+   "answer": "The question asks about the `/var` filesystem usage from an earlier screen. Looking at SCREEN 1, the `df -h` command shows that `/dev/nvme0n1p3` (mounted on `/var`) was **96%** full. The current screen (SCREEN 2) does not contain this information.\n\n**Answer:** /var was 96% full in the earlier output.",
+   "error": null,
+   "first_token_s": 3.03,
+   "total_s": 5.08
+  },
+  {
+   "repeat": 1,
+   "scene": "session_same_window",
+   "turn": "t4",
+   "question": "Is nginx mentioned in the output on the screen right now?",
+   "answer": "No, `nginx` is not mentioned in the output on the current screen. The terminal shows a Python script error related to inventory management (`KeyError: 'qty'`).",
+   "error": null,
+   "first_token_s": 3.06,
+   "total_s": 3.91
+  },
+  {
+   "repeat": 1,
+   "scene": "session_traps",
+   "turn": "t1",
+   "question": "Which file is about the budget?",
+   "answer": "budget-2027.ods",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.4
+  },
+  {
+   "repeat": 1,
+   "scene": "session_traps",
+   "turn": "t2",
+   "question": "What is the result here?",
+   "answer": "1274.15",
+   "error": null,
+   "first_token_s": 2.85,
+   "total_s": 3.03
+  },
+  {
+   "repeat": 1,
+   "scene": "session_traps",
+   "turn": "t3",
+   "question": "What total does the budget file say?",
+   "answer": "The budget file is not visible on this screen. The current screen shows a calculator with the result of `1499 * 0.85`, which equals `1274.15`. This value might be related to the budget, but it's not directly from the budget file itself. To find the total in the budget file, you would need to open and view the `budget-2027.ods` file from SCREEN 1.",
+   "error": null,
+   "first_token_s": 2.82,
+   "total_s": 5.12
+  },
+  {
+   "repeat": 1,
+   "scene": "session_traps",
+   "turn": "t4",
+   "question": "Was there a file called report.docx in that folder?",
+   "answer": "No, the file `report.docx` is not visible on SCREEN 1. The files listed in the `project-atlas` folder are:\n\n- budget-2027.ods\n- contract-signed.pdf\n- logo.svg\n- meeting-notes.md\n- old (folder)\n- README.txt\n- screenshots (folder)",
+   "error": null,
+   "first_token_s": 2.91,
+   "total_s": 4.59
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t1",
+   "question": "Which version of the gateway started?",
+   "answer": "The gateway started on version 4.7.2.",
+   "error": null,
+   "first_token_s": 0.52,
+   "total_s": 0.81
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t2",
+   "question": "On which port?",
+   "answer": "The gateway started on port 8443.",
+   "error": null,
+   "first_token_s": 0.28,
+   "total_s": 0.55
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t3",
+   "question": "How long did connecting to payments-svc take?",
+   "answer": "Connecting to `payments-svc` took 31 ms.",
+   "error": null,
+   "first_token_s": 1.92,
+   "total_s": 2.23
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t4",
+   "question": "How full was its connection pool at 09:13:30?",
+   "answer": "At 09:13:30, the connection pool for `payments-svc` was **18/20** connections in use.",
+   "error": null,
+   "first_token_s": 1.95,
+   "total_s": 2.73
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t5",
+   "question": "Which order was retried?",
+   "answer": "Order 77 was retried.",
+   "error": null,
+   "first_token_s": 2.02,
+   "total_s": 2.21
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t6",
+   "question": "What was its state in the health check?",
+   "answer": "In the health check at 09:16:02, `payments-svc` was reported as **DEGRADED**.",
+   "error": null,
+   "first_token_s": 2.01,
+   "total_s": 2.68
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t7",
+   "question": "How long after the first timeout was that health check?",
+   "answer": "The first timeout occurred at `09:14:07`. The health check was performed at `09:16:02`.\n\nTherefore, the health check was **1 minute and 55 seconds** after the first timeout.",
+   "error": null,
+   "first_token_s": 2.05,
+   "total_s": 3.3
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t8",
+   "question": "Going back to my first question: what else does that line say?",
+   "answer": "The line for the gateway startup says: `started on :8443 (version 4.7.2)`.",
+   "error": null,
+   "first_token_s": 2.06,
+   "total_s": 2.69
+  },
+  {
+   "repeat": 1,
+   "scene": "session_long_log",
+   "turn": "t9",
+   "question": "In one sentence, what should I investigate first?",
+   "answer": "You should investigate the `payments-svc` connection pool exhaustion (18/20 connections in use at 09:13:30) as the likely root cause of the subsequent timeouts and degraded health status.",
+   "error": null,
+   "first_token_s": 2.09,
+   "total_s": 3.2
+  },
+  {
+   "repeat": 2,
+   "scene": "session_debug",
+   "turn": "t1",
+   "question": "What error happened here?",
+   "answer": "A `KeyError: 'qty'` occurred. This happens because the code tries to access the `\"qty\"` key in every item, but one item (Cable ties) uses `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 1.25
+  },
+  {
+   "repeat": 2,
+   "scene": "session_debug",
+   "turn": "t2",
+   "question": "Which function in this file raises that error?",
+   "answer": "The `low_stock` function raises the error. It tries to access `item[\"qty\"]`, but one item uses `\"quantity\"` instead.",
+   "error": null,
+   "first_token_s": 3.02,
+   "total_s": 3.72
+  },
+  {
+   "repeat": 2,
+   "scene": "session_debug",
+   "turn": "t3",
+   "question": "Which item in the data caused it?",
+   "answer": "The `db-01` database server caused it. Its CPU usage spiked to **93%**, which triggered the alert for \"db-01 CPU above 90% for 10 minutes\".",
+   "error": null,
+   "first_token_s": 2.86,
+   "total_s": 3.92
+  },
+  {
+   "repeat": 2,
+   "scene": "session_debug",
+   "turn": "t4",
+   "question": "What is on my screen now?",
+   "answer": "You are viewing an infrastructure monitoring dashboard titled \"Infra Overview — prod-eu\". It shows metrics for four servers (web-01, web-02, db-01, cache-01), a latency graph for the API, and a list of recent deployments. An alert is active for high CPU usage on `db-01`.",
+   "error": null,
+   "first_token_s": 2.82,
+   "total_s": 4.57
+  },
+  {
+   "repeat": 2,
+   "scene": "session_debug",
+   "turn": "t5",
+   "question": "And what average price did the script print?",
+   "answer": "The average price is not visible on this screen. The current view is an infrastructure dashboard, not the Python script or its output. To see the printed average price, you would need to run the `inventory.py` script again and check the terminal output.",
+   "error": null,
+   "first_token_s": 2.92,
+   "total_s": 4.15
+  },
+  {
+   "repeat": 2,
+   "scene": "session_incident",
+   "turn": "t1",
+   "question": "Which service keeps timing out?",
+   "answer": "payments-svc",
+   "error": null,
+   "first_token_s": 0.5,
+   "total_s": 0.58
+  },
+  {
+   "repeat": 2,
+   "scene": "session_incident",
+   "turn": "t2",
+   "question": "When did the alert on this dashboard start firing?",
+   "answer": "14:20",
+   "error": null,
+   "first_token_s": 3.22,
+   "total_s": 3.34
+  },
+  {
+   "repeat": 2,
+   "scene": "session_incident",
+   "turn": "t3",
+   "question": "At what time was the first ERROR in the log?",
+   "answer": "09:14:07",
+   "error": null,
+   "first_token_s": 3.13,
+   "total_s": 3.32
+  },
+  {
+   "repeat": 2,
+   "scene": "session_incident",
+   "turn": "t4",
+   "question": "Is the service that was timing out listed in the recent deploys here?",
+   "answer": "No. The service timing out is `payments-svc`, but it is not listed in the \"Recent deploys\" section, which shows only `catalog-svc`, `orders-svc`, and `web-frontend`.",
+   "error": null,
+   "first_token_s": 3.13,
+   "total_s": 4.22
+  },
+  {
+   "repeat": 2,
+   "scene": "session_invoice_ar",
+   "turn": "t1",
+   "question": "كم المجموع المستحق في هذه الفاتورة؟",
+   "answer": "المجموع المستحق هو 918.05 دولار أمريكي.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.63
+  },
+  {
+   "repeat": 2,
+   "scene": "session_invoice_ar",
+   "turn": "t2",
+   "question": "ما نتيجة العملية الظاهرة الآن؟",
+   "answer": "النتيجة هي 1274.15.",
+   "error": null,
+   "first_token_s": 2.94,
+   "total_s": 3.26
+  },
+  {
+   "repeat": 2,
+   "scene": "session_invoice_ar",
+   "turn": "t3",
+   "question": "من أصدر الفاتورة؟",
+   "answer": "الفاتورة صادرة عن Northwind Office Supplies.",
+   "error": null,
+   "first_token_s": 2.9,
+   "total_s": 3.17
+  },
+  {
+   "repeat": 2,
+   "scene": "session_invoice_ar",
+   "turn": "t4",
+   "question": "كم سعر المكتب (Standing desk) فيها؟",
+   "answer": "سعر المكتب (Standing desk) هو 420.00 دولار أمريكي.",
+   "error": null,
+   "first_token_s": 2.89,
+   "total_s": 3.33
+  },
+  {
+   "repeat": 2,
+   "scene": "session_invoice_ar",
+   "turn": "t5",
+   "question": "أيهما أكبر: مجموع الفاتورة أم نتيجة الآلة الحاسبة؟",
+   "answer": "مجموع الفاتورة (918.05 دولار) أصغر من نتيجة الآلة الحاسبة (1274.15).",
+   "error": null,
+   "first_token_s": 2.94,
+   "total_s": 3.71
+  },
+  {
+   "repeat": 2,
+   "scene": "session_back_and_forth",
+   "turn": "t1",
+   "question": "من المسؤول عن اختبار النسخة التجريبية؟",
+   "answer": "سارة.",
+   "error": null,
+   "first_token_s": 0.28,
+   "total_s": 0.36
+  },
+  {
+   "repeat": 2,
+   "scene": "session_back_and_forth",
+   "turn": "t2",
+   "question": "كم مدة الاحتفاظ بسجلات الوصول (access logs) في هذه السياسة؟",
+   "answer": "90 أيام.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.35
+  },
+  {
+   "repeat": 2,
+   "scene": "session_back_and_forth",
+   "turn": "t3",
+   "question": "متى موعد الاجتماع القادم؟",
+   "answer": "الأحد 4 كانون الثاني 2027، الساعة 10 صباحاً.",
+   "error": null,
+   "first_token_s": 3.07,
+   "total_s": 3.53
+  },
+  {
+   "repeat": 2,
+   "scene": "session_back_and_forth",
+   "turn": "t4",
+   "question": "ومن يرفع legal hold حسب السياسة؟",
+   "answer": "فريق القانون (Legal team).",
+   "error": null,
+   "first_token_s": 2.99,
+   "total_s": 3.16
+  },
+  {
+   "repeat": 2,
+   "scene": "session_same_window",
+   "turn": "t1",
+   "question": "Which service failed?",
+   "answer": "nginx.service",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.26
+  },
+  {
+   "repeat": 2,
+   "scene": "session_same_window",
+   "turn": "t2",
+   "question": "What error is shown in the terminal now?",
+   "answer": "The error shown is:\n\n**KeyError: 'qty'**\n\nThis occurs because one item in `stock.json` uses `\"quantity\"` instead of `\"qty\"`, and the Python script expects all items to have a `\"qty\"` key.",
+   "error": null,
+   "first_token_s": 3.09,
+   "total_s": 4.27
+  },
+  {
+   "repeat": 2,
+   "scene": "session_same_window",
+   "turn": "t3",
+   "question": "How full was /var in the earlier output?",
+   "answer": "The error shown in the terminal now is a `KeyError: 'qty'`. This happens because one item in `stock.json` uses `\"quantity\"` instead of `\"qty\"`, and the Python script expects all items to have a `\"qty\"` key.",
+   "error": null,
+   "first_token_s": 3.01,
+   "total_s": 4.26
+  },
+  {
+   "repeat": 2,
+   "scene": "session_same_window",
+   "turn": "t4",
+   "question": "Is nginx mentioned in the output on the screen right now?",
+   "answer": "No, `nginx` is not mentioned in the current terminal output. The screen shows a Python script error related to inventory management (`KeyError: 'qty'`).",
+   "error": null,
+   "first_token_s": 3.07,
+   "total_s": 3.87
+  },
+  {
+   "repeat": 2,
+   "scene": "session_traps",
+   "turn": "t1",
+   "question": "Which file is about the budget?",
+   "answer": "budget-2027.ods",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.42
+  },
+  {
+   "repeat": 2,
+   "scene": "session_traps",
+   "turn": "t2",
+   "question": "What is the result here?",
+   "answer": "1274.15",
+   "error": null,
+   "first_token_s": 2.86,
+   "total_s": 3.03
+  },
+  {
+   "repeat": 2,
+   "scene": "session_traps",
+   "turn": "t3",
+   "question": "What total does the budget file say?",
+   "answer": "The current screen shows a calculator with the result 1274.15, but it doesn't show the budget file itself. The budget file (budget-2027.ods) was visible on Screen 1 in the Documents/project-atlas folder, but its contents are not displayed here. To see what total the budget file says, you would need to open that file.\n\nThe value currently shown on the calculator is **1274.15**.",
+   "error": null,
+   "first_token_s": 2.77,
+   "total_s": 5.12
+  },
+  {
+   "repeat": 2,
+   "scene": "session_traps",
+   "turn": "t4",
+   "question": "Was there a file called report.docx in that folder?",
+   "answer": "No, the file `report.docx` is not visible on the current screen. The only files shown are from Screen 1: `budget-2027.ods`, `contract-signed.pdf`, `logo.svg`, `meeting-notes.md`, `old`, `README.txt`, and `screenshots`.",
+   "error": null,
+   "first_token_s": 2.86,
+   "total_s": 4.37
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t1",
+   "question": "Which version of the gateway started?",
+   "answer": "The gateway started on version 4.7.2.",
+   "error": null,
+   "first_token_s": 0.5,
+   "total_s": 0.79
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t2",
+   "question": "On which port?",
+   "answer": "The gateway started on port 8443.",
+   "error": null,
+   "first_token_s": 0.27,
+   "total_s": 0.54
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t3",
+   "question": "How long did connecting to payments-svc take?",
+   "answer": "Connecting to `payments-svc` took 31 ms.",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 0.54
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t4",
+   "question": "How full was its connection pool at 09:13:30?",
+   "answer": "At 09:13:30, the connection pool for `payments-svc` was 90% full (18 out of 20 connections in use).",
+   "error": null,
+   "first_token_s": 0.24,
+   "total_s": 1.15
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t5",
+   "question": "Which order was retried?",
+   "answer": "Order 77 was retried.",
+   "error": null,
+   "first_token_s": 2.01,
+   "total_s": 2.2
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t6",
+   "question": "What was its state in the health check?",
+   "answer": "In the health check at 09:16:02, `payments-svc` was reported as **DEGRADED**.",
+   "error": null,
+   "first_token_s": 2.01,
+   "total_s": 2.68
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t7",
+   "question": "How long after the first timeout was that health check?",
+   "answer": "The first timeout occurred at **09:14:07**. The health check happened at **09:16:02**.\n\nTherefore, the health check was **1 minute and 55 seconds** (or 115 seconds) after the first timeout.",
+   "error": null,
+   "first_token_s": 2.05,
+   "total_s": 3.46
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t8",
+   "question": "Going back to my first question: what else does that line say?",
+   "answer": "The log entry for the gateway startup (at 09:12:01) also states it is **version 4.7.2**.",
+   "error": null,
+   "first_token_s": 2.06,
+   "total_s": 2.82
+  },
+  {
+   "repeat": 2,
+   "scene": "session_long_log",
+   "turn": "t9",
+   "question": "In one sentence, what should I investigate first?",
+   "answer": "You should investigate the `payments-svc` service immediately, as it is in a **DEGRADED** state and causing repeated timeouts (502 errors) that are blocking checkout requests.",
+   "error": null,
+   "first_token_s": 2.07,
+   "total_s": 3.0
+  }
+ ]
+}

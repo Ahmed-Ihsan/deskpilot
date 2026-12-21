@@ -24,6 +24,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from bench.screen.cases import SCENES
+from bench.screen.session_cases import HELDOUT_SCENES, SESSION_SCENES
 from bench.screen.scoring import answer_key, apply_audit, score_turn
 
 HERE = Path(__file__).resolve().parent
@@ -31,7 +32,8 @@ FIXTURES = HERE / "fixtures"
 RESULTS = HERE / "results"
 AUDIT = HERE / "audit.json"
 AREAS = ("general", "technical", "document", "translation", "arabic", "english", "reasoning",
-         "followup", "trap")
+         "followup", "trap", "current", "earlier", "both", "long")
+SUITES = {"screen": SCENES, "session": SESSION_SCENES, "heldout": HELDOUT_SCENES}
 
 
 class NullAudit:
@@ -39,16 +41,13 @@ class NullAudit:
         return None
 
 
-def replay_tree(path: Path):
-    """A UiTree that returns the captured front window, as ``AtspiUiTree.read_window`` would."""
-    from deskpilot.platform.base import FakeUiTree
+def captured_window(path: Path):
+    """The captured front window, as ``AtspiUiTree.read_window`` would return it."""
     from deskpilot.platform.gnome_wayland.atspi_tree import parse_window
 
-    tree = FakeUiTree()
     windows = [{**w, "app": a["app"]} for a in json.loads(path.read_text(encoding="utf-8"))["apps"]
                for w in a["windows"]]
-    tree.window_text = parse_window(next((w for w in windows if w["active"]), None))
-    return tree
+    return parse_window(next((w for w in windows if w["active"]), None))
 
 
 async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[dict]:
@@ -56,13 +55,22 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
     from deskpilot.core.orchestrator import Orchestrator
     from deskpilot.events import AnswerChunk, AnswerDone, ErrorEvent, EventBus, TextIntent
     from deskpilot.headless import make_limits, make_policy
+    from deskpilot.platform.base import FakeUiTree
     from deskpilot.platform.gnome_wayland.capture import FileScreenSource
 
     bus = EventBus()
-    orch = Orchestrator(bus, gateway, make_policy(cfg), NullAudit(),
-                        screen=FileScreenSource(str(fixtures / scene.id / "screen.png")),
-                        limits=make_limits(cfg),
-                        ui_tree=replay_tree(fixtures / scene.id / "tree.json") if atspi else None)
+    screen = FileScreenSource("")
+    tree = FakeUiTree() if atspi else None
+    orch = Orchestrator(bus, gateway, make_policy(cfg), NullAudit(), screen=screen,
+                        limits=make_limits(cfg), ui_tree=tree)
+
+    def show(fixture: str) -> None:
+        screen.path = str(fixtures / fixture / "screen.png")
+        if tree is not None:
+            tree.window_text = captured_window(fixtures / fixture / "tree.json")
+
+    if scene.turns[0].screen is None:
+        show(scene.id)
     seen: dict = {}
 
     def on_event(event) -> None:
@@ -76,6 +84,8 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
     bus.subscribe(on_event)
     rows = []
     for turn in scene.turns:
+        if turn.screen is not None:
+            show(turn.screen)
         seen.clear()
         started = time.monotonic()
         await orch.handle(TextIntent(turn.question, mode="ask"))
@@ -89,6 +99,10 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
     return rows
 
 
+def _fixtures_of(scenes) -> set[str]:
+    return {name for s in scenes for name in ([t.screen for t in s.turns if t.screen] or [s.id])}
+
+
 def _provenance(cfg, scenes, fixtures: Path) -> dict:
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True).stdout.strip()
@@ -98,8 +112,8 @@ def _provenance(cfg, scenes, fixtures: Path) -> dict:
         "temperature": cfg.model.temperature_chat, "max_side": cfg.capture.max_side,
         "commit": git("rev-parse", "--short", "HEAD"), "dirty": bool(git("status", "--porcelain", "../../src")),
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "fixtures": {s.id: hashlib.sha256((fixtures / s.id / "screen.png").read_bytes()).hexdigest()[:12]
-                     for s in scenes},
+        "fixtures": {s: hashlib.sha256((fixtures / s / "screen.png").read_bytes()).hexdigest()[:12]
+                     for s in sorted(_fixtures_of(scenes))},
     }
 
 
@@ -111,15 +125,16 @@ async def run(args) -> int:
     if out.exists():
         print(f"{out} exists; choose another name", file=sys.stderr)
         return 1
-    scenes = [s for s in SCENES if not args.scenes or s.id in args.scenes]
-    missing = [s.id for s in scenes if not (args.fixtures / s.id / "screen.png").exists()]
+    scenes = [s for s in SUITES[args.suite] if not args.scenes or s.id in args.scenes]
+    missing = [s for s in sorted(_fixtures_of(scenes)) if not (args.fixtures / s / "screen.png").exists()]
     if missing:
         print(f"no fixture for: {missing}; run bench.screen.capture first", file=sys.stderr)
         return 1
     cfg = load_config()
     if args.model:
         cfg.model.name = args.model
-    data = {"meta": {**_provenance(cfg, scenes, args.fixtures), "repeats": args.repeats, "atspi": args.atspi}, "rows": []}
+    data = {"meta": {**_provenance(cfg, scenes, args.fixtures), "repeats": args.repeats, "atspi": args.atspi,
+                     "suite": args.suite}, "rows": []}
     async with make_gateway(cfg) as gateway:
         await gateway.preload()
         for repeat in range(args.repeats):
@@ -135,7 +150,7 @@ async def run(args) -> int:
 
 
 def score_run(data: dict, audit: dict) -> list[dict]:
-    turns = {(s.id, t.id): t for s in SCENES for t in s.turns}
+    turns = {(s.id, t.id): t for s in (*SCENES, *SESSION_SCENES, *HELDOUT_SCENES) for t in s.turns}
     scored = []
     for row in data["rows"]:
         turn = turns[row["scene"], row["turn"]]
@@ -201,6 +216,7 @@ def main() -> int:
     p.add_argument("--model")
     p.add_argument("--atspi", action="store_true", help="also send the captured window text")
     p.add_argument("--scenes", nargs="*")
+    p.add_argument("--suite", choices=sorted(SUITES), default="screen")
     p.add_argument("--fixtures", type=Path, default=FIXTURES)
     p = sub.add_parser("report")
     p.add_argument("names", nargs="+")

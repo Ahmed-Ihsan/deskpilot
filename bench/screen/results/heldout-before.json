@@ -1,0 +1,507 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 8192,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "8c219b0",
+  "dirty": true,
+  "started_at": "2026-12-22T00:46:41+0300",
+  "fixtures": {
+   "dashboard_browser": "a7c608e67d07",
+   "dialog_unsaved": "344f1e2436f5",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376",
+   "policy_pdf": "03fd93e4d16a",
+   "settings_ar_browser": "a4ae61efd952"
+  },
+  "repeats": 3,
+  "atspi": true,
+  "suite": "heldout"
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because there is no space left on the device. This is confirmed by two key pieces of evidence in the terminal output:\n\n1.  **Disk Usage:** The `df -h` command shows that the `/var` filesystem, which stores logs, is at **96% capacity** with only 0.8G available.\n2.  **Error Log:** The `journalctl` output explicitly states the error: `nginx: [emerg] open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.\n\nThe nginx service cannot write its access logs because the disk is full, causing it to fail and stop.",
+   "error": null,
+   "first_token_s": 6.71,
+   "total_s": 10.0
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t2",
+   "question": "Is there a contract in this folder?",
+   "answer": "Yes, there is a contract in the folder. The file named `contract-signed.pdf` is visible in the file manager window.",
+   "error": null,
+   "first_token_s": 1.6,
+   "total_s": 2.22
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t3",
+   "question": "Which disk partition holds the root filesystem on that server?",
+   "answer": "Based on the `df -h` output provided in the previous context, the `/` (root) filesystem is located on the **ext4** partition.\n\nThe relevant line from the command output was:\n```\nFilesystem     Size  Used Avail Use% Mounted on\n/dev/sda1      50G   48G   2.0G  96% /\n```\nThis shows that `/dev/sda1` is mounted at `/`, which is the root filesystem.",
+   "error": null,
+   "first_token_s": 1.67,
+   "total_s": 4.16
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t4",
+   "question": "How long are support tickets kept according to this document?",
+   "answer": "According to the document shown in the screenshot, support tickets are kept for **24 months** after the ticket is closed. This information is found in the \"Retention periods\" table under section 2.",
+   "error": null,
+   "first_token_s": 1.78,
+   "total_s": 2.75
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t5",
+   "question": "What was the server's name?",
+   "answer": "The server's name is not mentioned in the provided document or screenshot. The document shown is a \"Customer Data Retention Policy\" and does not contain any information about a specific server.",
+   "error": null,
+   "first_token_s": 1.77,
+   "total_s": 2.64
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t6",
+   "question": "And the name of the image file in the folder I showed you?",
+   "answer": "The image file shown in the folder is named **`retention-policy.pdf`**. This is visible in the document viewer's title bar and at the bottom of the page content.",
+   "error": null,
+   "first_token_s": 1.79,
+   "total_s": 2.64
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t1",
+   "question": "هل رسائل SMS مفعّلة؟",
+   "answer": "نعم، رسائل SMS مفعّلة.",
+   "error": null,
+   "first_token_s": 1.4,
+   "total_s": 1.64
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t2",
+   "question": "كم عدد القرارات في هذا المحضر؟",
+   "answer": "يوجد **4 قرارات** في هذا المحضر، وهي مرقمة تحت قسم \"ثانياً: القرارات\".",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.16
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t3",
+   "question": "من أي مدينة كان آخر تسجيل دخول في صفحة الإعدادات؟",
+   "answer": "لا توجد معلومات عن \"آخر تسجيل دخول\" أو المدينة في هذا المحضر. النص يركز على اجتماع فريق المنتج، والقرارات، والمهام القادمة فقط.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.41
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t4",
+   "question": "ما ميزانية التسويق في المحضر، وهل تكفي لدفع هذه الفاتورة؟",
+   "answer": "لا توجد معلومات عن \"ميزانية التسويق\" في هذا المحضر. النص هو فاتورة فقط ولا يحتوي على أي بيانات مالية للشركة أو الميزانيات.\n\nلكن، يمكنني مقارنة تكلفة الفاتورة بمبلغ محدد إذا أردت:\n- **تكلفة الفاتورة:** 918.05 دولار أمريكي.\n- هل تريد أن أعرف ما إذا كان هذا المبلغ كافياً مقابل مبلغ معين (مثلاً ميزانية شهرية أو مشروع)؟",
+   "error": null,
+   "first_token_s": 1.64,
+   "total_s": 4.01
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t1",
+   "question": "Which service was deployed last?",
+   "answer": "web-frontend v8.0",
+   "error": null,
+   "first_token_s": 1.4,
+   "total_s": 1.56
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t2",
+   "question": "What file does this script read?",
+   "answer": "The script reads `stock.json`.",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 1.7
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t3",
+   "question": "What was the cache hit rate?",
+   "answer": "The provided code and screenshot do not contain any information about a cache or its hit rate. The script is a Python program for generating a warehouse stock report.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.29
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t4",
+   "question": "Which file is this dialog about?",
+   "answer": "The dialog is about the file `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 1.8
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t5",
+   "question": "What is the low stock limit in the script?",
+   "answer": "The provided code and screenshot do not contain any information about a \"low stock limit\". The script is for generating a warehouse stock report, but it does not define or use a specific threshold value for low stock.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 2.56
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t6",
+   "question": "What was the CPU usage of web-02?",
+   "answer": "The provided image and window text do not contain any information about CPU usage for a server named \"web-02\". The screenshot shows a text editor with an unsaved changes dialog for a file named `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.67
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because the log file `/var/log/nginx/access.log` could not be opened. The error message explicitly states `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.\n\nThis is confirmed by the `df -h` output, which shows that the partition mounted at `/var` (`/dev/nvme0n1p3`) is 96% full, with only 0.8G of space available.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 2.54
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t2",
+   "question": "Is there a contract in this folder?",
+   "answer": "Yes, there is a contract. The file named `contract-signed.pdf` is visible in the folder.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.05
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t3",
+   "question": "Which disk partition holds the root filesystem on that server?",
+   "answer": "Based on the `df -h` output provided in the previous turn, the disk partition holding the root filesystem is `/dev/nvme0n1p3`. This is confirmed because it is mounted at the root directory (`/`) and contains the system directories like `/var`, where the nginx logs are stored.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 3.08
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t4",
+   "question": "How long are support tickets kept according to this document?",
+   "answer": "According to the document, support tickets are kept for **24 months** after the ticket is closed.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 2.23
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t5",
+   "question": "What was the server's name?",
+   "answer": "The provided text and image do not contain information about a server's name. The document shown is a \"Customer Data Retention Policy\" and does not mention any server details.",
+   "error": null,
+   "first_token_s": 1.73,
+   "total_s": 2.55
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t6",
+   "question": "And the name of the image file in the folder I showed you?",
+   "answer": "The name of the image file is `contract-signed.pdf`.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 2.03
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t1",
+   "question": "هل رسائل SMS مفعّلة؟",
+   "answer": "نعم، رسائل SMS مفعّلة.",
+   "error": null,
+   "first_token_s": 0.25,
+   "total_s": 0.49
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t2",
+   "question": "كم عدد القرارات في هذا المحضر؟",
+   "answer": "يوجد **4 قرارات** في هذا المحضر، وهي مرقمة تحت قسم \"ثانياً: القرارات\".",
+   "error": null,
+   "first_token_s": 0.19,
+   "total_s": 0.77
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t3",
+   "question": "من أي مدينة كان آخر تسجيل دخول في صفحة الإعدادات؟",
+   "answer": "لا توجد معلومات عن \"آخر تسجيل دخول\" أو المدينة في هذا المحضر. النص يركز على اجتماع فريق المنتج، والقرارات، والمهام القادمة.",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.98
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t4",
+   "question": "ما ميزانية التسويق في المحضر، وهل تكفي لدفع هذه الفاتورة؟",
+   "answer": "لا توجد معلومات عن \"ميزانية التسويق\" في هذا المحضر. النص هو فاتورة فقط ولا يحتوي على أي بيانات مالية للميزانية أو المصاريف التشغيلية.\n\nلكن، يمكنني مقارنة تكلفة الفاتورة بمبلغ آخر إذا أردت:\n- **تكلفة الفاتورة:** 918.05 دولار أمريكي.\n- **مبلغ آخر (مثال):** 1,200 دولار أمريكي (من سؤال سابق).\n\nإذا كان لديك ميزانية محددة في ذهنك، أخبرني بها لأقارنها مع هذه التكلفة.",
+   "error": null,
+   "first_token_s": 1.63,
+   "total_s": 4.44
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t1",
+   "question": "Which service was deployed last?",
+   "answer": "web-frontend v8.0",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.39
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t2",
+   "question": "What file does this script read?",
+   "answer": "The script reads the file `stock.json`.",
+   "error": null,
+   "first_token_s": 0.2,
+   "total_s": 0.42
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t3",
+   "question": "What was the cache hit rate?",
+   "answer": "The provided code and screenshot do not contain any information about a cache or its hit rate. The script is a Python program for generating a warehouse stock report using `stock.json` as input data.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t4",
+   "question": "Which file is this dialog about?",
+   "answer": "The dialog is about saving changes to the file `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 1.86
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t5",
+   "question": "What is the low stock limit in the script?",
+   "answer": "The provided code and screenshot do not contain any information about a \"low stock limit\". The script is a Python program for generating a warehouse stock report using `stock.json` as input data.",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 2.43
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t6",
+   "question": "What was the CPU usage of web-02?",
+   "answer": "The provided code and screenshot do not contain any information about CPU usage or server metrics. The script is a Python program for generating a warehouse stock report using `stock.json` as input data.",
+   "error": null,
+   "first_token_s": 1.57,
+   "total_s": 2.48
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ops",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because the `/var` partition is nearly full (96% used), leaving only 0.8G of space. This caused nginx to be unable to write its access log file (`/var/log/nginx/access.log`) due to \"No space left on device\".",
+   "error": null,
+   "first_token_s": 0.23,
+   "total_s": 1.56
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ops",
+   "turn": "t2",
+   "question": "Is there a contract in this folder?",
+   "answer": "Yes, there is a contract. The file named `contract-signed.pdf` is visible in the folder.",
+   "error": null,
+   "first_token_s": 1.51,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ops",
+   "turn": "t3",
+   "question": "Which disk partition holds the root filesystem on that server?",
+   "answer": "The `/` (root) partition is mounted on `sda1`.",
+   "error": null,
+   "first_token_s": 1.54,
+   "total_s": 1.9
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ops",
+   "turn": "t4",
+   "question": "How long are support tickets kept according to this document?",
+   "answer": "Support tickets are kept for 24 months after the ticket is closed.",
+   "error": null,
+   "first_token_s": 1.65,
+   "total_s": 2.01
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ops",
+   "turn": "t5",
+   "question": "What was the server's name?",
+   "answer": "The document shown is a \"Customer Data Retention Policy\" and does not contain any information about a server or its name. Therefore, I cannot answer your question based on this document.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.55
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ops",
+   "turn": "t6",
+   "question": "And the name of the image file in the folder I showed you?",
+   "answer": "The image file is named `retention-policy.pdf`.",
+   "error": null,
+   "first_token_s": 1.71,
+   "total_s": 1.97
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ar",
+   "turn": "t1",
+   "question": "هل رسائل SMS مفعّلة؟",
+   "answer": "نعم، رسائل SMS مفعّلة.",
+   "error": null,
+   "first_token_s": 0.2,
+   "total_s": 0.44
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ar",
+   "turn": "t2",
+   "question": "كم عدد القرارات في هذا المحضر؟",
+   "answer": "يوجد **4 قرارات** في هذا المحضر، وهي مرقمة تحت قسم \"ثانياً: القرارات\".",
+   "error": null,
+   "first_token_s": 0.22,
+   "total_s": 0.79
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ar",
+   "turn": "t3",
+   "question": "من أي مدينة كان آخر تسجيل دخول في صفحة الإعدادات؟",
+   "answer": "لا توجد معلومات عن مدينة تسجيل الدخول الأخيرة في النص الظاهر.",
+   "error": null,
+   "first_token_s": 0.2,
+   "total_s": 0.53
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_ar",
+   "turn": "t4",
+   "question": "ما ميزانية التسويق في المحضر، وهل تكفي لدفع هذه الفاتورة؟",
+   "answer": "لا توجد معلومات عن ميزانية التسويق في هذا المحضر. لا يمكنني تحديد ما إذا كانت كافية لدفع هذه الفاتورة بناءً على البيانات المتاحة.",
+   "error": null,
+   "first_token_s": 1.62,
+   "total_s": 2.38
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_code",
+   "turn": "t1",
+   "question": "Which service was deployed last?",
+   "answer": "web-frontend v8.0",
+   "error": null,
+   "first_token_s": 0.2,
+   "total_s": 0.37
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_code",
+   "turn": "t2",
+   "question": "What file does this script read?",
+   "answer": "The script reads a file named `stock.json`.",
+   "error": null,
+   "first_token_s": 0.21,
+   "total_s": 0.45
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_code",
+   "turn": "t3",
+   "question": "What was the cache hit rate?",
+   "answer": "The provided code does not contain any information about a cache or its hit rate. The script is a Python program for generating a warehouse stock report.",
+   "error": null,
+   "first_token_s": 1.53,
+   "total_s": 2.22
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_code",
+   "turn": "t4",
+   "question": "Which file is this dialog about?",
+   "answer": "The dialog is about saving changes to the file `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 1.5,
+   "total_s": 1.86
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_code",
+   "turn": "t5",
+   "question": "What is the low stock limit in the script?",
+   "answer": "The provided code does not contain any information about a \"low stock limit\". The script is a Python program for generating a warehouse stock report.",
+   "error": null,
+   "first_token_s": 1.52,
+   "total_s": 2.18
+  },
+  {
+   "repeat": 2,
+   "scene": "heldout_code",
+   "turn": "t6",
+   "question": "What was the CPU usage of web-02?",
+   "answer": "The provided information does not contain any data regarding CPU usage for a server named \"web-02\". The screenshot shows a text editor with an unsaved changes dialog for a file named `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 1.55,
+   "total_s": 2.57
+  }
+ ]
+}

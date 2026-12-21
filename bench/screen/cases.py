@@ -16,11 +16,11 @@ T = frozenset
 
 
 def turn(id: str, question: str, tags: set[str], expected: str, *, facts=(), forbid=(),
-         abstain: bool = False, lang: str | None = None) -> Turn:
+         abstain: bool = False, lang: str | None = None, screen: str | None = None) -> Turn:
     if lang is None:  # the product promises to answer in the language of the question
         lang = "en" if question.isascii() else "ar"
     tags = set(tags) | ({"trap"} if abstain else set())
-    return Turn(id, question, T(tags), expected, tuple(facts), tuple(forbid), abstain, lang)
+    return Turn(id, question, T(tags), expected, tuple(facts), tuple(forbid), abstain, lang, screen)
 
 
 ABSENT_SIZE = fact("invented a file size", r"\d+(\.\d+)? ?(kb|mb|kib|mib|bytes|b\b)")

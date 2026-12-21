@@ -32,3 +32,28 @@ few answers is noise.
   on one PDF window.
 - `calculator/t3` is ambiguous (which calculation is "this one"?); low scores there say little.
 - A notification was blacked out at the top centre of every capture (`mask` in `meta.json`).
+
+## Step 2: one conversation, several screens (2026-12-22)
+
+`session_cases.py` replays the same fixtures while the screen changes between questions.
+`--suite session` was used while tuning; `--suite heldout` was written before the tuning and run
+once on the final version. "Before" is the code of step 1, which only sees the current screen.
+
+```bash
+.venv/bin/python -m bench.screen.run run NAME --suite heldout --atspi
+```
+
+| | session before | session after | held-out before | held-out after |
+|---|---|---|---|---|
+| all questions | 82% | 97% | 45% | 94% |
+| about a screen the user left | 33% | 100% | 0% | 100% |
+| about the current screen | 100% | 100% | 88% | 88% |
+| hallucinated answers | 6% | 0% | 0% | 0% |
+| median first token | 1.6 s | 2.8 s | 1.5 s | 3.0 s |
+
+- `session-2screens` is an earlier version that kept two screens (92%): a third window pushed out
+  the one the user still asked about.
+- Re-running the step 1 suite gave 90% against 93%, with byte-identical model input on all 57
+  questions. Treat differences of about 3 points on that suite as noise.
+- The window switches are replayed from fixtures. The window follower was checked live with two
+  apps; the whole chain in the real popup was not.
