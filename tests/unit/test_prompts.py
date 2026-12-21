@@ -8,6 +8,7 @@ import pytest
 
 from deskpilot.core.prompts import (
     AGENT_SYSTEM,
+    ASK_NO_MEMORY_RULES, ASK_NOTE_RULE,
     ASK_SYSTEM,
     TRANSCRIBE_PROMPT,
     StepRecord,
@@ -45,7 +46,7 @@ def test_transcribe_wav_round_trips_through_base64() -> None:
 def test_ask_without_image_has_no_images_key() -> None:
     messages = build_ask_messages("what time is it", None, None)
 
-    assert messages[0] == {"role": "system", "content": ASK_SYSTEM}
+    assert messages[0] == {"role": "system", "content": ASK_SYSTEM + ASK_NO_MEMORY_RULES + ASK_NOTE_RULE}
     assert messages[-1] == {"role": "user", "content": "what time is it"}
     assert all("images" not in m for m in messages)
 

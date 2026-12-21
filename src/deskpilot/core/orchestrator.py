@@ -42,8 +42,10 @@ from deskpilot.core.prompts import (
     build_agent_messages,
     build_ask_messages,
     build_session_messages,
+    format_memory,
 )
 from deskpilot.core.screen_session import ScreenSession, ScreenView
+from deskpilot.core.window_memory import Recall, WindowMemory, content_hash
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
 from deskpilot.events import (
@@ -58,7 +60,10 @@ from deskpilot.events import (
     Decision,
     ErrorEvent,
     EventBus,
+    ForgetIntent,
     NewChatIntent,
+    NotesForgotten,
+    PauseMemoryIntent,
     ScreenContext,
     StateChanged,
     StopIntent,
@@ -198,6 +203,7 @@ class Orchestrator:
         ensure_platform: Callable[[], Awaitable[None]] | None = None,
         windows: WindowSource | None = None,
         ui_tree: UiTree | None = None,
+        memory: WindowMemory | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -222,6 +228,9 @@ class Orchestrator:
         self._task: asyncio.Task[None] | None = None
         self._approval: asyncio.Future[bool] | None = None
         self._session = ScreenSession()
+        self._memory = memory
+        # (app, title) of the window last asked about, for "forget this window"
+        self._last_window = ("", "")
         # The app that was in front before the popup took focus (see set_window_hint).
         self._window_hint: str | None = None
         self._window_title_hint: str | None = None
@@ -241,6 +250,11 @@ class Orchestrator:
             await self.stop()
             self._session.clear()
             self._publish(ChatCleared())
+        elif isinstance(intent, ForgetIntent):
+            self._forget(intent.scope)
+        elif isinstance(intent, PauseMemoryIntent):
+            if self._memory is not None:
+                self._memory.paused = intent.paused
         elif isinstance(intent, ApprovalIntent):
             self._resolve_approval(intent.approved)
         elif isinstance(intent, (TextIntent, AudioIntent)):
@@ -351,27 +365,50 @@ class Orchestrator:
         self._set_state(AgentState.THINKING)
         frame = await self._try_grab_frame()
         screen = await self._observe_screen(frame) if frame is not None else None
-        answer = await self._stream_answer(self._ask_messages(text, screen))
+        memory = self._recall(text, screen) if screen is not None else Recall()
+        if screen is not None:
+            self._publish(ScreenContext(
+                screen.label, tuple(s.label for s in self._session.earlier), notes=len(memory)))
+        answer = await self._stream_answer(self._ask_messages(text, screen, memory))
         self._publish(AnswerDone(answer))
-        self._session.remember(text, answer, screen, keep=self._limits.history_steps)
+        note = None
+        if self._memory is not None and screen is not None:
+            note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
+        self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+
+    def _recall(self, question: str, screen: ScreenView) -> Recall:
+        """Notes from earlier chats about this window that are not in the current chat."""
+        self._last_window = (screen.app, screen.title)
+        if self._memory is None:
+            return Recall()
+        return self._memory.recall(
+            screen.app, screen.title, question, exclude=[e.note for e in self._session.history])
+
+    def _forget(self, scope: str) -> None:
+        if self._memory is None:
+            return
+        count = self._memory.forget_all() if scope == "all" else self._memory.forget_window(*self._last_window)
+        self._publish(NotesForgotten(count))
 
     async def _observe_screen(self, frame: Frame) -> ScreenView:
-        """Add the captured screen to the conversation and tell the UI what it is about."""
+        """Add the captured screen to the conversation."""
         window = await self._read_window()
-        screen = self._session.observe(
+        return self._session.observe(
             frame,
             format_window_text(window) if window is not None else "",
             app=window.app if window is not None else "",
             title=window.title if window is not None else "",
             now=self._clock(),
         )
-        self._publish(ScreenContext(screen.label, tuple(s.label for s in self._session.earlier)))
-        return screen
 
-    def _ask_messages(self, text: str, screen: ScreenView | None) -> list[Message]:
+    def _ask_messages(self, text: str, screen: ScreenView | None, recall: Recall) -> list[Message]:
         history, keep = self._session.history, self._limits.history_steps
+        memory = ""
+        if self._memory is not None and screen is not None:
+            memory = format_memory(recall, self._memory.now(), content_hash(screen.text))
         if screen is not None and any(e.screen not in (None, screen.number) for e in history):
-            return build_session_messages(text, screen, self._session.earlier, history, keep)
+            return build_session_messages(text, screen, self._session.earlier, history, keep,
+                                          memory=memory)
         return build_ask_messages(
             text,
             frame_to_png_b64(screen.frame) if screen is not None else None,
@@ -379,6 +416,7 @@ class Orchestrator:
             history=[(e.question, e.answer) for e in history],
             max_history=keep,
             window_text=screen.text if screen is not None else "",
+            memory=memory,
         )
 
     async def _read_window(self) -> WindowText | None:

@@ -102,6 +102,13 @@ class ScreenContext:
 
     current: str
     earlier: tuple[str, ...] = ()
+    #: how many notes from earlier chats are sent with this question
+    notes: int = 0
+
+
+@dataclass(frozen=True)
+class NotesForgotten:
+    count: int
 
 
 @dataclass(frozen=True)
@@ -110,7 +117,7 @@ class ChatCleared:
 
 
 AgentEvent = Union[
-    StateChanged, ScreenContext, ChatCleared, TranscriptReady, AnswerChunk, AnswerDone,
+    StateChanged, ScreenContext, ChatCleared, NotesForgotten, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -144,7 +151,22 @@ class NewChatIntent:
     """Forget the conversation and its saved screens."""
 
 
-UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent]
+@dataclass(frozen=True)
+class ForgetIntent:
+    """Delete notes from earlier chats: of the window last asked about, or all of them."""
+
+    scope: Literal["window", "all"]
+
+
+@dataclass(frozen=True)
+class PauseMemoryIntent:
+    """While paused, nothing is remembered and no note is used."""
+
+    paused: bool
+
+
+UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
+                   ForgetIntent, PauseMemoryIntent]
 
 
 # ---------------------------------------------------------------- bus

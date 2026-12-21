@@ -14,6 +14,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Ask mode remembers up to three screens per chat, so follow-up questions still work after switching
   windows. The popup shows which screens an answer can use, and "New chat" forgets them. They stay
   in memory only and expire after 10 minutes without a question.
+- Window memory: questions and answers are remembered per window and application, and come back in a
+  new chat about the same window. Text only, never the screen; password managers and settings are
+  skipped. The Memory menu forgets one window or everything, or pauses it. Notes are kept in memory;
+  `[memory] persist = true` also keeps them on disk for 30 days (owner-only file, not encrypted).
 - Agent actions on UI elements by id (`press` / `set_text`) through AT-SPI.
 
 ### Changed

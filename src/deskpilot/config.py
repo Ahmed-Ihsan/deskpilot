@@ -66,7 +66,18 @@ class UIConfig:
 
 
 @dataclass
+class MemoryConfig:
+    """Notes about earlier chats, per window (questions and answers only, never the screen)."""
+
+    enabled: bool = True
+    #: also keep the notes on disk, so they survive a restart (plain text, readable by you only)
+    persist: bool = False
+    days: int = 30
+
+
+@dataclass
 class Config:
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
@@ -75,6 +86,7 @@ class Config:
 
 
 SECTION_TYPES: dict[str, type[Any]] = {
+    "memory": MemoryConfig,
     "model": ModelConfig,
     "capture": CaptureConfig,
     "agent": AgentConfig,

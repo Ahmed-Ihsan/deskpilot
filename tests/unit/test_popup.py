@@ -471,3 +471,17 @@ def test_new_chat_button_clears_only_when_the_core_confirms(h):
     assert "old answer" in h.text()
     h.publish(ChatCleared())
     assert h.text() == "" and h.popup.screen_label.isHidden()
+
+
+def test_memory_menu_sends_forget_and_pause(h):
+    from deskpilot.events import ForgetIntent, NotesForgotten, PauseMemoryIntent, ScreenContext
+
+    this_window, everything = h.popup.memory_button.menu().actions()[:2]
+    this_window.trigger()
+    everything.trigger()
+    h.popup.pause_memory_action.trigger()
+    assert h.sent == [ForgetIntent("window"), ForgetIntent("all"), PauseMemoryIntent(True)]
+    assert h.popup.memory_button.text() == "Memory off"
+    h.publish(NotesForgotten(3), ScreenContext("Screen 1: a.py", notes=2))
+    assert "Forgot 3" in h.text()
+    assert "2 notes from earlier chats" in h.popup.screen_label.text()

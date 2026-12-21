@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from deskpilot.core.coords import changed_share
+from deskpilot.core.window_memory import Note
 from deskpilot.platform.base import Frame
 
 #: Screens kept, the current one included: enough for "terminal, editor, browser".
@@ -46,6 +47,8 @@ class Exchange:
     question: str
     answer: str
     screen: int | None = None
+    #: the same exchange in the window memory, so it is not sent twice
+    note: Note | None = None
 
 
 class ScreenSession:
@@ -80,8 +83,9 @@ class ScreenSession:
         self._screens = [*self._screens, view][-MAX_SCREENS:]
         return view
 
-    def remember(self, question: str, answer: str, screen: ScreenView | None, keep: int) -> None:
-        self.history.append(Exchange(question, answer, screen.number if screen else None))
+    def remember(self, question: str, answer: str, screen: ScreenView | None, keep: int,
+                 note: Note | None = None) -> None:
+        self.history.append(Exchange(question, answer, screen.number if screen else None, note))
         self.history = self.history[-keep:] if keep > 0 else []
 
     def clear(self) -> None:

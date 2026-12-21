@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -35,8 +36,11 @@ from deskpilot.events import (
     ChatCleared,
     ErrorEvent,
     EventBus,
+    ForgetIntent,
     Mode,
     NewChatIntent,
+    NotesForgotten,
+    PauseMemoryIntent,
     ScreenContext,
     StateChanged,
     StopIntent,
@@ -89,6 +93,8 @@ QPushButton:checked { background: #3b5a8c; border-color: #8ab4f8; }
 QPushButton#approve:enabled { background: #1e6b3a; border-color: #81c995; }
 QPushButton#reject:enabled { background: #7a2b2b; border-color: #f28b82; }
 QPushButton#stop { color: #f28b82; }
+QMenu { background: #292a2d; color: #e8eaed; border: 1px solid #4a4c50; }
+QMenu::item:selected { background: #3b5a8c; }
 QLabel#screen { color: #9aa0a6; font-size: 11px; }
 QFrame#preview { background: #2b2c30; border: 1px solid #4a4c50; border-radius: 8px; }
 QLabel#previewAction { color: #fdd663; font-family: monospace; }
@@ -166,9 +172,13 @@ class Popup(QWidget):
         self.stop_button.setObjectName("stop")
         self.new_chat_button = QPushButton("＋ New chat")
         self.new_chat_button.setToolTip(
-            "محادثة جديدة: نسيان الأسئلة والشاشات المحفوظة / Forget this chat and its saved screens")
+            "محادثة جديدة، مع بقاء ملاحظات النوافذ / Start over; notes about windows are kept")
+        self.memory_button = QPushButton("Memory")
+        self.memory_button.setToolTip("ما يتذكره عن النوافذ / What is remembered about windows")
+        self.memory_button.setMenu(self._build_memory_menu())
         status_row = QHBoxLayout()
         status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(self.memory_button)
         status_row.addWidget(self.new_chat_button)
         status_row.addWidget(self.stop_button)
         layout.addLayout(status_row)
@@ -199,6 +209,22 @@ class Popup(QWidget):
         input_row.addWidget(self.mode_button)
         input_row.addWidget(self.mic_button)
         layout.addLayout(input_row)
+
+    def _build_memory_menu(self) -> QMenu:
+        menu = QMenu(self)
+        menu.addAction("انسَ هذه النافذة / Forget this window").triggered.connect(
+            lambda: self._send_intent(ForgetIntent("window")))
+        menu.addAction("انسَ كل شيء / Forget everything").triggered.connect(
+            lambda: self._send_intent(ForgetIntent("all")))
+        menu.addSeparator()
+        self.pause_memory_action = menu.addAction("إيقاف التذكر مؤقتاً / Pause memory")
+        self.pause_memory_action.setCheckable(True)
+        self.pause_memory_action.toggled.connect(self._pause_memory)
+        return menu
+
+    def _pause_memory(self, paused: bool) -> None:
+        self.memory_button.setText("Memory off" if paused else "Memory")
+        self._send_intent(PauseMemoryIntent(paused))
 
     def _wire_signals(self) -> None:
         self.input.returnPressed.connect(self._submit_text)
@@ -299,9 +325,11 @@ class Popup(QWidget):
         self._send_intent(NewChatIntent())
         self.input.setFocus()
 
-    def _show_screens(self, current: str, earlier: tuple[str, ...]) -> None:
+    def _show_screens(self, current: str, earlier: tuple[str, ...], notes: int) -> None:
         """Say which screens the answer can use, so a mix-up is visible to the user."""
         lines = [f"🖥 {current}"] + ([f"↩ {' · '.join(earlier)}"] if earlier else [])
+        if notes:
+            lines.append(f"🗒 {notes} note{'s' if notes > 1 else ''} from earlier chats / ملاحظات سابقة")
         metrics = self.screen_label.fontMetrics()
         width = POPUP_WIDTH - 40
         self.screen_label.setText(
@@ -381,8 +409,10 @@ class Popup(QWidget):
                 self.conversation.clear_all()
                 self._chunks_seen = False
                 self.screen_label.hide()
-            case ScreenContext(current=current, earlier=earlier):
-                self._show_screens(current, earlier)
+            case NotesForgotten(count=count):
+                self.conversation.add_line(f"🗒 Forgot {count} / تم نسيان {count}", MUTED_COLOR)
+            case ScreenContext(current=current, earlier=earlier, notes=notes):
+                self._show_screens(current, earlier, notes)
             case TranscriptReady(text=text):
                 self.conversation.add_line(f"🎤 {text}", USER_COLOR)
             case AnswerChunk(text=text):

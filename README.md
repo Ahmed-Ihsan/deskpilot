@@ -23,7 +23,7 @@ ollama pull qwen3.5:9b               # default; use gemma4:e4b instead if you ne
 | `deskpilot plan "goal" --image F` | One agent planning step + policy verdict, nothing executed |
 | `deskpilot doctor` | Environment checks |
 
-Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
+Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[memory]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
 
 Tests: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest`
 

@@ -60,7 +60,7 @@ class DeskPilotApp:
         from deskpilot.audit import AuditLog
         from deskpilot.core.orchestrator import Orchestrator
         from deskpilot.events import ErrorEvent, EventBus
-        from deskpilot.headless import make_gateway, make_limits, make_policy
+        from deskpilot.headless import make_gateway, make_limits, make_memory, make_policy
         from deskpilot.ipc import AlreadyRunning, ControlServer
         from deskpilot.platform.gnome_wayland.atspi_tree import AtspiUiTree
         from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
@@ -82,6 +82,7 @@ class DeskPilotApp:
             after_act=self._restore_popup,
             ensure_platform=self._open_portal,
             windows=self.windows,
+            memory=make_memory(self.cfg),
             ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()
