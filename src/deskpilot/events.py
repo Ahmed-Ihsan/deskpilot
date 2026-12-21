@@ -73,6 +73,8 @@ class ActionProposed:
     screen_xy: tuple[int, int] | None = None
     # PNG crop of the sent frame around the target with a marker (None if no point).
     preview_png: bytes | None = field(default=None, repr=False)
+    # The UI-list element a press/set_text step acts on, e.g. 'button "7" in gnome-calculator'.
+    target: str | None = None
 
 
 @dataclass(frozen=True)

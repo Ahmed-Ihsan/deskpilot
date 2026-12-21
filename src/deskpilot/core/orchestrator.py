@@ -38,7 +38,8 @@ from deskpilot.core.ports import (
     OllamaUnavailable,
 )
 from deskpilot.core.prompts import StepRecord, build_agent_messages, build_ask_messages
-from deskpilot.core.schemas import POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
+from deskpilot.core.window_text import format_window_text
+from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
 from deskpilot.events import (
     ActionExecuted,
     ActionProposed,
@@ -64,6 +65,9 @@ from deskpilot.platform.base import (
     PlatformError,
     Rect,
     ScreenSource,
+    UiElement,
+    UiSnapshot,
+    UiTree,
     WindowInfo,
     WindowSource,
 )
@@ -108,6 +112,48 @@ class _AgentRun:
     unchanged: int = 0
     last_action: Action | None = None
     frame: Frame | None = None
+    #: elements of the window the model sees this step (None: no accessibility tree)
+    ui: UiSnapshot | None = None
+    #: app of the last open_app, used to find its window when nothing usable has focus
+    app_hint: str | None = None
+    #: element of the step being run, for the step history (ids do not last between steps)
+    target: str | None = None
+
+
+def _prefer_element_action(step: Step, ui: UiSnapshot | None) -> Step:
+    """A small model sometimes names an element on click/type instead of press/set_text.
+
+    With an element id and no box the intent is clear: click becomes press. type inserts
+    while set_text replaces, so type becomes set_text only for an empty single-line field,
+    where both mean the same.
+    """
+    action = step.action
+    if action.element is None or action.x is not None or action.y is not None:
+        return step
+    kind = None
+    if action.type == "click":
+        kind = "press"
+    elif action.type == "type":
+        element = ui.get(action.element) if ui is not None else None
+        if element is not None and element.editable and not element.text and not element.multi_line:
+            kind = "set_text"
+    if kind is None:
+        return step
+    return step.model_copy(update={"action": action.model_copy(update={"type": kind})}, deep=True)
+
+
+def _describe_target(step: Step, element: UiElement | None) -> str | None:
+    """'button "7" in gnome-calculator'; for set_text, also what it would replace."""
+    if element is None:
+        return None
+    target = f"{element.describe()} in {element.app}"
+    if step.action.type == "set_text":
+        if element.multi_line:
+            target += " (replaces all its text)"
+        elif element.text:
+            old = element.text if len(element.text) <= 30 else element.text[:29] + "…"
+            target += f' (replaces "{old}")'
+    return target
 
 
 def error_event_for(exc: Exception) -> ErrorEvent:
@@ -141,6 +187,7 @@ class Orchestrator:
         after_act: Callable[[], Awaitable[None]] | None = None,
         ensure_platform: Callable[[], Awaitable[None]] | None = None,
         windows: WindowSource | None = None,
+        ui_tree: UiTree | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -149,6 +196,7 @@ class Orchestrator:
         self._screen = screen
         self._input = input_sink
         self._windows = windows
+        self._ui_tree = ui_tree
         self._limits = limits if limits is not None else LoopLimits()
         self._exclusion = exclusion
         self._clock = clock
@@ -164,6 +212,8 @@ class Orchestrator:
         self._task: asyncio.Task[None] | None = None
         self._approval: asyncio.Future[bool] | None = None
         self._history: list[tuple[str, str]] = []
+        # The app that was in front before the popup took focus (see set_window_hint).
+        self._window_hint: str | None = None
         # True while no task is in flight; _finish() fires only once per task.
         self._finished = True
 
@@ -195,6 +245,14 @@ class Orchestrator:
             # The task was cancelled before it ever ran, so its handler never fired.
             self._finish("stopped", "Stopped")
         self._set_state(AgentState.IDLE)
+
+    def set_window_hint(self, app: str | None) -> None:
+        """Remember the app the user was in when they opened DeskPilot.
+
+        While the popup has focus, the focused window is DeskPilot itself, which the UI tree
+        skips; this hint lets the first agent step still list the elements of the user's window.
+        """
+        self._window_hint = app or None
 
     def attach_platform(self, screen: ScreenSource | None, input_sink: InputSink | None) -> None:
         """Attach capture/input once the portal permission is granted (they start as None)."""
@@ -280,10 +338,22 @@ class Orchestrator:
             frame.size if frame is not None else None,
             history=self._history,
             max_history=self._limits.history_steps,
+            window_text=await self._read_window_text() if frame is not None else "",
         )
         answer = await self._stream_answer(messages)
         self._publish(AnswerDone(answer))
         self._remember(text, answer)
+
+    async def _read_window_text(self) -> str:
+        """Exact text of the front window, to go with the screenshot ("" when unavailable)."""
+        if self._ui_tree is None:
+            return ""
+        try:
+            window = await self._ui_tree.read_window(app_hint=self._window_hint)
+        except PlatformError as exc:
+            log.debug("window text unavailable: %s", exc)
+            return ""
+        return format_window_text(window) if window is not None else ""
 
     async def _try_grab_frame(self) -> Frame | None:
         """Grab a frame for ask mode; fall back to text-only if capture is unavailable."""
@@ -318,7 +388,7 @@ class Orchestrator:
             self._publish(ErrorEvent("portal_denied", _MSG_NEED_PERMISSION))
             self._finish("error", _MSG_NEED_PERMISSION)
             return
-        run = _AgentRun(goal=goal, started=self._clock())
+        run = _AgentRun(goal=goal, started=self._clock(), app_hint=self._window_hint)
         for n in range(1, self._limits.max_steps + 1):
             await self._agent_step(run, n)
             if self._finished:
@@ -339,17 +409,30 @@ class Orchestrator:
         if step.action.type in TERMINAL_ACTIONS:
             self._finish_terminal(step)
             return
-        verdict = await self._propose(run, n, frame, step)
+        element = run.ui.get(step.action.element) if run.ui is not None else None
+        run.target = element.describe() if element is not None else None
+        verdict = await self._propose(run, n, frame, step, element)
         if not await self._authorize(run, n, step, verdict):
             return
-        if not await self._act(run, n, frame, step, verdict):
+        if not await self._act(run, n, frame, step, verdict, element):
             return
         await self._verify(run, step, frame)
 
     async def _observe(self, run: _AgentRun) -> Frame:
         if run.frame is None:
             run.frame = await self._grab_frame()
+        run.ui = await self._snapshot(run)
         return run.frame
+
+    async def _snapshot(self, run: _AgentRun) -> UiSnapshot | None:
+        """The UI elements for this step; None (vision only) when the tree is unavailable."""
+        if self._ui_tree is None:
+            return None
+        try:
+            return await self._ui_tree.snapshot(app_hint=run.app_hint)
+        except Exception:  # noqa: BLE001 - the screenshot alone still works
+            log.exception("could not read the UI elements")
+            return None
 
     async def _plan(self, run: _AgentRun, frame: Frame) -> Step | None:
         messages = build_agent_messages(
@@ -358,9 +441,10 @@ class Orchestrator:
             frame_to_png_b64(frame),
             frame.size,
             self._limits.history_steps,
+            ui=run.ui,
         )
         try:
-            return await self._model.plan_step(messages, frame.size)
+            return _prefer_element_action(await self._model.plan_step(messages, frame.size), run.ui)
         except InvalidModelOutput as exc:
             self._publish(ErrorEvent("model_output", str(exc) or _MSG_BAD_STEP))
             self._finish("ask_user", _MSG_BAD_STEP)
@@ -379,9 +463,15 @@ class Orchestrator:
 
     # -- propose / authorize
 
-    async def _propose(self, run: _AgentRun, n: int, frame: Frame, step: Step) -> Verdict:
-        preview = self._preview(frame, step)
-        target_text = await self._read_target(preview)
+    async def _propose(
+        self, run: _AgentRun, n: int, frame: Frame, step: Step, element: UiElement | None
+    ) -> Verdict:
+        if step.action.type in ELEMENT_ACTIONS:
+            # The element's own name is the real label: no need to ask the model to read it.
+            preview, target_text = None, element.name if element is not None else None
+        else:
+            preview = self._preview(frame, step)
+            target_text = await self._read_target(preview)
         window = await self._active_window()
         verdict = self._policy.evaluate(
             step,
@@ -389,12 +479,15 @@ class Orchestrator:
             target_text=target_text,
             window_title=window.title if window else None,
             window_app=window.app if window else None,
+            element=element,
         )
         screen_xy = self._screen_xy(frame, step)
-        self._publish(ActionProposed(step, verdict.decision, verdict.reason, screen_xy, preview))
+        target = _describe_target(step, element)
+        self._publish(ActionProposed(step, verdict.decision, verdict.reason, screen_xy, preview, target))
         self._write_audit(
             "proposed", run, n, step, verdict,
             target_text=target_text, window=f"{window.app}: {window.title}" if window else None,
+            **({"element": target} if target else {}),
         )
         return verdict
 
@@ -473,7 +566,10 @@ class Orchestrator:
 
     # -- act
 
-    async def _act(self, run: _AgentRun, n: int, frame: Frame, step: Step, verdict: Verdict) -> bool:
+    async def _act(
+        self, run: _AgentRun, n: int, frame: Frame, step: Step, verdict: Verdict,
+        element: UiElement | None = None,
+    ) -> bool:
         """Execute the step. Returns False when it failed (frame is dropped, failure counted)."""
         self._set_state(AgentState.ACTING)
         try:
@@ -481,7 +577,7 @@ class Orchestrator:
             if self._before_act is not None:
                 await self._before_act()
             try:
-                await self._execute(frame, step)
+                await self._execute(frame, step, element)
             finally:
                 if self._after_act is not None:
                     await self._after_act()
@@ -492,6 +588,8 @@ class Orchestrator:
         self._write_audit("executed", run, n, step, verdict, ok=True)
         run.failures = 0
         run.last_action = step.action
+        if step.action.type == "open_app":
+            run.app_hint = step.action.app
         return True
 
     def _on_action_failed(
@@ -500,7 +598,7 @@ class Orchestrator:
         detail = str(exc) or type(exc).__name__
         run.failures += 1
         run.frame = None
-        run.steps.append(StepRecord(step, f"failed: {detail}"))
+        run.steps.append(StepRecord(step, f"failed: {detail}", run.target))
         self._publish(ActionExecuted(step, False, detail))
         self._write_audit("executed", run, n, step, verdict, ok=False, error=detail)
         if run.failures >= self._limits.max_failures:
@@ -516,10 +614,13 @@ class Orchestrator:
             if rect.x <= x < rect.x + rect.w and rect.y <= y < rect.y + rect.h:
                 raise PlatformError("the target is under the DeskPilot window")
 
-    async def _execute(self, frame: Frame, step: Step) -> None:
-        sink = self._require_input()
+    async def _execute(self, frame: Frame, step: Step, element: UiElement | None = None) -> None:
         action = step.action
         kind = action.type
+        if kind in ELEMENT_ACTIONS:
+            await self._execute_on_element(step, element)
+            return
+        sink = self._require_input()
         point = self._logical_point(frame, step)
         if kind in POINTER_ACTIONS:
             x, y = self._require_point(point, kind)
@@ -539,6 +640,16 @@ class Orchestrator:
             await self._sleep(self._limits.wait_seconds)
         else:
             raise PlatformError(f"unsupported action {kind!r}")
+
+    async def _execute_on_element(self, step: Step, element: UiElement | None) -> None:
+        if self._ui_tree is None:
+            raise PlatformError("no accessibility tree available")
+        if element is None:
+            raise PlatformError(f"element {step.action.element} is not in the current UI list")
+        if step.action.type == "press":
+            await self._ui_tree.press(element)
+        else:
+            await self._ui_tree.set_text(element, step.action.text or "")
 
     @staticmethod
     def _require_point(point: tuple[float, float] | None, kind: str) -> tuple[float, float]:
@@ -564,13 +675,17 @@ class Orchestrator:
                 waited += self._limits.settle_ms
                 after = await self._grab_frame()
         outcome = self._judge_outcome(run, step, before, after)
-        run.steps.append(StepRecord(step, outcome))
+        run.steps.append(StepRecord(step, outcome, run.target))
         run.frame = after
         if run.unchanged > self._limits.verify_retries:
             self._finish("ask_user", "The screen did not change after the action")
 
     @staticmethod
     def _judge_outcome(run: _AgentRun, step: Step, before: Frame, after: Frame) -> str:
+        # press/set_text report success from the application itself (set_text reads the text
+        # back), may change a window that is not in front, and often change only a few pixels
+        # (a digit in a dark field): an unchanged screen says nothing about them. The next
+        # UI ELEMENTS list shows their effect to the model.
         if step.action.type in _SCREEN_CHANGING_ACTIONS and not frames_differ(before, after):
             run.unchanged += 1
             return "ok, but the screen did not change"

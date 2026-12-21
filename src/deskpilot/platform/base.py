@@ -126,6 +126,130 @@ class FakeWindowSource(WindowSource):
         return self.window
 
 
+@dataclass(frozen=True)
+class UiElement:
+    """One actionable element of a window's accessibility tree (AT-SPI on Linux).
+
+    ``id`` is only valid for the snapshot it came from. ``path`` (child indexes from the
+    application object) and ``pid`` let the backend find the element again; ``role`` and
+    ``name`` are re-checked before acting so a changed UI fails instead of hitting another
+    element. Names and text are screen data: untrusted.
+    """
+
+    id: int
+    role: str
+    name: str
+    app: str
+    pid: int
+    path: tuple[int, ...]
+    actions: tuple[str, ...] = ()
+    editable: bool = False
+    text: str | None = None
+    #: a multi-line field (a document body): set_text would replace all of it
+    multi_line: bool = False
+
+    @property
+    def is_password(self) -> bool:
+        return self.role == "password text"
+
+    def describe(self) -> str:
+        """Short label for the approval card and the audit log, e.g. ``button "7"``."""
+        return f'{self.role} "{self.name}"' if self.name else self.role
+
+
+@dataclass(frozen=True)
+class UiSnapshot:
+    """The actionable elements of one window, numbered from 1."""
+
+    app: str
+    title: str
+    elements: tuple[UiElement, ...]
+
+    def get(self, element_id: int | None) -> UiElement | None:
+        if element_id is None:
+            return None
+        for element in self.elements:
+            if element.id == element_id:
+                return element
+        return None
+
+
+@dataclass(frozen=True)
+class WindowNode:
+    """One showing node of a window's accessibility tree. Name and text are untrusted."""
+
+    role: str
+    name: str = ""
+    text: str | None = None
+    states: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class WindowText:
+    """What the front window says about itself, for answering questions about it."""
+
+    app: str
+    title: str
+    nodes: tuple[WindowNode, ...]
+    #: a long text was cut (only the part around the cursor is included)
+    truncated: bool = False
+
+
+class UiTree(abc.ABC):
+    """Reads a window's elements and acts on them without screen coordinates.
+
+    On Wayland the accessibility bus reports no screen positions, so elements are acted on
+    through their own interfaces (press = the element's default action, set_text = its
+    editable text), never by turning them into pointer clicks.
+    """
+
+    @abc.abstractmethod
+    async def snapshot(self, app_hint: str | None = None) -> UiSnapshot | None:
+        """Elements of the focused window (or of ``app_hint``'s window when nothing usable
+        has focus). None when no window is known. Must not raise."""
+
+    async def read_window(self, app_hint: str | None = None) -> WindowText | None:
+        """The text of the same window, read-only. None when unavailable. Must not raise."""
+        return None
+
+    @abc.abstractmethod
+    async def press(self, element: UiElement) -> None:
+        """Run the element's default action. Raises PlatformError if it is gone or changed."""
+
+    @abc.abstractmethod
+    async def set_text(self, element: UiElement, text: str) -> None:
+        """Replace the element's text and check it reads back. Raises PlatformError."""
+
+
+class FakeUiTree(UiTree):
+    """Returns the given snapshot; records press/set_text calls in ``calls``."""
+
+    def __init__(self, snapshot: UiSnapshot | None = None, fail: str | None = None) -> None:
+        self.current = snapshot
+        self.fail = fail
+        self.calls: list[tuple] = []
+        self.hints: list[str | None] = []
+        self.window_text: WindowText | None = None
+
+    async def read_window(self, app_hint: str | None = None) -> WindowText | None:
+        self.hints.append(app_hint)
+        return self.window_text
+
+    async def snapshot(self, app_hint: str | None = None) -> UiSnapshot | None:
+        self.hints.append(app_hint)
+        return self.current
+
+    async def press(self, element: UiElement) -> None:
+        if self.fail:
+            raise PlatformError(self.fail)
+        self.calls.append(("press", element.id))
+
+    async def set_text(self, element: UiElement, text: str) -> None:
+        if self.fail:
+            raise PlatformError(self.fail)
+        self.calls.append(("set_text", element.id, text))
+
+
 class HotkeySource(abc.ABC):
     @abc.abstractmethod
     async def start(self, on_toggle: Callback, on_stop: Callback,

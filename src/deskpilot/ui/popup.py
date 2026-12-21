@@ -358,8 +358,8 @@ class Popup(QWidget):
                     self.conversation.add_line(text)
                 self._chunks_seen = False
                 self.conversation.close_assistant()
-            case ActionProposed(step=step, decision=decision, reason=reason, preview_png=png):
-                self.preview.show_proposal(step, decision, reason, png)
+            case ActionProposed(step=step, decision=decision, reason=reason, preview_png=png, target=target):
+                self.preview.show_proposal(step, decision, reason, png, target)
                 self._fit_height()
             case ActionExecuted(step=step, ok=ok, detail=detail):
                 desc = describe_action(step)

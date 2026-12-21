@@ -40,10 +40,15 @@ from deskpilot.events import (
 from deskpilot.platform.base import (
     FakeInputSink,
     FakeScreenSource,
+    FakeUiTree,
+    FakeWindowSource,
     PermissionDenied,
     PlatformError,
     RawFrame,
     ScreenSource,
+    UiElement,
+    UiSnapshot,
+    WindowInfo,
 )
 
 S = AgentState
@@ -242,6 +247,7 @@ def make(
     limits: LoopLimits | None = None,
     clock: Any = None,
     windows: Any = None,
+    ui_tree: Any = None,
 ) -> Harness:
     bus = EventBus()
     model = model or FakeModel()
@@ -255,6 +261,8 @@ def make(
         kwargs["clock"] = clock
     if windows is not None:
         kwargs["windows"] = windows
+    if ui_tree is not None:
+        kwargs["ui_tree"] = ui_tree
     orch = Orchestrator(
         bus,
         model,
@@ -930,3 +938,154 @@ async def test_agent_window_source_failure_falls_back_to_unknown_window():
     h.respond_to_approvals(False)
     await h.run(agent())
     assert h.of(ActionProposed)[0].decision is Decision.CONFIRM
+
+
+# ----------------------------------------------------- UI elements (AT-SPI)
+
+def calc_ui(app: str = "gnome-calculator") -> UiSnapshot:
+    def el(n: int, role: str, name: str, **kw: Any) -> UiElement:
+        return UiElement(n, role, name, app, 42, (0, n), **kw)
+    return UiSnapshot(app, "Calculator", (
+        el(1, "text", "", editable=True, text=""),
+        el(2, "button", "7", actions=("click",)),
+        el(3, "button", "Delete all", actions=("click",)),
+        el(4, "password text", "Password", editable=True),
+    ))
+
+
+async def test_agent_prompt_lists_ui_elements_and_press_runs_on_the_tree():
+    tree = FakeUiTree(calc_ui())
+    h = make(model=FakeModel(steps=[act("press", element=2), act("done", text="ok")]), ui_tree=tree)
+    h.respond_to_approvals(True)
+    await h.run(agent("press 7"))
+
+    content = h.model.plan_messages[0][-1]["content"]
+    assert "UI ELEMENTS" in content and '[2] button "7"' in content
+    assert tree.calls == [("press", 2)]
+    assert h.sink.calls == []  # no pointer input at all
+    proposed = h.of(ActionProposed)[0]
+    assert proposed.target == 'button "7" in gnome-calculator'
+    assert proposed.preview_png is None
+    assert h.finished()[-1].reason == "done"
+
+
+async def test_set_text_runs_on_the_tree_and_does_not_need_a_screen_change():
+    tree = FakeUiTree(calc_ui())
+    still = Image.new("RGB", (320, 180), (40, 40, 40))
+    h = make(
+        model=FakeModel(steps=[act("set_text", element=1, text="12*3"), act("done", text="ok")]),
+        ui_tree=tree, screen=FakeScreenSource([still]),
+    )
+    h.respond_to_approvals(True)
+    await h.run(agent("enter 12*3"))
+
+    assert tree.calls == [("set_text", 1, "12*3")]
+    assert h.finished()[-1].reason == "done"
+
+
+async def test_click_with_only_an_element_id_becomes_press():
+    tree = FakeUiTree(calc_ui())
+    h = make(model=FakeModel(steps=[act("click", element=2), act("done", text="ok")]), ui_tree=tree)
+    h.respond_to_approvals(True)
+    await h.run(agent())
+
+    assert tree.calls == [("press", 2)]
+
+
+async def test_unknown_element_id_is_denied():
+    tree = FakeUiTree(calc_ui())
+    h = make(model=FakeModel(steps=[act("press", element=99)]), ui_tree=tree)
+    await h.run(agent())
+
+    assert tree.calls == []
+    assert h.of(ActionProposed)[0].decision is Decision.DENY
+
+
+async def test_stale_element_counts_as_a_failed_step():
+    tree = FakeUiTree(calc_ui(), fail="the window changed; the element no longer matches")
+    h = make(
+        model=FakeModel(steps=[act("press", element=2)], repeat_last=True),
+        ui_tree=tree, approve_every_step=False,
+    )
+    await h.run(agent())
+
+    failed = [e for e in h.of(ActionExecuted) if not e.ok]
+    assert failed and "no longer matches" in failed[0].detail
+    assert h.finished()[-1].summary == "too many failed steps"
+
+
+async def test_open_app_becomes_the_hint_for_the_next_snapshot():
+    tree = FakeUiTree(None)
+    h = make(
+        model=FakeModel(steps=[act("open_app", app="calculator"), act("done", text="ok")]),
+        ui_tree=tree, approve_every_step=False,
+    )
+    await h.run(agent())
+
+    assert tree.hints == [None, "calculator"]
+
+
+async def test_no_tree_means_no_ui_block():
+    h = make(model=FakeModel(steps=[act("done", text="ok")]), ui_tree=FakeUiTree(None))
+    await h.run(agent())
+
+    assert "UI ELEMENTS" not in h.model.plan_messages[0][-1]["content"]
+
+
+async def test_settings_element_is_denied_even_when_another_window_has_focus():
+    tree = FakeUiTree(calc_ui(app="gnome-control-center"))
+    windows = FakeWindowSource(WindowInfo("org.gnome.TextEditor", "notes"))
+    h = make(model=FakeModel(steps=[act("press", element=2)]), ui_tree=tree, windows=windows)
+    await h.run(agent())
+
+    assert h.of(ActionProposed)[0].decision is Decision.DENY
+    assert tree.calls == []
+
+
+async def test_type_on_an_empty_field_becomes_set_text_but_not_on_a_filled_one():
+    filled = UiSnapshot("gedit", "doc", (UiElement(1, "text", "", "gedit", 5, (0,), editable=True, text="my notes"),))
+    tree = FakeUiTree(calc_ui())
+    h = make(model=FakeModel(steps=[act("type", element=1, text="12"), act("done", text="ok")]), ui_tree=tree)
+    h.respond_to_approvals(True)
+    await h.run(agent())
+    assert tree.calls == [("set_text", 1, "12")]
+
+    tree = FakeUiTree(filled)
+    h = make(model=FakeModel(steps=[act("type", element=1, text="x"), act("done", text="ok")]), ui_tree=tree)
+    h.respond_to_approvals(True)
+    await h.run(agent())
+    assert tree.calls == []  # stays a plain type (insert), never a silent replace
+    assert h.sink.calls == [("type", "x")]
+
+
+async def test_set_text_card_shows_what_it_replaces():
+    filled = UiSnapshot("app", "w", (UiElement(1, "text", "Title", "app", 5, (0,), editable=True, text="Old title"),))
+    h = make(model=FakeModel(steps=[act("set_text", element=1, text="New")]), ui_tree=FakeUiTree(filled),
+             approve_every_step=False)
+    h.respond_to_approvals(False)
+    await h.run(agent())
+
+    proposed = h.of(ActionProposed)[0]
+    assert proposed.decision is Decision.CONFIRM
+    assert proposed.target == 'text "Title" in app (replaces "Old title")'
+
+
+async def test_window_hint_is_used_for_the_first_snapshot():
+    tree = FakeUiTree(None)
+    h = make(model=FakeModel(steps=[act("done", text="ok")]), ui_tree=tree)
+    h.orch.set_window_hint("org.gnome.TextEditor")
+    await h.run(agent())
+
+    assert tree.hints == ["org.gnome.TextEditor"]
+
+
+async def test_ask_sends_front_window_text_with_the_screenshot():
+    from deskpilot.platform.base import FakeUiTree, WindowNode, WindowText
+
+    tree = FakeUiTree()
+    tree.window_text = WindowText("editor", "notes", (WindowNode("text", text="exact words"),))
+    h = make(model=FakeModel(), ui_tree=tree)
+    h.orch.set_window_hint("editor")
+    await h.run(TextIntent("what is this?"))
+    assert "exact words" in h.model.chat_messages[0][-1]["content"]
+    assert tree.hints == ["editor"]

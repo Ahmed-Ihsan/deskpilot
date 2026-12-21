@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import shutil
+import subprocess
 
 from deskpilot.platform.base import WindowInfo, WindowSource
 
@@ -58,6 +59,19 @@ class AtspiWindowSource(WindowSource):
     @staticmethod
     def available(python: str = SYSTEM_PYTHON) -> bool:
         return shutil.which(python) is not None
+
+    def active_window_blocking(self, timeout: float = 0.5) -> WindowInfo | None:
+        """Same as active_window, for the hotkey handler: it must read the window in front
+        *before* the popup is shown and takes focus, so it cannot wait for the event loop."""
+        try:
+            proc = subprocess.run(
+                [self._python, "-I", "-c", _HELPER],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            log.debug("AT-SPI helper failed: %s", exc)
+            return None
+        return parse_helper_output(proc.stdout) if proc.returncode == 0 else None
 
     async def active_window(self) -> WindowInfo | None:
         try:
