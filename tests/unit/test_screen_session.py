@@ -126,7 +126,7 @@ async def test_new_chat_forgets_history_and_screens():
 
 async def test_new_chat_stops_a_running_answer_first():
     class Slow(FakeModel):
-        async def chat_stream(self, messages):
+        async def chat_stream(self, messages, voice=False):
             yield "partial"
             await asyncio.sleep(60)
 

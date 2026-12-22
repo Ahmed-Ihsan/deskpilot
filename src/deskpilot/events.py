@@ -165,8 +165,17 @@ class PauseMemoryIntent:
     paused: bool
 
 
+@dataclass(frozen=True)
+class PrepareIntent:
+    """The user started typing or talking: get what the question will need ready."""
+
+    voice: bool = False
+    #: False for agent mode, which looks at the screen itself at every step
+    screen: bool = True
+
+
 UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
-                   ForgetIntent, PauseMemoryIntent]
+                   ForgetIntent, PauseMemoryIntent, PrepareIntent]
 
 
 # ---------------------------------------------------------------- bus

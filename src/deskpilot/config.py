@@ -66,6 +66,17 @@ class UIConfig:
 
 
 @dataclass
+class VoiceConfig:
+    """Spoken questions are heard and answered by one model, which must accept audio.
+
+    One model for both, because an 8 GB GPU does not hold it next to the chat model and swapping
+    takes ~5 s each way. Loading starts when the microphone opens.
+    """
+
+    model: str = "gemma4:e4b"
+
+
+@dataclass
 class MemoryConfig:
     """Notes about earlier chats, per window (questions and answers only, never the screen)."""
 
@@ -78,6 +89,7 @@ class MemoryConfig:
 @dataclass
 class Config:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
@@ -86,6 +98,7 @@ class Config:
 
 
 SECTION_TYPES: dict[str, type[Any]] = {
+    "voice": VoiceConfig,
     "memory": MemoryConfig,
     "model": ModelConfig,
     "capture": CaptureConfig,

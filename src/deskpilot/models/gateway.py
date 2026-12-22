@@ -11,7 +11,7 @@ import base64
 import json
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from types import TracebackType
 from typing import Any
 from urllib.parse import urlparse
@@ -110,6 +110,7 @@ class OllamaGateway:
         temperature_agent: float = 0.1,
         temperature_chat: float = 0.2,
         timeout_s: float = 60.0,
+        voice_model: str = "gemma4:e4b",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         _validate_host(host)
@@ -119,6 +120,7 @@ class OllamaGateway:
         self._keep_alive = keep_alive
         self._temperature_agent = temperature_agent
         self._temperature_chat = temperature_chat
+        self._voice_model = voice_model
         self._capabilities: list[str] | None = None
         self._client = httpx.AsyncClient(base_url=host, timeout=timeout_s, transport=transport)
 
@@ -153,7 +155,7 @@ class OllamaGateway:
                 if attempt == 1:
                     continue
                 raise self._transport_failure(exc) from exc
-            _raise_for_status(response.status_code, response.text, self.model)
+            _raise_for_status(response.status_code, response.text, body.get("model", self.model))
             return response
         raise AssertionError("unreachable")  # pragma: no cover
 
@@ -180,10 +182,11 @@ class OllamaGateway:
         *,
         temperature: float,
         stream: bool,
+        voice: bool = False,
         response_format: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {
-            "model": self.model,
+            "model": self._voice_model if voice else self.model,
             "messages": messages,
             "stream": stream,
             "think": False,
@@ -236,17 +239,19 @@ class OllamaGateway:
         await self._post_json("/api/chat", self._residency_body(0))
 
     def _residency_body(self, keep_alive: str | int) -> dict[str, Any]:
-        return {"model": self.model, "messages": [], "keep_alive": keep_alive, "stream": False}
+        # Without the same num_ctx, Ollama loads the model again for the first real request.
+        return {"model": self.model, "messages": [], "keep_alive": keep_alive, "stream": False,
+                "options": {"num_ctx": self._num_ctx}}
 
     # --- voice call 1 ----------------------------------------------------
 
-    async def transcribe(self, wav: bytes) -> str:
-        if not await self.supports_audio():
-            raise ModelError(
-                f"{self.model} has no audio capability: type the question, or set "
-                '[model] name = "gemma4:e4b" in the config to use voice'
-            )
-        body = self._chat_body(build_transcribe_messages(wav), temperature=0.0, stream=False)
+    async def preload_voice(self) -> None:
+        """Load the voice model while the user is still talking."""
+        await self._post_json("/api/chat", {**self._residency_body(self._keep_alive), "model": self._voice_model})
+
+    async def transcribe(self, wav: bytes, names: Sequence[str] = ()) -> str:
+        """The user's words. ``names``: names on the screen, to get their spelling right."""
+        body = self._chat_body(build_transcribe_messages(wav, names), temperature=0.0, stream=False, voice=True)
         started = time.monotonic()
         data = await self._post_json("/api/chat", body)
         text = _message_content(data).strip()
@@ -257,15 +262,25 @@ class OllamaGateway:
 
     # --- plain chat ------------------------------------------------------
 
-    async def chat_stream(self, messages: list[Message]) -> AsyncIterator[str]:
-        body = self._chat_body(messages, temperature=self._temperature_chat, stream=True)
+    async def prefill(self, messages: list[Message], voice: bool = False) -> None:
+        """Let the model read ``messages`` ahead of the real question.
+
+        Ollama keeps the evaluated prompt, so a following request that starts the same way only
+        pays for what is new (first token 0.4 s instead of 1.6 s with a screenshot).
+        """
+        body = self._chat_body(messages, temperature=self._temperature_chat, stream=False, voice=voice)
+        body["options"]["num_predict"] = 1
+        await self._post_json("/api/chat", body)
+
+    async def chat_stream(self, messages: list[Message], voice: bool = False) -> AsyncIterator[str]:
+        body = self._chat_body(messages, temperature=self._temperature_chat, stream=True, voice=voice)
         for attempt in (1, 2):
             yielded = False
             try:
                 async with self._client.stream("POST", "/api/chat", json=body) as response:
                     if response.status_code >= 400:
                         await response.aread()
-                        _raise_for_status(response.status_code, response.text, self.model)
+                        _raise_for_status(response.status_code, response.text, body["model"])
                     async for line in response.aiter_lines():
                         chunk, done = self._parse_stream_line(line)
                         if chunk:

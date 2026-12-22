@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from typing import Any, Protocol
 
 from deskpilot.core.schemas import Step
@@ -38,11 +38,14 @@ class ModelClient(Protocol):
 
     async def supports_audio(self) -> bool: ...
 
-    async def transcribe(self, wav: bytes) -> str:
-        """Call 1 of the voice path: WAV → the user's request as text."""
+    async def transcribe(self, wav: bytes, names: Sequence[str] = ()) -> str:
+        """Call 1 of the voice path: WAV → the user's request as text.
 
-    def chat_stream(self, messages: list[Message]) -> AsyncIterator[str]:
-        """Stream answer text chunks for a plain chat request."""
+        ``names`` are names on the screen that may be spoken.
+        """
+
+    def chat_stream(self, messages: list[Message], voice: bool = False) -> AsyncIterator[str]:
+        """Stream answer text chunks. ``voice``: answer with the model that heard the question."""
 
     async def plan_step(self, messages: list[Message], image_size: tuple[int, int]) -> Step:
         """Ask for one agent step with the step schema as ``format``.
@@ -51,6 +54,16 @@ class ModelClient(Protocol):
         (the gateway applies the per-model coordinate adapter).
         Raises InvalidModelOutput after one retry.
         """
+
+
+class HeadStart(Protocol):
+    """Optional ModelClient extra: work done while the user is still talking or typing."""
+
+    async def prefill(self, messages: list[Message], voice: bool = False) -> None:
+        """Evaluate a prompt so a request that starts with it answers sooner."""
+
+    async def preload_voice(self) -> None:
+        """Load the model that hears and answers spoken questions."""
 
 
 class TargetReader(Protocol):

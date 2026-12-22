@@ -41,6 +41,7 @@ from deskpilot.events import (
     NewChatIntent,
     NotesForgotten,
     PauseMemoryIntent,
+    PrepareIntent,
     ScreenContext,
     StateChanged,
     StopIntent,
@@ -127,6 +128,8 @@ class Popup(QWidget):
         self._recorder = recorder
         self._recording = False
         self._chunks_seen = False
+        self._typed = False
+        self._last_question = ""
 
         self.setWindowFlags(
             Qt.WindowType.Tool
@@ -228,6 +231,7 @@ class Popup(QWidget):
 
     def _wire_signals(self) -> None:
         self.input.returnPressed.connect(self._submit_text)
+        self.input.textEdited.connect(self._typing)
         self.stop_button.clicked.connect(self._send_stop)
         self.new_chat_button.clicked.connect(self._new_chat)
         self.approve_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(True)))
@@ -312,11 +316,20 @@ class Popup(QWidget):
 
     # ------------------------------------------------------------ user input
 
+    def _typing(self, text: str) -> None:
+        """On the first character, let the core look at the screen while the user types on."""
+        started = bool(text) and not self._typed
+        self._typed = bool(text)
+        if started and self.mode == "ask":
+            self._send_intent(PrepareIntent())
+
     def _submit_text(self) -> None:
+        self._typed = False
         text = self.input.text().strip()
         if not text:
             return
         self.input.clear()
+        self._last_question = text
         self.conversation.add_line(text, USER_COLOR)
         self._send_intent(TextIntent(text, self.mode))
 
@@ -342,6 +355,10 @@ class Popup(QWidget):
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt override
         if event.key() == Qt.Key.Key_Escape:
             self._send_stop()
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Up and self._last_question and not self.input.text():
+            self.input.setText(self._last_question)  # to fix a misheard or mistyped question
             event.accept()
             return
         super().keyPressEvent(event)
@@ -376,6 +393,7 @@ class Popup(QWidget):
             self._disable_mic(f"Microphone unavailable: {exc}")
             return
         self._recording = True
+        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask"))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
@@ -414,6 +432,7 @@ class Popup(QWidget):
             case ScreenContext(current=current, earlier=earlier, notes=notes):
                 self._show_screens(current, earlier, notes)
             case TranscriptReady(text=text):
+                self._last_question = text
                 self.conversation.add_line(f"🎤 {text}", USER_COLOR)
             case AnswerChunk(text=text):
                 self._chunks_seen = True

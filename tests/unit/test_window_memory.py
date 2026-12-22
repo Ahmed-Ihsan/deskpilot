@@ -183,5 +183,5 @@ async def test_forget_and_pause_intents(memory):
 ])
 def test_acknowledgement_rule_is_not_sent_with_questions(text, is_note):
     # With questions it cut answers to half their length and broke the sums in them.
-    system = build_ask_messages(text, None, None)[0]["content"]
-    assert (ASK_NOTE_RULE in system) is is_note
+    sent = build_ask_messages(text, None, None)[-1]["content"]
+    assert (ASK_NOTE_RULE in sent) is is_note

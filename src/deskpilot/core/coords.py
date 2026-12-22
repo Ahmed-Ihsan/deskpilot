@@ -64,9 +64,11 @@ def logical_to_image(frame: Frame, x: float, y: float) -> tuple[int, int]:
 
 def frame_to_png_b64(frame: Frame) -> str:
     """PNG-encode the sent image in memory and return it as base64 ASCII."""
-    buffer = io.BytesIO()
-    frame.image.save(buffer, format="PNG")
-    return base64.b64encode(buffer.getvalue()).decode("ascii")
+    if frame.png_b64 is None:
+        buffer = io.BytesIO()
+        frame.image.save(buffer, format="PNG")
+        frame.png_b64 = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return frame.png_b64
 
 
 def point_preview(frame: Frame, x: float, y: float, size: tuple[int, int] = (320, 200)) -> bytes:

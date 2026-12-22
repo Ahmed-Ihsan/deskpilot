@@ -38,6 +38,7 @@ from deskpilot.core.ports import (
     OllamaUnavailable,
 )
 from deskpilot.core.prompts import (
+    TRANSCRIBE_PROMPT,
     StepRecord,
     build_agent_messages,
     build_ask_messages,
@@ -45,6 +46,7 @@ from deskpilot.core.prompts import (
     format_memory,
 )
 from deskpilot.core.screen_session import ScreenSession, ScreenView
+from deskpilot.core.speech import is_prompt_echo, screen_names, trim_to_speech
 from deskpilot.core.window_memory import Recall, WindowMemory, content_hash
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
@@ -64,6 +66,7 @@ from deskpilot.events import (
     NewChatIntent,
     NotesForgotten,
     PauseMemoryIntent,
+    PrepareIntent,
     ScreenContext,
     StateChanged,
     StopIntent,
@@ -95,6 +98,7 @@ _SCREEN_CHANGING_ACTIONS: frozenset[str] = frozenset(
 )
 
 _MSG_BUSY = "busy: a task is already running; stop it first"
+_MSG_NO_SPEECH = "no speech heard / لم أسمع كلاماً"
 _MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission"
 _MSG_BAD_AUDIO = "could not understand the audio"
 _MSG_BAD_STEP = "The model did not return a valid step"
@@ -114,6 +118,41 @@ class LoopLimits:
     app_start_ms: int = 4000
     max_side: int = 1280
     wait_seconds: float = 1.0
+
+
+#: A screen captured ahead of the question is used if it still matches at the time of asking and
+#: is not older than this; without window text only the image can tell, so it ages faster.
+_PREPARED_SECONDS = 30.0
+_PREPARED_IMAGE_ONLY_SECONDS = 10.0
+#: Stands in for the question while the model reads the screen ahead of it. The length is measured,
+#: not decoration: qwen3.5 can only resume at a point the server saves 512 tokens before the end of
+#: a prompt. That point has to fall after the screenshot and before the question; 490-500 filler
+#: tokens put it there for every screen (first token 0.12 s instead of 1.6 s), 480 and 505 do not.
+_PLACEHOLDER_QUESTION = "?" + " a" * 495
+
+
+@dataclass(frozen=True)
+class _Capture:
+    """The screen at one moment, with what its front window says."""
+
+    frame: Frame
+    window: WindowText | None
+    text: str
+    at: float
+
+    @property
+    def app(self) -> str:
+        return self.window.app if self.window is not None else ""
+
+    @property
+    def title(self) -> str:
+        return self.window.title if self.window is not None else ""
+
+    def still_shows(self, now: _Capture) -> bool:
+        limit = _PREPARED_SECONDS if self.text else _PREPARED_IMAGE_ONLY_SECONDS
+        return (now.at - self.at <= limit
+                and (self.app, self.title, self.text) == (now.app, now.title, now.text)
+                and not frames_differ(self.frame, now.frame))
 
 
 @dataclass
@@ -226,6 +265,9 @@ class Orchestrator:
 
         self._state = AgentState.IDLE
         self._task: asyncio.Task[None] | None = None
+        # Work started before the question is asked (see _prepare).
+        self._prepared: _Capture | None = None
+        self._head_start: asyncio.Task[None] | None = None
         self._approval: asyncio.Future[bool] | None = None
         self._session = ScreenSession()
         self._memory = memory
@@ -250,6 +292,8 @@ class Orchestrator:
             await self.stop()
             self._session.clear()
             self._publish(ChatCleared())
+        elif isinstance(intent, PrepareIntent):
+            self._start_preparing(intent)
         elif isinstance(intent, ForgetIntent):
             self._forget(intent.scope)
         elif isinstance(intent, PauseMemoryIntent):
@@ -265,6 +309,7 @@ class Orchestrator:
     async def stop(self) -> None:
         """Kill switch: reject a pending approval, cancel the running task, end IDLE."""
         self._resolve_approval(False)
+        self._drop_head_start()
         task = self._task
         if task is not None and not task.done():
             task.cancel()
@@ -324,13 +369,22 @@ class Orchestrator:
 
     async def _run(self, intent: TextIntent | AudioIntent) -> None:
         try:
-            text = await self._resolve_text(intent)
-            if text is None:
-                return
             if intent.mode == "agent":
-                await self._run_agent(text)
-            else:
-                await self._run_ask(text)
+                text = await self._resolve_text(intent, "")
+                if text is not None:
+                    await self._run_agent(text)
+                return
+            # The screen is checked while the speech is transcribed; names come from the capture
+            # made when the user started talking.
+            prepared = self._prepared
+            looking = asyncio.create_task(self._capture_for_question())
+            try:
+                known = prepared if prepared is not None or isinstance(intent, TextIntent) else await looking
+                text = await self._resolve_text(intent, known.text if known is not None else "")
+                if text is not None:
+                    await self._run_ask(text, await looking, spoken=isinstance(intent, AudioIntent))
+            finally:
+                looking.cancel()
         except asyncio.CancelledError:
             self._finish("stopped", "Stopped")
             raise
@@ -346,13 +400,23 @@ class Orchestrator:
         self._publish(error_event_for(exc))
         self._finish("error", str(exc) or type(exc).__name__)
 
-    async def _resolve_text(self, intent: TextIntent | AudioIntent) -> str | None:
+    async def _resolve_text(
+        self, intent: TextIntent | AudioIntent, window_text: str
+    ) -> str | None:
         """Return the user's request as text; ``None`` means the task already finished."""
         if isinstance(intent, TextIntent):
             return intent.text
         self._set_state(AgentState.THINKING)
-        text = (await self._model.transcribe(intent.wav)).strip()
-        if not text:
+        wav = trim_to_speech(intent.wav)
+        if wav is None:
+            self._publish(ErrorEvent("other", _MSG_NO_SPEECH))
+            self._finish("error", _MSG_NO_SPEECH)
+            return None
+        names = screen_names(window_text)
+        text = (await self._model.transcribe(wav, names)).strip()
+        if names and is_prompt_echo(text, TRANSCRIBE_PROMPT):  # the names can trigger it
+            text = (await self._model.transcribe(wav)).strip()
+        if not text or is_prompt_echo(text, TRANSCRIBE_PROMPT):
             self._publish(ErrorEvent("other", _MSG_BAD_AUDIO))
             self._finish("error", _MSG_BAD_AUDIO)
             return None
@@ -361,28 +425,88 @@ class Orchestrator:
 
     # -------------------------------------------------------------- ask mode
 
-    async def _run_ask(self, text: str) -> None:
-        self._set_state(AgentState.THINKING)
+    def _start_preparing(self, intent: PrepareIntent) -> None:
+        """Get a head start while the user is still typing or talking. Never disturbs a task."""
+        if self._task is not None and not self._task.done():
+            return
+        self._drop_head_start()
+        self._head_start = asyncio.create_task(self._prepare(intent))
+
+    def _drop_head_start(self) -> None:
+        self._prepared = None
+        if self._head_start is not None:
+            self._head_start.cancel()  # also ends the request, so the GPU is free again
+            self._head_start = None
+
+    async def _prepare(self, intent: PrepareIntent) -> None:
+        """Capture the screen and let the model read it before the question arrives."""
+        capture = await self._capture() if intent.screen else None
+        if capture is None and intent.voice:
+            await self._quietly("preload_voice")
+        if capture is None:
+            return
+        self._prepared = capture
+        session = self._session.copy()
+        screen = session.observe(capture.frame, capture.text, capture.app, capture.title, self._clock())
+        recall = self._recall(_PLACEHOLDER_QUESTION, screen, session)
+        await self._quietly(
+            "prefill", self._ask_messages(_PLACEHOLDER_QUESTION, screen, recall, session), voice=intent.voice)
+
+    async def _quietly(self, name: str, *args: Any, **kwargs: Any) -> None:
+        """Call an optional model method; a failed head start only means no head start."""
+        method = getattr(self._model, name, None)
+        if method is None:
+            return
+        try:
+            await method(*args, **kwargs)
+        except ModelError as exc:
+            log.debug("%s failed: %s", name, exc)
+
+    async def _capture(self) -> _Capture | None:
+        """The screen and its front window now; None if capture is unavailable."""
         frame = await self._try_grab_frame()
-        screen = await self._observe_screen(frame) if frame is not None else None
+        if frame is None:
+            return None
+        window = await self._read_window()
+        text = format_window_text(window) if window is not None else ""
+        return _Capture(frame, window, text, self._clock())
+
+    async def _capture_for_question(self) -> _Capture | None:
+        """The prepared capture if the screen has not changed since, else a fresh one."""
+        fresh = await self._capture()
+        prepared = self._prepared
+        if fresh is not None and prepared is not None and prepared.still_shows(fresh):
+            self._prepared, self._head_start = None, None  # its request goes on; ours follows it
+            return prepared
+        self._drop_head_start()
+        return fresh
+
+    async def _run_ask(self, text: str, capture: _Capture | None, spoken: bool = False) -> None:
+        self._set_state(AgentState.THINKING)
+        screen = None
+        if capture is not None:
+            screen = self._session.observe(
+                capture.frame, capture.text, capture.app, capture.title, self._clock())
+            self._last_window = (screen.app, screen.title)
         memory = self._recall(text, screen) if screen is not None else Recall()
         if screen is not None:
             self._publish(ScreenContext(
                 screen.label, tuple(s.label for s in self._session.earlier), notes=len(memory)))
-        answer = await self._stream_answer(self._ask_messages(text, screen, memory))
+        answer = await self._stream_answer(
+            self._ask_messages(text, screen, memory, spoken=spoken), voice=spoken)
         self._publish(AnswerDone(answer))
         note = None
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
         self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
 
-    def _recall(self, question: str, screen: ScreenView) -> Recall:
+    def _recall(self, question: str, screen: ScreenView, session: ScreenSession | None = None) -> Recall:
         """Notes from earlier chats about this window that are not in the current chat."""
-        self._last_window = (screen.app, screen.title)
+        history = (session or self._session).history
         if self._memory is None:
             return Recall()
         return self._memory.recall(
-            screen.app, screen.title, question, exclude=[e.note for e in self._session.history])
+            screen.app, screen.title, question, exclude=[e.note for e in history])
 
     def _forget(self, scope: str) -> None:
         if self._memory is None:
@@ -390,25 +514,22 @@ class Orchestrator:
         count = self._memory.forget_all() if scope == "all" else self._memory.forget_window(*self._last_window)
         self._publish(NotesForgotten(count))
 
-    async def _observe_screen(self, frame: Frame) -> ScreenView:
-        """Add the captured screen to the conversation."""
-        window = await self._read_window()
-        return self._session.observe(
-            frame,
-            format_window_text(window) if window is not None else "",
-            app=window.app if window is not None else "",
-            title=window.title if window is not None else "",
-            now=self._clock(),
-        )
-
-    def _ask_messages(self, text: str, screen: ScreenView | None, recall: Recall) -> list[Message]:
-        history, keep = self._session.history, self._limits.history_steps
+    def _ask_messages(
+        self,
+        text: str,
+        screen: ScreenView | None,
+        recall: Recall,
+        session: ScreenSession | None = None,
+        spoken: bool = False,
+    ) -> list[Message]:
+        session = session or self._session
+        history, keep = session.history, self._limits.history_steps
         memory = ""
         if self._memory is not None and screen is not None:
             memory = format_memory(recall, self._memory.now(), content_hash(screen.text))
         if screen is not None and any(e.screen not in (None, screen.number) for e in history):
-            return build_session_messages(text, screen, self._session.earlier, history, keep,
-                                          memory=memory)
+            return build_session_messages(text, screen, session.earlier, history, keep,
+                                          memory=memory, spoken=spoken)
         return build_ask_messages(
             text,
             frame_to_png_b64(screen.frame) if screen is not None else None,
@@ -417,6 +538,7 @@ class Orchestrator:
             max_history=keep,
             window_text=screen.text if screen is not None else "",
             memory=memory,
+            spoken=spoken,
         )
 
     async def _read_window(self) -> WindowText | None:
@@ -440,9 +562,9 @@ class Orchestrator:
             log.warning("screen capture failed, answering text-only: %s", exc)
             return None
 
-    async def _stream_answer(self, messages: list[Message]) -> str:
+    async def _stream_answer(self, messages: list[Message], voice: bool = False) -> str:
         parts: list[str] = []
-        async for chunk in self._model.chat_stream(messages):
+        async for chunk in self._model.chat_stream(messages, voice=voice):
             if not parts:
                 self._set_state(AgentState.ANSWERING)
             parts.append(chunk)

@@ -8,7 +8,7 @@ import pytest
 
 from deskpilot.core.prompts import (
     AGENT_SYSTEM,
-    ASK_NO_MEMORY_RULES, ASK_NOTE_RULE,
+    ASK_NO_MEMORY_RULES,
     ASK_SYSTEM,
     TRANSCRIBE_PROMPT,
     StepRecord,
@@ -44,10 +44,10 @@ def test_transcribe_wav_round_trips_through_base64() -> None:
 
 
 def test_ask_without_image_has_no_images_key() -> None:
-    messages = build_ask_messages("what time is it", None, None)
+    messages = build_ask_messages("what time is it?", None, None)
 
-    assert messages[0] == {"role": "system", "content": ASK_SYSTEM + ASK_NO_MEMORY_RULES + ASK_NOTE_RULE}
-    assert messages[-1] == {"role": "user", "content": "what time is it"}
+    assert messages[0] == {"role": "system", "content": ASK_SYSTEM + ASK_NO_MEMORY_RULES}
+    assert messages[-1] == {"role": "user", "content": "what time is it?"}
     assert all("images" not in m for m in messages)
 
 
@@ -70,19 +70,31 @@ def test_ask_image_without_size_raises_value_error() -> None:
 
 def test_ask_history_keeps_last_pairs_in_order() -> None:
     history = [(f"u{i}", f"a{i}") for i in range(5)]
-    messages = build_ask_messages("now", None, None, history=history, max_history=2)
+    messages = build_ask_messages("now?", None, None, history=history, max_history=2)
 
     texts = [m["content"] for m in messages[1:]]
-    assert texts == ["u3", "a3", "u4", "a4", "now"]
+    assert texts == ["u3", "a3", "u4", "a4", "now?"]
     assert messages[1]["role"] == "user"
     assert messages[2]["role"] == "assistant"
 
 
 def test_ask_history_zero_sends_no_history() -> None:
     history = [("u", "a")]
-    messages = build_ask_messages("now", None, None, history=history, max_history=0)
+    messages = build_ask_messages("now?", None, None, history=history, max_history=0)
 
-    assert [m["content"] for m in messages[1:]] == ["now"]
+    assert [m["content"] for m in messages[1:]] == ["now?"]
+
+
+def test_rules_about_one_message_do_not_change_what_comes_before_it() -> None:
+    # Ollama can only reuse a prompt read ahead of the question if everything before it is equal.
+    variants = [
+        build_ask_messages(text, "IMG", (8, 6), history=[("q", "a")], window_text="W", spoken=spoken)
+        for text, spoken in (("why?", False), ("noted", False), ("why?", True))
+    ]
+    prefix = "The image is 8x6 pixels.\n\nWINDOW TEXT\nW\nEND OF WINDOW TEXT\n\nQuestion: "
+    for messages in variants:
+        assert messages[:-1] == variants[0][:-1]
+        assert messages[-1]["content"].startswith(prefix)
 
 
 # --- agent ------------------------------------------------------------------

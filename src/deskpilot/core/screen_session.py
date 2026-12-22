@@ -88,6 +88,13 @@ class ScreenSession:
         self.history.append(Exchange(question, answer, screen.number if screen else None, note))
         self.history = self.history[-keep:] if keep > 0 else []
 
+    def copy(self) -> ScreenSession:
+        """An independent copy, to work out the next prompt without asking anything yet."""
+        twin = ScreenSession()
+        twin._screens, twin._count, twin._last_seen = list(self._screens), self._count, self._last_seen
+        twin.history = list(self.history)
+        return twin
+
     def clear(self) -> None:
         self._screens.clear()
         self.history.clear()

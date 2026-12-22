@@ -9,7 +9,8 @@ A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voi
 ```bash
 uv venv .venv --python 3.13
 uv pip install --python .venv/bin/python -e '.[dev]'
-ollama pull qwen3.5:9b               # default; use gemma4:e4b instead if you need voice input
+ollama pull qwen3.5:9b                # answers typed questions
+ollama pull gemma4:e4b                # hears and answers spoken questions
 .venv/bin/deskpilot install-desktop   # gives the portals an app id
 .venv/bin/deskpilot doctor            # checks Ollama, model, GStreamer, mic, portals
 .venv/bin/deskpilot                   # start the popup (approve the GNOME dialogs once)
@@ -23,7 +24,9 @@ ollama pull qwen3.5:9b               # default; use gemma4:e4b instead if you ne
 | `deskpilot plan "goal" --image F` | One agent planning step + policy verdict, nothing executed |
 | `deskpilot doctor` | Environment checks |
 
-Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[memory]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
+Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memory]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
+
+Ollama keeps a copy of every screen it has read in RAM, up to 8 GB. To limit it, start it with `LLAMA_ARG_CACHE_RAM=1000 ollama serve`.
 
 Tests: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest`
 

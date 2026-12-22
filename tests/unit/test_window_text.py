@@ -1,6 +1,6 @@
 """The accessibility text that ask mode sends next to the screenshot."""
 
-from deskpilot.core.prompts import ASK_NO_MEMORY_RULES, ASK_NOTE_RULE, ASK_SYSTEM, build_ask_messages
+from deskpilot.core.prompts import ASK_NO_MEMORY_RULES, ASK_SYSTEM, build_ask_messages
 from deskpilot.core.window_text import format_window_text
 from deskpilot.platform.base import WindowNode, WindowText
 from deskpilot.platform.gnome_wayland.atspi_tree import parse_window
@@ -43,9 +43,9 @@ def test_empty_tree_sends_nothing():
 
 
 def test_prompt_mentions_window_text_only_when_sent():
-    plain = build_ask_messages("q", "img", (10, 10))
-    assert plain[0]["content"] == ASK_SYSTEM + ASK_NO_MEMORY_RULES + ASK_NOTE_RULE and "WINDOW TEXT" not in plain[-1]["content"]
-    rich = build_ask_messages("q", "img", (10, 10), history=[("a", "b")], window_text="Text:\nhello")
+    plain = build_ask_messages("q?", "img", (10, 10))
+    assert plain[0]["content"] == ASK_SYSTEM + ASK_NO_MEMORY_RULES and "WINDOW TEXT" not in plain[-1]["content"]
+    rich = build_ask_messages("q?", "img", (10, 10), history=[("a", "b")], window_text="Text:\nhello")
     assert "WINDOW TEXT" in rich[0]["content"]
     assert "hello" in rich[-1]["content"] and rich[-1]["images"] == ["img"]
     assert rich[1]["content"] == "a"

@@ -14,6 +14,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Ask mode remembers up to three screens per chat, so follow-up questions still work after switching
   windows. The popup shows which screens an answer can use, and "New chat" forgets them. They stay
   in memory only and expire after 10 minutes without a question.
+- Voice works again next to the qwen default: `[voice] model` (`gemma4:e4b`) hears and answers spoken
+  questions. It is told the names on the screen, and recordings without speech are rejected instead of
+  being turned into an invented sentence. The Up key brings back a misheard question for editing.
+- The screen is read while you type or talk, so answers start in about 0.2-0.5 s instead of 1.7 s.
+- `bench.screen.record` records benchmark questions in your own voice; recordings are git-ignored.
 - Window memory: questions and answers are remembered per window and application, and come back in a
   new chat about the same window. Text only, never the screen; password managers and settings are
   skipped. The Memory menu forgets one window or everything, or pauses it. Notes are kept in memory;
@@ -22,10 +27,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - The default context is 16k tokens (was 8k), to fit several screens.
-- The default model is `qwen3.5:9b` (was `gemma4:e4b`). It has no audio input: voice needs
-  `[model] name = "gemma4:e4b"` in the config.
+- The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- Preloading the model on opening the popup had no effect: the first question loaded it again (~5 s).
 - Switching windows while the popup is open no longer pairs the new screenshot with the text of the
   window the user left.
 

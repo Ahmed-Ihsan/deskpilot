@@ -129,8 +129,8 @@ async def test_every_chat_body_has_fixed_options(gateway: OllamaGateway, fake: F
     [_ async for _ in gateway.chat_stream([{"role": "user", "content": "hi"}])]
     bodies = fake.bodies("/api/chat")
     assert len(bodies) == 5
+    assert [b["model"] for b in bodies] == ["qwen3.5:9b"] * 2 + ["gemma4:e4b"] + ["qwen3.5:9b"] * 2
     for body in bodies:
-        assert body["model"] == "qwen3.5:9b"
         assert "keep_alive" in body
         if body["messages"]:
             assert body["think"] is False
@@ -142,7 +142,8 @@ async def test_preload_and_unload_bodies(gateway: OllamaGateway, fake: FakeOllam
     await gateway.preload()
     await gateway.unload()
     preload, unload = fake.bodies("/api/chat")
-    assert preload == {"model": "qwen3.5:9b", "messages": [], "keep_alive": "15m", "stream": False}
+    assert preload == {"model": "qwen3.5:9b", "messages": [], "keep_alive": "15m", "stream": False,
+                       "options": {"num_ctx": 16384}}
     assert unload["keep_alive"] == 0 and unload["messages"] == [] and unload["stream"] is False
 
 
@@ -162,12 +163,23 @@ async def test_transcribe_sends_audio_in_images(gateway: OllamaGateway, fake: Fa
     assert message["images"] == [base64.b64encode(wav).decode()]
 
 
-async def test_transcribe_without_audio_capability(fake: FakeOllama) -> None:
-    fake.capabilities = ["completion", "vision"]
-    async with OllamaGateway(transport=httpx.MockTransport(fake.handler)) as gw:
-        with pytest.raises(ModelError, match="no audio capability"):
-            await gw.transcribe(b"RIFF")
-    assert fake.count("/api/chat") == 0
+async def test_the_voice_model_hears_and_answers_without_a_reload(gateway: OllamaGateway, fake: FakeOllama) -> None:
+    fake.chat = lambda body: chat_response("hi")
+    await gateway.preload_voice()
+    await gateway.prefill([{"role": "user", "content": "?"}], voice=True)
+    await gateway.transcribe(b"RIFF", names=["nginx", "stock.json"])
+    [_ async for _ in gateway.chat_stream([{"role": "user", "content": "hi"}], voice=True)]
+    bodies = fake.bodies("/api/chat")
+    assert [b["model"] for b in bodies] == ["gemma4:e4b"] * 4
+    assert {b["options"]["num_ctx"] for b in bodies} == {16384}  # another size would reload it
+    assert bodies[2]["messages"][0]["content"].endswith("for spelling only: nginx, stock.json.")
+
+
+async def test_prefill_asks_for_one_token_with_the_chat_options(gateway: OllamaGateway, fake: FakeOllama) -> None:
+    fake.chat = lambda body: chat_response("x")
+    await gateway.prefill([{"role": "user", "content": "hi"}])
+    options = fake.bodies("/api/chat")[0]["options"]
+    assert options == {"num_ctx": 16384, "temperature": 0.2, "num_predict": 1}
 
 
 async def test_transcribe_empty_result(gateway: OllamaGateway, fake: FakeOllama) -> None:

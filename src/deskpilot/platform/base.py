@@ -60,6 +60,8 @@ class Frame:
     logical_size: tuple[int, int]
     stream_id: int = 0
     excluded: list[Rect] = field(default_factory=list)
+    #: the encoded image, kept because a prepared screen is sent twice
+    png_b64: str | None = field(default=None, repr=False, compare=False)
 
     @property
     def size(self) -> tuple[int, int]:

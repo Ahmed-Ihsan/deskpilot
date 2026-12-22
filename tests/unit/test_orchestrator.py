@@ -95,12 +95,14 @@ class FakeModel:
     async def supports_audio(self) -> bool:
         return True
 
-    async def transcribe(self, wav: bytes) -> str:
+    async def transcribe(self, wav: bytes, names: Sequence[str] = ()) -> str:
         self.calls.append("transcribe")
+        self.names = tuple(names)
         return self.transcript
 
-    async def chat_stream(self, messages: list[Message]) -> AsyncIterator[str]:
+    async def chat_stream(self, messages: list[Message], voice: bool = False) -> AsyncIterator[str]:
         self.calls.append("chat")
+        self.answered_by_voice = voice
         self.chat_messages.append(messages)
         if self.stream_error is not None:
             raise self.stream_error

@@ -21,6 +21,7 @@ from deskpilot.events import (
     AudioIntent,
     Decision,
     ErrorEvent,
+    PrepareIntent,
     EventBus,
     StateChanged,
     StopIntent,
@@ -243,21 +244,21 @@ def test_mic_push_to_talk_sends_audio(h):
     assert rec.calls == ["start"]
     QTest.mouseRelease(h.popup.mic_button, Qt.MouseButton.LeftButton)
     assert rec.calls == ["start", "stop"]
-    assert h.sent == [AudioIntent(b"RIFFwav", "ask")]
+    assert h.sent == [PrepareIntent(voice=True), AudioIntent(b"RIFFwav", "ask")]
 
 
 def test_mic_uses_agent_mode(h):
     h.popup.mode_button.click()
     h.popup.mic_button.pressed.emit()
     h.popup.mic_button.released.emit()
-    assert h.sent == [AudioIntent(b"RIFFwav", "agent")]
+    assert h.sent == [PrepareIntent(voice=True, screen=False), AudioIntent(b"RIFFwav", "agent")]
 
 
 def test_mic_empty_wav_not_sent():
     harness = Harness(FakeRecorder(wav=b""))
     harness.popup.mic_button.pressed.emit()
     harness.popup.mic_button.released.emit()
-    assert harness.sent == []
+    assert harness.sent == [PrepareIntent(voice=True)]
 
 
 def test_mic_start_failure_disables_button():
@@ -284,7 +285,7 @@ def test_hiding_cancels_recording(h):
     h.popup.hide()
     assert h.popup._recorder.calls == ["start", "cancel"]
     h.popup.mic_button.released.emit()
-    assert h.sent == []
+    assert h.sent == [PrepareIntent(voice=True)]
 
 
 # ---------------------------------------------------------------- window
@@ -485,3 +486,27 @@ def test_memory_menu_sends_forget_and_pause(h):
     h.publish(NotesForgotten(3), ScreenContext("Screen 1: a.py", notes=2))
     assert "Forgot 3" in h.text()
     assert "2 notes from earlier chats" in h.popup.screen_label.text()
+
+
+# ---------------------------------------------------------------- head start
+
+def test_first_character_prepares_once_per_question(h):
+    QTest.keyClicks(h.popup.input, "why")
+    assert h.sent == [PrepareIntent()]
+    QTest.keyClick(h.popup.input, Qt.Key.Key_Return)
+    QTest.keyClicks(h.popup.input, "a")
+    assert h.sent == [PrepareIntent(), TextIntent("why", "ask"), PrepareIntent()]
+
+
+def test_typing_in_agent_mode_prepares_nothing(h):
+    h.popup.mode_button.setChecked(True)
+    QTest.keyClicks(h.popup.input, "why")
+    assert h.sent == []
+
+
+def test_up_brings_back_a_misheard_question_for_editing(h):
+    from deskpilot.events import TranscriptReady
+
+    h.publish(TranscriptReady("why did engine x fail"))
+    QTest.keyClick(h.popup.input, Qt.Key.Key_Up)
+    assert h.popup.input.text() == "why did engine x fail"
