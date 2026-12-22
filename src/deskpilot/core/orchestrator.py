@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -54,6 +55,15 @@ from deskpilot.core.prompts import (
 )
 from deskpilot.core.screen_session import Exchange, ScreenSession, ScreenView
 from deskpilot.core.speech import is_prompt_echo, screen_names, trim_to_speech
+from deskpilot.core.suhail import (
+    DiaryStore,
+    Feeling,
+    FeelingReader,
+    build_messages,
+    care_for,
+    chapter_for,
+    is_called,
+)
 from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_private
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
@@ -81,6 +91,7 @@ from deskpilot.events import (
     ShareProposed,
     StateChanged,
     StopIntent,
+    SuhailFeels,
     TaskFinished,
     TextIntent,
     TranscriptReady,
@@ -135,6 +146,10 @@ class LoopLimits:
 #: is not older than this; without window text only the image can tell, so it ages faster.
 _PREPARED_SECONDS = 30.0
 _PREPARED_IMAGE_ONLY_SECONDS = 10.0
+#: Suhail: seconds per word when he tells a chapter, exchanges he remembers, how freely he speaks.
+_TELLING_PAUSE = 0.07
+_TALES_KEPT = 6
+_TALE_TEMPERATURE = 0.7
 #: Stands in for the question while the model reads the screen ahead of it. The length is measured,
 #: not decoration: qwen3.5 can only resume at a point the server saves 512 tokens before the end of
 #: a prompt. That point has to fall after the screenshot and before the question; 490-500 filler
@@ -263,6 +278,7 @@ class Orchestrator:
         ui_tree: UiTree | None = None,
         memory: WindowMemory | None = None,
         agents: AgentRunner | None = None,
+        diary: DiaryStore | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -292,6 +308,8 @@ class Orchestrator:
         self._session = ScreenSession()
         self._memory = memory
         self._agents = agents
+        self._diary = diary or DiaryStore()
+        self._tales: list[tuple[str, str]] = []  # the talk with Suhail, apart from the work
         # What the user already agreed to send in this chat: (agent kind, item) -> with screenshot.
         self._shared: dict[tuple[str, str], bool] = {}
         self._attach_screen = False
@@ -315,6 +333,7 @@ class Orchestrator:
         elif isinstance(intent, NewChatIntent):
             await self.stop()
             self._session.clear()
+            self._tales.clear()
             self._shared.clear()
             self._publish(ChatCleared())
         elif isinstance(intent, PrepareIntent):
@@ -400,6 +419,11 @@ class Orchestrator:
                 if text is not None:
                     await self._run_agent(text)
                 return
+            if intent.to_suhail:  # nothing on the screen concerns him
+                text = await self._resolve_text(intent, "")
+                if text is not None:
+                    await self._run_suhail(text)
+                return
             # The screen is checked while the speech is transcribed; names come from the capture
             # made when the user started talking.
             prepared = self._prepared
@@ -410,7 +434,9 @@ class Orchestrator:
                 spoken = isinstance(intent, AudioIntent)
                 if text is None:
                     return
-                if intent.agent is not None:
+                if intent.agent is None and is_called(text):
+                    await self._run_suhail(text)
+                elif intent.agent is not None:
                     await self._run_outside(text, await looking, intent.agent, spoken)
                 else:
                     await self._run_ask(text, await looking, spoken=spoken)
@@ -526,10 +552,66 @@ class Orchestrator:
         answer = await self._stream_answer(
             self._ask_messages(text, screen, memory, spoken=spoken), voice=spoken)
         self._publish(AnswerDone(answer))
+        self._gain_feather()
         note = None
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
         self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+
+    # ---------------------------------------------------- Suhail
+
+    async def _run_suhail(self, text: str) -> None:
+        """Talk with the character. Never sees the screen, and nothing said to him is stored."""
+        self._set_state(AgentState.THINKING)
+        if (care := care_for(text)) is not None:
+            answer = await self._recite(care, Feeling.SAD, pause=0.0)
+        elif (told := chapter_for(text, self._diary.diary)) is not None:
+            feeling, chapter = told
+            answer = await self._recite(chapter, feeling, pause=_TELLING_PAUSE)
+            self._diary.save()
+        else:
+            answer = await self._improvise(text)
+        self._publish(AnswerDone(answer))
+        self._tales = [*self._tales, (text, answer)][-_TALES_KEPT:]
+        self._gain_feather()
+
+    async def _recite(self, text: str, feeling: Feeling, pause: float) -> str:
+        """Say a written text word by word, so it can be followed like speech."""
+        self._set_state(AgentState.ANSWERING)
+        self._publish(SuhailFeels(feeling.value))
+        for word in re.findall(r"\S+\s*", text):
+            self._publish(AnswerChunk(word))
+            await self._sleep(pause)
+        return text
+
+    async def _improvise(self, text: str) -> str:
+        reader, parts = FeelingReader(), []
+        messages = build_messages(text, self._tales, self._diary.diary)
+        # Always the voice model: its Arabic and its hold on the story are clearly better.
+        async for chunk in self._model.chat_stream(messages, voice=True, temperature=_TALE_TEMPERATURE):
+            waiting = not parts
+            said = reader.feed(chunk)
+            if said:
+                self._say_as_suhail(said, reader, parts, first=waiting)
+        if not parts and (rest := reader.finish()):
+            self._say_as_suhail(rest, reader, parts, first=True)
+        answer = "".join(parts).strip()
+        if not answer:
+            raise InvalidModelOutput("Suhail could not find his words; ask him again")
+        return answer
+
+    def _say_as_suhail(self, said: str, reader: FeelingReader, parts: list[str], first: bool) -> None:
+        if first:
+            self._set_state(AgentState.ANSWERING)
+            if reader.feeling is not None:
+                self._publish(SuhailFeels(reader.feeling.value))
+        parts.append(said)
+        self._publish(AnswerChunk(said))
+
+    def _gain_feather(self) -> None:
+        """Every answered question leaves him a feather of light (a count, nothing else)."""
+        self._diary.diary.feathers += 1
+        self._diary.save()
 
     # ---------------------------------------------------- outside agents
 
@@ -572,6 +654,7 @@ class Orchestrator:
         })
         answer = await self._stream_outside(request)
         self._publish(AnswerDone(answer))
+        self._gain_feather()
         note = None
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))

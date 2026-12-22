@@ -106,7 +106,7 @@ def test_every_pose_can_be_drawn_and_changes_are_smooth(mood):
             mind.play(act)
         for pose in run(mind, 1.5, lambda m: m.hear(1.0)):
             for field in fields(pose):
-                low, high = limits.get(field.name, (-1.05, 1.25))
+                low, high = limits.get(field.name, (-1.05, 1.45))
                 assert low <= getattr(pose, field.name) <= high, (mood, act, field.name)
             assert abs(pose.lean - before.lean) < 14  # degrees in one frame
             before = pose

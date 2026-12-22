@@ -15,6 +15,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A falcon chick with flying goggles perches on the window. Its scarf has the colour of the current
   state, it moves with the loudness of your voice, opens its beak with the answer, and waves, hops,
   preens or dozes off while idle. `[ui] companion = false` turns it off.
+- The chick is Suhail, and he can be talked with: click him, pick him in the menu, or call him by name.
+  He tells his story in seven written chapters, in Arabic or English, answers questions about it in
+  character, notices how you feel, and shows his own feelings. He speaks through the local voice
+  model, never sees the screen, and keeps only two counts (feathers and chapter), never what is said.
 - Ask mode sends the front window's exact text (AT-SPI) next to the screenshot.
 - Screen-understanding benchmark (`bench/screen`): 12 scenes, 57 questions, scored on accuracy,
   hallucination and language. With qwen3.5:9b: 80% from the screenshot alone, 93% with window text.

@@ -714,3 +714,9 @@ def test_language_follows_the_keyboard(monkeypatch, layouts, language):
     assert strings.detect_language("auto") == language
     monkeypatch.setenv("LANG", "ar_IQ.UTF-8")
     assert strings.detect_language("auto") == "ar"
+
+
+@pytest.mark.parametrize("text,shown", [("*there is more*", "there is more"), ("2 * 3 * 4", "2 * 3 * 4"), ("a*b*c", "a*b*c")])
+def test_asides_lose_their_stars_but_sums_keep_them(h, text, shown):
+    h.publish(AnswerChunk(text))
+    assert h.text() == shown

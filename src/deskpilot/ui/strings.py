@@ -23,7 +23,15 @@ _WORDS: dict[str, tuple[str, str]] = {
     "verifying": ("Checking", "أتحقق"),
     # window
     "drag": ("Drag to move. Double-click to move back to the top.", "اسحب للتحريك، وانقر مرتين للعودة إلى الأعلى."),
-    "pet": ("Your co-pilot. Drag to move, click to say hello.", "مساعدك الطيّار. اسحبه للتحريك، وانقره لتحيّته."),
+    "pet": ("Suhail. Click to talk with him, drag to move.", "سهيل. انقره لتتحدث معه، واسحبه للتحريك."),
+    "pet_back": ("Click Suhail to go back to your screen.", "انقر سهيل للعودة إلى شاشتك."),
+    "suhail": ("Suhail and his story", "سهيل وحكايته"),
+    "suhail_ask": ("Talk with Suhail", "تحدّث مع سهيل"),
+    "suhail_empty": (
+        "Say \"tell me your story\", or ask about his goggles, his scarf, or why a falcon fears heights.",
+        "قل له «احكِ لي قصتك»، أو اسأله عن نظارته أو وشاحه، أو لماذا يخاف صقرٌ المرتفعات.",
+    ),
+    "back": ("Back to your screen.", "عدنا إلى شاشتك."),
     "hide": ("Hide", "إخفاء"),
     "new_chat": ("New chat. Notes about windows are kept.", "محادثة جديدة، مع بقاء ملاحظات النوافذ."),
     "stop": ("Stop (Esc)", "إيقاف (Esc)"),

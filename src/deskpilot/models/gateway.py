@@ -272,8 +272,12 @@ class OllamaGateway:
         body["options"]["num_predict"] = 1
         await self._post_json("/api/chat", body)
 
-    async def chat_stream(self, messages: list[Message], voice: bool = False) -> AsyncIterator[str]:
-        body = self._chat_body(messages, temperature=self._temperature_chat, stream=True, voice=voice)
+    async def chat_stream(
+        self, messages: list[Message], voice: bool = False, temperature: float | None = None
+    ) -> AsyncIterator[str]:
+        body = self._chat_body(
+            messages, temperature=self._temperature_chat if temperature is None else temperature, stream=True,
+            voice=voice)
         for attempt in (1, 2):
             yielded = False
             try:

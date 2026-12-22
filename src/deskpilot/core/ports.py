@@ -46,8 +46,13 @@ class ModelClient(Protocol):
         ``names`` are names on the screen that may be spoken.
         """
 
-    def chat_stream(self, messages: list[Message], voice: bool = False) -> AsyncIterator[str]:
-        """Stream answer text chunks. ``voice``: answer with the model that heard the question."""
+    def chat_stream(
+        self, messages: list[Message], voice: bool = False, temperature: float | None = None
+    ) -> AsyncIterator[str]:
+        """Stream answer text chunks. ``voice``: answer with the model that heard the question.
+
+        ``temperature`` replaces the configured one, for talk that may wander.
+        """
 
     async def plan_step(self, messages: list[Message], image_size: tuple[int, int]) -> Step:
         """Ask for one agent step with the step schema as ``format``.

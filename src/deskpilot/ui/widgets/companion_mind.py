@@ -33,11 +33,14 @@ class Act(Enum):
     PREEN = "preen"  # tucks its beak into a wing
     HAPPY = "happy"
     SAD = "sad"
+    SHY = "shy"  # looks away and blushes
+    LOVE = "love"
+    PROUD = "proud"
 
 
 IDLE_ACTS = (Act.LOOK_AROUND, Act.WAVE, Act.STRETCH, Act.HOP, Act.TILT, Act.PREEN)
 _DURATION = {Act.LOOK_AROUND: 2.6, Act.WAVE: 1.9, Act.STRETCH: 1.8, Act.HOP: 1.0, Act.TILT: 1.7, Act.PREEN: 2.2,
-             Act.HAPPY: 1.6, Act.SAD: 2.4}
+             Act.HAPPY: 1.6, Act.SAD: 2.4, Act.SHY: 2.4, Act.LOVE: 2.6, Act.PROUD: 2.0}
 #: Seconds between idle acts, between blinks, and until it falls asleep.
 ACT_EVERY = (5.0, 10.0)
 BLINK_EVERY = (2.2, 5.5)
@@ -63,6 +66,8 @@ class Pose:
     sleep: float = 0.0
     hearing: float = 0.0  # sound waves next to the head
     scarf: float = 0.35  # how much it flutters
+    blush: float = 0.0
+    heart: float = 0.0  # little hearts rising
 
 
 #: How fast each value follows its target, per second. The rest use the default.
@@ -224,5 +229,15 @@ class CompanionMind:
             case Act.HAPPY:
                 hop = abs(math.sin(2 * math.tau * t)) * (1 - t)
                 return replace(pose, smile=1.0, lift=8 * hop, left_wing=0.6 * hop, right_wing=0.6 * hop, scarf=0.9, beak=0.2)
+            case Act.SHY:
+                return replace(pose, blush=1.4 * swell, look_x=-1.0 * swell, look_y=0.75 * swell, lean=-11 * swell,
+                               left_wing=0.0, right_wing=0.0, stretch=-0.12 * swell, eyes=1.0 - 0.12 * swell,
+                               beak=0.0, scarf=0.15)
+            case Act.LOVE:
+                return replace(pose, heart=swell, smile=1.0 if swell > 0.3 else 0.0, blush=0.8 * swell,
+                               lean=6 * self._wave(0.8) * swell, left_wing=0.3 * swell, right_wing=0.3 * swell)
+            case Act.PROUD:
+                return replace(pose, stretch=0.12 * swell, look_y=-0.4 * swell, left_wing=0.28 * swell,
+                               right_wing=0.28 * swell, smile=1.0 if swell > 0.5 else 0.0, scarf=1.0)
             case Act.SAD:
                 return replace(pose, frown=swell, look_y=0.6 * swell, stretch=-0.12 * swell, lean=-4 * swell, eyes=0.75)

@@ -100,7 +100,8 @@ class FakeModel:
         self.names = tuple(names)
         return self.transcript
 
-    async def chat_stream(self, messages: list[Message], voice: bool = False) -> AsyncIterator[str]:
+    async def chat_stream(self, messages: list[Message], voice: bool = False,
+                          temperature: float | None = None) -> AsyncIterator[str]:
         self.calls.append("chat")
         self.answered_by_voice = voice
         self.chat_messages.append(messages)

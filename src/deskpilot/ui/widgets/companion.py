@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import time
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -45,7 +45,9 @@ _FRAME_MS, _CALM_MS, _ASLEEP_MS = 33, 55, 90
 
 
 class Companion(DragHeader):
-    """Dragging it moves the window like the header does; a click makes it happy."""
+    """Dragging it moves the window like the header does; a click starts or ends a talk with it."""
+
+    clicked = Signal()
 
     SIZE = _SIZE
     #: distance from the widget's top to the line it stands on
@@ -132,6 +134,7 @@ class Companion(DragHeader):
         if self._pressed_at is not None and moved.manhattanLength() < 5:
             self.mind.notice()
             self.play(Act.HAPPY)
+            self.clicked.emit()
         self._pressed_at = None
 
     # ------------------------------------------------------------ drawing
@@ -271,9 +274,10 @@ class Companion(DragHeader):
         for side in (-1, 1):
             x = 50 + side * 12.5
             blush = QColor(BLUSH)
-            blush.setAlphaF(0.35 + 0.4 * max(pose.smile, 0.0))
+            blush.setAlphaF(min(1.0, 0.35 + 0.4 * max(pose.smile, 0.0) + 0.5 * max(pose.blush, 0.0)))
             p.setBrush(blush)
-            p.drawEllipse(QPointF(50 + side * 20, 55), 4.4, 2.8)
+            wide = 1 + 0.35 * pose.blush
+            p.drawEllipse(QPointF(50 + side * 20, 55), 4.4 * wide, 2.8 * wide)
             self._draw_eye(p, x, 46.5, pose)
             if pose.frown > 0.05:
                 p.setPen(QPen(QColor(HOOD), 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
@@ -314,7 +318,17 @@ class Companion(DragHeader):
         p.fillPath(upper, QColor(AMBER))
 
     def _draw_signs(self, p: QPainter, pose: Pose) -> None:
-        """Sound waves while it listens, z's while it sleeps."""
+        """Sound waves while it listens, z's while it sleeps, hearts when it is fond of you."""
+        if pose.heart > 0.05:
+            for i in range(3):
+                rise = (self.mind.time * 0.55 + i / 3) % 1.0
+                color = QColor("#ff8fa3")
+                color.setAlphaF(math.sin(math.pi * rise) * min(1.0, pose.heart))
+                x, y, r = 80 + 7 * math.sin(5 * rise + 2 * i), 40 - 34 * rise, 2.4 + 1.6 * rise
+                heart = QPainterPath(QPointF(x, y + r * 1.5))
+                heart.cubicTo(x - r * 2.4, y - r * 0.2, x - r * 1.1, y - r * 1.9, x, y - r * 0.6)
+                heart.cubicTo(x + r * 1.1, y - r * 1.9, x + r * 2.4, y - r * 0.2, x, y + r * 1.5)
+                p.fillPath(heart, color)
         if pose.hearing > 0.03:
             for ring in range(3):
                 strength = max(0.0, min(1.0, pose.hearing * 3 - ring))

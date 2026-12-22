@@ -163,13 +163,20 @@ class AgentStatus:
 
 
 @dataclass(frozen=True)
+class SuhailFeels:
+    """How Suhail feels about what he is about to say; ``feeling`` is a ``suhail.Feeling`` value."""
+
+    feeling: str
+
+
+@dataclass(frozen=True)
 class ChatCleared:
     """A new chat started: nothing before this event belongs to it."""
 
 
 AgentEvent = Union[
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
-    ShareProposed, AgentStatus, TranscriptReady, AnswerChunk, AnswerDone,
+    ShareProposed, AgentStatus, SuhailFeels, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -182,6 +189,8 @@ class TextIntent:
     mode: Mode = "ask"
     #: who answers in ask mode (None: the local models)
     agent: AgentTarget | None = None
+    #: talk with Suhail, the character on the window, instead of asking about the screen
+    to_suhail: bool = False
 
 
 @dataclass(frozen=True)
@@ -189,6 +198,8 @@ class AudioIntent:
     wav: bytes = field(repr=False)
     mode: Mode = "ask"
     agent: AgentTarget | None = None
+    #: talk with Suhail, the character on the window, instead of asking about the screen
+    to_suhail: bool = False
 
 
 @dataclass(frozen=True)

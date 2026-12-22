@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from deskpilot.core.suhail import greeting
 from deskpilot.events import (
     ActionExecuted,
     ActionProposed,
@@ -50,6 +51,7 @@ from deskpilot.events import (
     ShareProposed,
     StateChanged,
     StopIntent,
+    SuhailFeels,
     TaskFinished,
     TextIntent,
     TranscriptReady,
@@ -110,6 +112,8 @@ _STATE_COLOR: dict[AgentState, str | None] = {
 }
 
 
+_FEELING: dict[str, Act] = {
+    "happy": Act.HAPPY, "sad": Act.SAD, "shy": Act.SHY, "love": Act.LOVE, "curious": Act.TILT, "proud": Act.PROUD}
 _MOOD: dict[AgentState, Mood] = {
     AgentState.IDLE: Mood.IDLE,
     AgentState.LISTENING: Mood.LISTENING,
@@ -160,6 +164,8 @@ class Popup(QWidget):
         self._agent: AgentTarget | None = None
         self._folder = ""
         self._sharing = False
+        self._with_suhail = False
+        self._felt = False
         self._overhang = _OVERHANG if companion else 0
         self._pending_act: Act | None = None
         self._state = AgentState.IDLE  # of the core; listening is shown on top of it
@@ -240,6 +246,7 @@ class Popup(QWidget):
         self.companion.setToolTip(self._t("pet"))
         self.companion.moved.connect(self._remember_place)
         self.companion.reset.connect(self._reset_place)
+        self.companion.clicked.connect(lambda: self._talk_with_suhail(not self._with_suhail))
         self._level_timer = QTimer(self)
         self._level_timer.setInterval(_LEVEL_MS)
         self._level_timer.timeout.connect(
@@ -319,7 +326,7 @@ class Popup(QWidget):
             options.addWidget(widget)
         options.addStretch(1)
         options.addWidget(self.mode_button)
-        self.agent_button.setVisible(bool(agents))
+        self.agent_button.setVisible(bool(agents) or bool(self._overhang))
 
         rows = QVBoxLayout(self.composer)
         rows.setContentsMargins(12, 8, 8, 6)
@@ -356,11 +363,44 @@ class Popup(QWidget):
             action.triggered.connect(lambda _checked, chosen=target: self._choose_agent(chosen))
             group.addAction(action)
             self.agent_actions[action.text()] = action
+            if target is None and self._overhang:
+                self.suhail_action = menu.addAction(self._t("suhail"))
+                self.suhail_action.setCheckable(True)
+                self.suhail_action.triggered.connect(lambda: self._talk_with_suhail(True))
+                group.addAction(self.suhail_action)
         return menu
+
+    def _talk_with_suhail(self, on: bool) -> None:
+        """Turn to the character, or back to the screen. The talk does not concern the screen."""
+        if on is self._with_suhail or not self._overhang:
+            return
+        if not on:
+            self._choose_agent(None)
+            self.conversation.add_line(self._t("back"), MUTED_COLOR)
+        else:
+            self._choose_agent(None)
+            self._with_suhail = True
+            self.suhail_action.setChecked(True)
+            self.agent_button.setText(self._t("suhail"))
+            self.mode_button.setChecked(False)
+            self.mode_button.hide()
+            self.screens.hide()
+            self.input.setPlaceholderText(self._t("suhail_ask"))
+            self.companion.setToolTip(self._t("pet_back"))
+            self.conversation.add_line(greeting(self._language))
+            self.conversation.add_line(self._t("suhail_empty"), MUTED_COLOR)
+            self._send_intent(PrepareIntent(voice=True, screen=False))  # he speaks with the voice model
+        self._fit_height()
+        self.input.setFocus()
 
     def _choose_agent(self, target: AgentTarget | None) -> None:
         """Who answers from now on. The local models are the only ones that keep it all here."""
         self._agent = target
+        self._with_suhail = False
+        self.agent_actions[target.label if target is not None else self._t("local")].setChecked(True)
+        self.input.setPlaceholderText(self._t("ask"))
+        if self._overhang and getattr(self, "companion", None) is not None:
+            self.companion.setToolTip(self._t("pet"))
         outside = target is not None
         self.agent_button.setText(target.label if target is not None else self._t("local"))
         self._restyle(self.agent_button, "outside", outside)
@@ -538,7 +578,7 @@ class Popup(QWidget):
             self.companion.mind.notice()
         started = bool(text) and not self._typed
         self._typed = bool(text)
-        if started and self.mode == "ask" and self._agent is None:
+        if started and self.mode == "ask" and self._agent is None and not self._with_suhail:
             self._send_intent(PrepareIntent())
 
     def _submit_text(self) -> None:
@@ -549,7 +589,7 @@ class Popup(QWidget):
         self.input.clear()
         self._last_question = text
         self.conversation.add_line(text, USER_COLOR)
-        self._send_intent(TextIntent(text, self.mode, self.agent))
+        self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail))
 
     def _new_chat(self) -> None:
         # The view is cleared by ChatCleared, after a running answer has really stopped.
@@ -600,7 +640,7 @@ class Popup(QWidget):
         self._recording = True
         self._restyle(self.mic_button, "live", True)
         self._apply_state(AgentState.LISTENING)
-        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._agent is None))
+        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._agent is None and not self._with_suhail))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
@@ -615,7 +655,7 @@ class Popup(QWidget):
             self.conversation.add_line(f"{self._t('recording_failed')}: {exc}", ERROR_COLOR)
             return
         if wav:
-            self._send_intent(AudioIntent(wav, self.mode, self.agent))
+            self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail))
 
     def _cancel_recording(self) -> None:
         if self._recorder is None or not self._recording:
@@ -644,6 +684,10 @@ class Popup(QWidget):
                 self._sharing = True
                 self.preview.show_share(event)
                 self._fit_height()
+            case SuhailFeels(feeling=feeling):
+                self._felt = True
+                if self.companion is not None and feeling in _FEELING:
+                    self.companion.play(_FEELING[feeling])
             case AgentStatus(text=text):
                 self.conversation.add_line(f"… {text}", MUTED_COLOR)
             case NotesForgotten(count=count):
@@ -664,7 +708,9 @@ class Popup(QWidget):
                     self.conversation.add_line(text)
                 self._chunks_seen = False
                 self.conversation.close_assistant()
-                self._react(Act.HAPPY)
+                if not self._felt:  # Suhail already showed how he feels about it
+                    self._react(Act.HAPPY)
+                self._felt = False
                 self._fit_height()
             case ActionProposed(step=step, decision=decision, reason=reason, preview_png=png, target=target):
                 self.preview.show_proposal(step, decision, reason, png, target)

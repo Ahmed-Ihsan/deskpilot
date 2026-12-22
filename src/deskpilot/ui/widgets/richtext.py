@@ -11,11 +11,11 @@ import re
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
 
-from deskpilot.ui.theme import MONO_FAMILIES, TEXT
+from deskpilot.ui.theme import MONO_FAMILIES, MUTED, TEXT
 
 from .bidi import text_direction
 
-_INLINE = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`)")
+_INLINE = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<![\w*])\*[^\s*](?:[^*\n]*[^\s*])?\*(?![\w*]))")
 _BULLET = re.compile(r"^(\s*)(?:[-*•]\s+|(\d+)[.)]\s+)(.*)$")
 _HEADING = re.compile(r"^#{1,6}\s+(.*)$")
 _CODE_BACKGROUND = QColor(255, 255, 255, 28)
@@ -82,6 +82,10 @@ def _insert_inline(cursor: QTextCursor, line: str, plain: QTextCharFormat) -> No
             cursor.insertText(inner[1:-1] if is_code else inner, _code(bold) if is_code else bold)
         elif piece.startswith("`") and piece.endswith("`") and len(piece) > 2:
             cursor.insertText(piece[1:-1], _code(plain))
+        elif len(piece) > 2 and piece[0] == piece[-1] == "*" and _INLINE.fullmatch(piece):
+            aside = QTextCharFormat(plain)  # Arabic has no italics, so an aside is quieter instead
+            aside.setForeground(QColor(MUTED))
+            cursor.insertText(piece[1:-1], aside)
         elif piece:
             cursor.insertText(piece, plain)
 

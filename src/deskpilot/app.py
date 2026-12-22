@@ -59,6 +59,7 @@ class DeskPilotApp:
         from deskpilot.audio.capture import PushToTalkRecorder
         from deskpilot.audit import AuditLog
         from deskpilot.core.orchestrator import Orchestrator
+        from deskpilot.core.suhail import DiaryStore
         from deskpilot.events import ErrorEvent, EventBus
         from deskpilot.headless import agent_targets, make_agents, make_gateway, make_limits, make_memory, make_policy
         from deskpilot.ipc import AlreadyRunning, ControlServer
@@ -86,6 +87,7 @@ class DeskPilotApp:
             windows=self.windows,
             memory=make_memory(self.cfg),
             agents=make_agents(self.cfg),
+            diary=DiaryStore(state_dir() / "suhail.json"),
             ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()

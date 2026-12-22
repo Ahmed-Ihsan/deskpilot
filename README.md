@@ -26,6 +26,10 @@ ollama pull gemma4:e4b                # hears and answers spoken questions
 
 Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memory]`, `[agents]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
 
+### Suhail
+
+The falcon chick on the window has a story. Click him, or write "يا سهيل" / "Hey Suhail", then ask for it ("احكِ لي قصتك", "tell me your story"), or about his goggles, his scarf and his friends. Every answered question gives him a feather. `[ui] companion = false` hides him.
+
 ### Claude Code and OpenCode
 
 The button under the input picks who answers: the local models (default), Claude Code or OpenCode, each by model. They run as your own installed tools with your own login (`claude`, then `/login`; `opencode auth login`) and billing. Change the lists with `claude_models` and `opencode_models` in `[agents]`.
