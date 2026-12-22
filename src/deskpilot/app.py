@@ -59,6 +59,7 @@ class DeskPilotApp:
         from deskpilot.audio.capture import PushToTalkRecorder
         from deskpilot.audit import AuditLog
         from deskpilot.core.documents import Library
+        from deskpilot.core.vectors import VectorStore
         from deskpilot.core.orchestrator import Orchestrator
         from deskpilot.core.suhail import DiaryStore
         from deskpilot.events import ErrorEvent, EventBus
@@ -68,7 +69,7 @@ class DeskPilotApp:
         from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
         from deskpilot.platform.gnome_wayland.portal import PortalConnection
         from deskpilot.platform.linux_system import LinuxSystemMonitor
-        from deskpilot.platform.read_documents import read_document
+        from deskpilot.platform.read_documents import picture_of_page, read_document
         from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
         from deskpilot.ui.place import WindowPlace
         from deskpilot.ui.popup import Popup
@@ -92,8 +93,10 @@ class DeskPilotApp:
             agents=make_agents(self.cfg),
             diary=DiaryStore(state_dir() / "suhail.json"),
             system=LinuxSystemMonitor(),
-            library=Library(state_dir() / "library"),
+            library=Library(state_dir() / "library",
+                            VectorStore(state_dir() / "library" / "vectors.db", self.cfg.documents.embed_model)),
             read_document=read_document,
+            picture_of_page=picture_of_page,
             ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()
@@ -112,6 +115,7 @@ class DeskPilotApp:
             return 1
 
         await self._check_model(ErrorEvent)
+        self.orch.study_documents()  # what an earlier run did not finish
         self._spawn(self._start_platform(ErrorEvent))
         self.toggle()
         if self.cfg.computer.alerts:
@@ -120,6 +124,7 @@ class DeskPilotApp:
             await self._quit.wait()
         finally:
             await self.orch.stop()
+            await self.orch.stop_studying()
             for task in list(self._tasks):
                 task.cancel()
             await asyncio.gather(*self._tasks, return_exceptions=True)

@@ -19,6 +19,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   He tells his story in seven written chapters, in Arabic or English, answers questions about it in
   character, notices how you feel, and shows his own feelings. He speaks through the local voice
   model, never sees the screen, and keeps only two counts (feathers and chapter), never what is said.
+- My documents are searched by meaning, with vectors from a local model (bge-m3) kept in one SQLite file.
+  Without that model the search is by words, as before.
+- My documents: scanned PDF pages are read by the vision model in the background; Excel, PowerPoint and CSV
+  files; tables keep their column names; headings from the PDF outline; repeated headers and footers are dropped.
 - My documents: drop PDF, Word, web or text files on the window and ask about them, in Arabic or English
   whatever the language of the file. Answers name the file and page they come from, and say so when the
   answer is not there. The text is kept on this computer only, in a folder that only you can read.

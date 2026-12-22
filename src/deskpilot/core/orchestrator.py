@@ -31,6 +31,7 @@ from deskpilot.core.coords import (
     thumbnail_png,
 )
 from deskpilot.core.documents import (
+    SCAN_PROMPT,
     WORDS_SCHEMA,
     Document,
     DocumentError,
@@ -169,6 +170,11 @@ _PREPARED_IMAGE_ONLY_SECONDS = 10.0
 _READING_SECONDS = 2.0
 _CHECKUPS_KEPT = 4
 _READINGS_KEPT = 3  # questions about documents
+_EMBED_BATCH = 16
+#: More new passages than this are embedded on the GPU (0.02 s each instead of 0.25 s).
+_MANY_PASSAGES = 40
+#: So many missing vectors are made up for while the user waits for an answer; with more, words must do.
+_FEW_PASSAGES = 8
 #: Suhail: seconds per word when he tells a chapter, exchanges he remembers, how freely he speaks.
 _TELLING_PAUSE = 0.07
 _TALES_KEPT = 6
@@ -305,6 +311,7 @@ class Orchestrator:
         system: SystemMonitor | None = None,
         library: Library | None = None,
         read_document: Callable[[Path], Document] | None = None,
+        picture_of_page: Callable[[Path, int], bytes] | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -340,6 +347,10 @@ class Orchestrator:
         self._read_document = read_document
         self._readings: list[tuple[str, str]] = []  # questions about the documents
         self._adding: set[asyncio.Task[None]] = set()
+        self._picture_of_page = picture_of_page
+        self._studying: asyncio.Task[None] | None = None  # vectors and scanned pages, in the background
+        self._reading_page: asyncio.Task[str] | None = None
+        self._by_meaning = True  # False once the embedding model turned out to be missing
         self._watching: asyncio.Task[None] | None = None
         self._checkups: list[tuple[str, str]] = []  # questions about the computer, apart from the screen
         self._tales: list[tuple[str, str]] = []  # the talk with Suhail, apart from the work
@@ -447,6 +458,8 @@ class Orchestrator:
             self._publish(ErrorEvent("other", _MSG_BUSY))
             return
         self._finished = False
+        if self._reading_page is not None:
+            self._reading_page.cancel()  # the user comes first; the page is read again afterwards
         self._task = asyncio.create_task(self._run(intent))
 
     def _resolve_approval(self, approved: bool) -> None:
@@ -620,7 +633,7 @@ class Orchestrator:
 
     def publish_library(self) -> None:
         self._publish(LibraryChanged(tuple(
-            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0) for d in self._library.documents)))
+            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0, len(d.scans)) for d in self._library.documents)))
 
     async def _add_documents(self, paths: Sequence[str]) -> None:
         """Read files in the background; each failure is told and does not stop the others."""
@@ -631,6 +644,69 @@ class Orchestrator:
                 self._library.add(await asyncio.to_thread(self._read_document, Path(path)))
             except DocumentError as exc:
                 self._publish(ErrorEvent("other", str(exc)))
+        await asyncio.to_thread(self._library.tidy)
+        self.publish_library()
+        self.study_documents()
+
+    def study_documents(self) -> None:
+        """Prepare in the background what is not ready yet: vectors, and the text of scanned pages."""
+        if self._studying is None or self._studying.done():
+            self._studying = asyncio.create_task(self._study())
+
+    async def stop_studying(self) -> None:
+        if self._studying is not None:
+            self._studying.cancel()
+            await asyncio.gather(self._studying, return_exceptions=True)
+
+    async def _study(self) -> None:
+        try:
+            many = False
+            while True:
+                if self._task is not None and not self._task.done():
+                    await asyncio.wait({self._task})
+                missing = self._library.without_vectors() if self._by_meaning else []
+                if missing:
+                    many = many or len(missing) > _MANY_PASSAGES
+                    await self._embed_passages(missing[:_EMBED_BATCH], many)
+                    continue
+                if many and self._by_meaning:
+                    many = False
+                    await self._model.release_embedder()
+                if self._picture_of_page is None or (scan := self._library.next_scan()) is None:
+                    return
+                await self._read_scan(*scan)
+        except ModelError as exc:
+            log.warning("the documents are not fully prepared: %s", exc)
+        except Exception:
+            log.exception("preparing the documents failed")
+
+    async def _embed_passages(self, texts: Sequence[str], many: bool = False) -> None:
+        try:
+            self._library.add_vectors(texts, await self._model.embed(texts, many))
+        except ModelMissing as exc:
+            self._by_meaning = False
+            log.warning("documents are searched by words only: %s", exc)
+
+    async def _read_scan(self, document: Document, page: int) -> None:
+        assert self._picture_of_page is not None
+        try:
+            picture = await asyncio.to_thread(self._picture_of_page, Path(document.path), page)
+        except DocumentError as exc:
+            log.warning("scanned pages stay unread: %s", exc)
+            self._library.drop_scans(document)
+            self.publish_library()
+            return
+        if self._task is not None and not self._task.done():
+            return
+        self._reading_page = asyncio.create_task(self._model.read_page(picture, SCAN_PROMPT))
+        try:
+            await asyncio.wait({self._reading_page})
+            if self._reading_page.cancelled():
+                return
+            self._library.scan_read(document, page, self._reading_page.result())
+        finally:
+            self._reading_page.cancel()
+            self._reading_page = None
         self.publish_library()
 
     async def _refresh_documents(self) -> None:
@@ -638,6 +714,7 @@ class Orchestrator:
         for document in self._library.changed() if self._read_document is not None else ():
             with contextlib.suppress(DocumentError):
                 self._library.add(await asyncio.to_thread(self._read_document, Path(document.path)))
+                self.publish_library()
 
     async def _run_documents(self, text: str, spoken: bool) -> None:
         """Answer from the user's documents, with sources. The screen is not used."""
@@ -646,6 +723,11 @@ class Orchestrator:
             raise DocumentError("add a document first / أضف مستنداً أولاً")
         await self._refresh_documents()
         passages = self._library.everything()
+        if not passages and self._library.next_scan() is not None:
+            raise DocumentError("the scanned pages are still being read, ask again in a moment / "
+                                "ما زلت أقرأ الصفحات المصوّرة، اسألني بعد قليل")
+        if passages is None and (vectors := await self._question_vectors(text)):
+            passages = self._library.find_by_meaning(text, vectors)
         if passages is None:
             passages = self._library.find(text, await self._suggest_words(text, spoken))
         messages = build_document_messages(text, passages, self._readings[-_READINGS_KEPT:])
@@ -655,6 +737,26 @@ class Orchestrator:
             self._publish(AnswerSources(tuple((label, *passage.source) for label, passage in sources)))
         self._gain_feather()
         self._readings = [*self._readings, (text, answer)][-_READINGS_KEPT:]
+        self.study_documents()  # goes on after this answer, also with files that changed
+
+    async def _question_vectors(self, text: str) -> list[list[float]]:
+        """Vectors to search with; none if passages have no vectors yet or there is no embedding model."""
+        missing = self._library.without_vectors() if self._by_meaning else []
+        if not self._by_meaning or len(missing) > _FEW_PASSAGES:
+            return []
+        try:
+            if missing:
+                await self._embed_passages(missing)
+            if not self._by_meaning:
+                return []
+            # "And when does it end?" means nothing alone, so it is also searched with the question before.
+            return await self._model.embed([text, *(f"{asked}\n{text}" for asked, _ in self._readings[-1:])])
+        except OllamaUnavailable:
+            raise
+        except ModelError as exc:
+            log.warning("this question is searched by words: %s", exc)
+            self._by_meaning = not isinstance(exc, ModelMissing)
+            return []
 
     async def _suggest_words(self, text: str, spoken: bool) -> str:
         try:

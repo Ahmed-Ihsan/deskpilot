@@ -54,8 +54,9 @@ class DocumentsPanel(QWidget):
 
     def show_documents(self, documents: Sequence[DocumentInfo]) -> None:
         while item := self._rows.takeAt(0):
-            item.widget().setParent(None)
-            item.widget().deleteLater()
+            row = item.widget()  # the item forgets it as soon as it has no parent
+            row.setParent(None)
+            row.deleteLater()
         for document in reversed(documents):  # the newest is what the user just added
             self._rows.addWidget(self._row(document))
         self.summary.setText(self._t("documents_count", n=len(documents)) if documents else self._t("documents_none"))
@@ -69,16 +70,19 @@ class DocumentsPanel(QWidget):
         name = QLabel()
         name.setTextFormat(Qt.TextFormat.PlainText)  # file names are untrusted
         name.setText(name.fontMetrics().elidedText(document.name, Qt.TextElideMode.ElideMiddle, _NAME_WIDTH))
-        amount = QLabel(self._t("documents_pages", n=document.pages) if document.pages else "")
+        words = self._t("documents_pages", n=document.pages) if document.pages else ""
+        if document.scans_left:
+            words = self._t("documents_scans", done=document.pages - document.scans_left, n=document.pages)
+        amount = QLabel(words)
         amount.setObjectName("screenNote")
         remove = QPushButton()
         remove.setProperty("compact", "true")
         remove.setFixedSize(26, 26)
         remove.setIcon(icon("close", MUTED, 16))
         remove.setIconSize(QSize(16, 16))
-        words = self._t("documents_remove", name=document.name)
+        label = self._t("documents_remove", name=document.name)
         remove.setToolTip(self._t("documents_remove_tip"))
-        remove.setAccessibleName(words)
+        remove.setAccessibleName(label)
         remove.setCursor(Qt.CursorShape.PointingHandCursor)
         remove.clicked.connect(lambda: self.remove_clicked.emit(document.id))
         line = QHBoxLayout(row)

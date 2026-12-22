@@ -144,7 +144,7 @@ def test_word_headings_tables_and_web_pages(tmp_path):
     with zipfile.ZipFile(tmp_path / "a.docx", "w") as archive:
         archive.writestr("word/document.xml", xml)
     text = read_document(tmp_path / "a.docx").pages[0]
-    assert "# العنوان" in text and "First line" in text and "A   B" in text and text.count("A") == 1
+    assert "# العنوان" in text and "First line" in text and "A | B" in text and text.count("A") == 1
     (tmp_path / "a.html").write_text("<h1>T</h1><script>bad()</script><p>one <b>two</b> three</p>")
     page = read_document(tmp_path / "a.html").pages[0]
     assert "# T" in page and "one two three" in page and "bad" not in page
@@ -284,6 +284,18 @@ def test_a_document_can_be_removed_and_long_lists_scroll(window):
     first = next(b for b in window.documents.findChildren(QPushButton) if b.accessibleName() == "Remove <b>29</b>.pdf")
     first.click()
     assert window.sent[-1] == RemoveDocumentIntent("29")
+
+
+def test_the_list_follows_every_change_and_shows_scans(window):
+    from PySide6.QtWidgets import QLabel
+
+    window._add_documents(["/home/dev/scan.pdf"])
+    for left in (2, 1):
+        publish(window, LibraryChanged((DocumentInfo("1", "a.pdf", 3, left),)))
+        assert f"scanned, read: {3 - left} of 3" in [label.text() for label in window.documents.findChildren(QLabel)]
+    assert window.conversation.toPlainText().count("pages are pictures") == 1
+    publish(window, LibraryChanged(()))
+    assert window.documents._rows.count() == 0
 
 
 def test_sources_are_listed_under_the_answer(window):

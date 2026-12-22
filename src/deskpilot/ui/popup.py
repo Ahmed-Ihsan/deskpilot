@@ -847,6 +847,8 @@ class Popup(QWidget):
                     self._reading_documents = False
                     if documents:
                         self.conversation.add_line(self._t("documents_ready"), OK_COLOR)
+                        if any(d.scans_left for d in documents):
+                            self.conversation.add_line(self._t("documents_scanning"), MUTED_COLOR)
                         self._react(Act.HAPPY)
                 if self._with_documents:
                     self._fit_height()

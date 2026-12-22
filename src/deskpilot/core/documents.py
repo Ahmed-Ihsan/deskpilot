@@ -1,8 +1,9 @@
 """The user's own documents: split into passages, searched, and quoted with their source.
 
-Search is by words (BM25) with light stemming for Arabic and English, so nothing has to be
-downloaded and adding a file takes a moment. Meaning and language are bridged by the chat model,
-which suggests search words in both languages before the search.
+Search is by meaning (see ``vectors.py``), with the best matches by words (BM25) added for exact
+names, codes and numbers. Of 28 questions, many in another language than the document or in other
+words, meaning alone found the passage for 27, words alone for 13. While there are no vectors, the
+search is by words, and the chat model suggests them in both languages.
 """
 
 from __future__ import annotations
@@ -16,10 +17,14 @@ import re
 import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
+import numpy as np
+
 from deskpilot.core.ports import Message
+from deskpilot.core.tables import table_text
+from deskpilot.core.vectors import VectorStore
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +33,8 @@ log = logging.getLogger(__name__)
 PASSAGE_CHARS = 1000
 CONTEXT_CHARS = 14_000
 _PASSAGES = 9
-#: At most this many from one file while others match too.
+#: Of these, places kept for the best matches by words.
+_BY_WORDS = 2
 MAX_DOCUMENTS = 200
 
 
@@ -46,6 +52,8 @@ class Document:
     #: text per page; one page for files without pages
     pages: tuple[str, ...] = field(repr=False)
     has_pages: bool = False
+    #: pages (from 0) that are pictures and still have to be read by the vision model
+    scans: tuple[int, ...] = ()
 
     @property
     def characters(self) -> int:
@@ -65,11 +73,16 @@ class Passage:
     def source(self) -> tuple[str, int | None]:
         return self.document, self.page
 
+    @property
+    def meaning(self) -> str:
+        """What the vector stands for: the text with where it belongs."""
+        return "\n".join(part for part in (self.document, self.heading, self.text) if part)
 
-def make_document(path: Path, pages: Sequence[str], has_pages: bool) -> Document:
+
+def make_document(path: Path, pages: Sequence[str], has_pages: bool, scans: tuple[int, ...] = ()) -> Document:
     clean = tuple(_clean(page) for page in pages)
     return Document(hashlib.sha256(str(path).encode()).hexdigest()[:12], path.name, str(path), path.stat().st_mtime,
-                    clean, has_pages)
+                    clean, has_pages, scans)
 
 
 def _clean(text: str) -> str:
@@ -213,8 +226,10 @@ class Index:
 class Library:
     """The added documents. With a folder, their text is kept there for the next start."""
 
-    def __init__(self, folder: Path | None = None) -> None:
+    def __init__(self, folder: Path | None = None, vectors: VectorStore | None = None) -> None:
         self._folder = folder
+        self._vectors = VectorStore() if vectors is None else vectors  # an empty store is falsy
+        self._matrix: np.ndarray | None = None
         self.documents: list[Document] = self._load()
         self._index: Index | None = None
 
@@ -222,6 +237,7 @@ class Library:
     def index(self) -> Index:
         if self._index is None:
             self._index = Index([p for d in self.documents for p in split(d)])
+            self._matrix = None
         return self._index
 
     def add(self, document: Document) -> None:
@@ -238,6 +254,37 @@ class Library:
         self._index = None
         if self._folder is not None:
             self._file(document_id).unlink(missing_ok=True)
+        self.tidy()
+
+    def tidy(self) -> None:
+        """Forget the vectors of passages that are gone."""
+        self._vectors.keep_only(p.meaning for p in self.index.passages)
+
+    def without_vectors(self) -> list[str]:
+        return self._vectors.missing(p.meaning for p in self.index.passages)
+
+    def add_vectors(self, texts: Sequence[str], vectors: Sequence[Sequence[float]]) -> None:
+        self._vectors.put(texts, vectors)
+
+    def next_scan(self) -> tuple[Document, int] | None:
+        """A page (from 0) that is a picture and was not read yet."""
+        return next(((d, d.scans[0]) for d in self.documents if d.scans), None)
+
+    def scan_read(self, document: Document, page: int, text: str) -> None:
+        """Keep what a scanned page says. Ignored if the document was removed or read again meanwhile."""
+        for i, known in enumerate(self.documents):
+            if known is document:
+                pages = (*known.pages[:page], _clean(_scan_text(text)), *known.pages[page + 1:])
+                self.documents[i] = replace(known, pages=pages, scans=tuple(s for s in known.scans if s != page))
+                self._index = None
+                self._save(self.documents[i])
+
+    def drop_scans(self, document: Document) -> None:
+        """Give up on pages that cannot be shown, for example because the file is gone."""
+        for i, known in enumerate(self.documents):
+            if known is document:
+                self.documents[i] = replace(known, scans=())
+                self._save(self.documents[i])
 
     def changed(self) -> list[Document]:
         """Documents whose file was modified since it was read. Missing files keep their text."""
@@ -258,7 +305,24 @@ class Library:
 
     def find(self, question: str, more_words: str = "") -> list[Passage]:
         """The passages to answer from, in reading order."""
-        best = self.index.search([(question, 1.0), (more_words, 0.8)])
+        return self._in_reading_order(self.index.search([(question, 1.0), (more_words, 0.8)]))
+
+    def find_by_meaning(self, question: str, vectors: Sequence[Sequence[float]]) -> list[Passage]:
+        """Like ``find``, for one or more vectors of the question. Every passage must have its vector."""
+        passages = self.index.passages
+        if not passages:
+            return []
+        if self._matrix is None:
+            self._matrix = self._vectors.matrix([p.meaning for p in passages])
+        closeness = (np.asarray(vectors, np.float32) @ self._matrix.T).max(axis=0)
+        by_words = self.index.search([(question, 1.0)], _BY_WORDS)
+        by_meaning = [passages[i] for i in np.argsort(-closeness)[:_PASSAGES]]
+        # Words come before the weakest matches by meaning, so a full context drops those.
+        best = dict.fromkeys([*by_meaning[:_PASSAGES - _BY_WORDS], *by_words, *by_meaning])
+        return self._in_reading_order(list(best)[:_PASSAGES])
+
+    @staticmethod
+    def _in_reading_order(best: Sequence[Passage]) -> list[Passage]:
         kept, size = [], 0
         for passage in best:
             size += len(passage.text)
@@ -276,7 +340,7 @@ class Library:
         for path in sorted(self._folder.glob("*.json"), key=lambda p: p.stat().st_mtime) if self._folder else ():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                found.append(Document(**{**data, "pages": tuple(data["pages"])}))
+                found.append(Document(**{**data, "pages": tuple(data["pages"]), "scans": tuple(data.get("scans", ()))}))
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 log.warning("ignoring a damaged library file %s: %s", path.name, exc)
         return found
@@ -293,6 +357,34 @@ class Library:
             os.replace(temp, self._file(document.id))
         except OSError as exc:
             log.warning("the document is usable now but could not be kept: %s", exc)
+
+
+# ---------------------------------------------------------------- scans
+
+SCAN_PROMPT = (
+    "Transcribe this page of a document completely and exactly, in its own language. Write headings as '# heading' and "
+    "tables with ' | ' between the cells, the column names first. Keep every number, date and name exactly. Do not "
+    "translate, explain or add anything. If the page has no text, write only: EMPTY"
+)
+
+
+def _scan_text(reply: str) -> str:
+    """The transcript with its tables in the form of ``table_text``."""
+    if reply.strip() == "EMPTY":
+        return ""
+    done: list[str] = []
+    table: list[list[str]] = []
+    for line in [*reply.replace("**", "").split("\n"), ""]:
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if table and len(cells) != len(table[0]):
+            done.append(table_text(table) + "\n")
+            table = []
+        if len(cells) > 1:
+            if not all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+                table.append(cells)
+        else:
+            done.append(line)
+    return "\n".join(done).strip()
 
 
 _ABOUT_DOCUMENTS = re.compile(

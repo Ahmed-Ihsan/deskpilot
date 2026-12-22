@@ -48,7 +48,7 @@ def make_gateway(cfg: Config) -> OllamaGateway:
     m = cfg.model
     return OllamaGateway(model=m.name, host=m.host, num_ctx=m.num_ctx, keep_alive=m.keep_alive,
                          temperature_agent=m.temperature_agent, temperature_chat=m.temperature_chat,
-                         timeout_s=m.timeout_s, voice_model=cfg.voice.model)
+                         timeout_s=m.timeout_s, voice_model=cfg.voice.model, embed_model=cfg.documents.embed_model)
 
 
 def make_limits(cfg: Config) -> LoopLimits:

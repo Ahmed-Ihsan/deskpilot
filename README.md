@@ -28,7 +28,17 @@ Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memo
 
 ### My documents
 
-Drop files on the window, or press the document button and Add: PDF, Word (.docx), web pages and any text file. Then ask, in Arabic or English; the file can be in the other language. Each answer lists the file and page it comes from. Removing a document from the list deletes DeskPilot's copy of its text (`~/.local/state/deskpilot/library`), not your file. Scanned PDFs without text are not supported.
+Drop files on the window, or press the document button and Add: PDF, Word, Excel, PowerPoint, CSV, web pages and any text file. Then ask, in Arabic or English; the file can be in the other language. Each answer lists the file and page it comes from. Removing a document from the list deletes DeskPilot's copy of its text and its vectors (`~/.local/state/deskpilot/library`), not your file.
+
+Scanned PDF pages are read by the chat model in the background, about 6 seconds a page on an 8 GB GPU; a question interrupts this and it goes on afterwards. Check important numbers from a scan against the page.
+
+Passages are found by meaning with a small embedding model that runs locally:
+
+```bash
+ollama pull bge-m3
+```
+
+Without it the search is by words. Another model can be set as `embed_model` under `[documents]` in the config.
 
 ### This computer
 

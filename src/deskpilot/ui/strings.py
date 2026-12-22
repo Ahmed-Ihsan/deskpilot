@@ -36,12 +36,15 @@ _WORDS: dict[str, tuple[str, str]] = {
     "documents": ("My documents", "مستنداتي"),
     "documents_ask": ("Ask your documents", "اسأل مستنداتك"),
     "documents_empty": (
-        "Drop files here, or press Add. PDF, Word, web pages and text files work. They stay on this computer.",
-        "أفلت ملفاتك هنا، أو اضغط «إضافة». يقرأ PDF وWord وصفحات الويب والملفات النصية، وتبقى كلها على جهازك.",
-    ),
+        "Drop files here or press Add: PDF (also scanned), Word, Excel, PowerPoint, web pages and text. They stay on this computer.",
+        "أفلت ملفاتك هنا، أو اضغط «إضافة»: PDF (حتى الممسوح ضوئياً) وWord وExcel وPowerPoint وصفحات الويب والنصوص. تبقى كلها على جهازك."),
+    "documents_scanning": (
+        "Some pages are pictures. I am reading them in the background, about 6 seconds a page.",
+        "بعض الصفحات مصوّرة. أقرؤها في الخلفية، نحو 6 ثوانٍ لكل صفحة."),
     "documents_none": ("No documents yet", "لا مستندات بعد"),
     "documents_count": ("Documents: {n}", "المستندات: {n}"),
     "documents_pages": ("pages: {n}", "صفحات: {n}"),
+    "documents_scans": ("scanned, read: {done} of {n}", "ممسوح، قُرئ {done} من {n}"),
     "documents_add": ("Add", "إضافة"),
     "documents_pick": ("Documents to read", "المستندات التي يقرؤها"),
     "documents_reading": ("Reading: {n}", "يقرأ الملفات: {n}"),

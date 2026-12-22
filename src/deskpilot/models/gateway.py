@@ -37,6 +37,9 @@ LOCAL_HOSTNAMES: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 # ReadError/RemoteProtocolError: a kept-alive connection closed by the server; safe to retry once.
 _TRANSPORT_ERRORS = (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError)
 _MAX_ERROR_CHARS = 200
+_ALL_LAYERS = 99
+_EMBED_CTX = 2048  # a passage has at most about 500 tokens
+_PAGE_TOKENS = 2500  # a full page has about 1200; more is the model repeating itself
 
 
 def adapt_coordinates(model: str, step: Step, image_size: tuple[int, int]) -> Step:
@@ -111,6 +114,7 @@ class OllamaGateway:
         temperature_chat: float = 0.2,
         timeout_s: float = 60.0,
         voice_model: str = "gemma4:e4b",
+        embed_model: str = "bge-m3",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         _validate_host(host)
@@ -121,6 +125,7 @@ class OllamaGateway:
         self._temperature_agent = temperature_agent
         self._temperature_chat = temperature_chat
         self._voice_model = voice_model
+        self._embed_model = embed_model
         self._capabilities: list[str] | None = None
         self._client = httpx.AsyncClient(base_url=host, timeout=timeout_s, transport=transport)
 
@@ -317,6 +322,30 @@ class OllamaGateway:
         """A short JSON reply that follows ``schema``."""
         body = self._chat_body(messages, temperature=0.0, stream=False, voice=voice, response_format=schema)
         body["options"]["num_predict"] = 300
+        return _message_content(await self._post_json("/api/chat", body))
+
+    # --- documents -------------------------------------------------------
+
+    async def embed(self, texts: Sequence[str], many: bool = False) -> list[list[float]]:
+        # On the CPU a question takes 0.04 s and the chat model stays on the GPU. A whole book would
+        # take minutes there (0.25 s a passage against 0.02 s), so that borrows the GPU.
+        # The GPU must be named: without it Ollama goes on with a copy that is loaded on the CPU.
+        options = {"num_ctx": _EMBED_CTX, "num_gpu": _ALL_LAYERS if many else 0}
+        data = await self._post_json("/api/embed", {
+            "model": self._embed_model, "input": list(texts), "truncate": True, "options": options,
+            "keep_alive": self._keep_alive})
+        vectors = data.get("embeddings")
+        if not isinstance(vectors, list) or len(vectors) != len(texts):
+            raise ModelError("the embedding model returned an unexpected number of vectors")
+        return vectors
+
+    async def release_embedder(self) -> None:
+        await self._post_json("/api/embed", {"model": self._embed_model, "input": [], "keep_alive": 0})
+
+    async def read_page(self, png: bytes, prompt: str) -> str:
+        message: Message = {"role": "user", "content": prompt, "images": [base64.b64encode(png).decode("ascii")]}
+        body = self._chat_body([message], temperature=0.0, stream=False)
+        body["options"]["num_predict"] = _PAGE_TOKENS
         return _message_content(await self._post_json("/api/chat", body))
 
     # --- agent step ------------------------------------------------------

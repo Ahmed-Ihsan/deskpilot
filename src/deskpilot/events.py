@@ -190,6 +190,8 @@ class DocumentInfo:
     name: str
     #: 0 for files without pages
     pages: int = 0
+    #: scanned pages that still have to be read
+    scans_left: int = 0
 
 
 @dataclass(frozen=True)

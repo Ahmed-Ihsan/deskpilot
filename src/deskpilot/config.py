@@ -83,6 +83,12 @@ class VoiceConfig:
 
 
 @dataclass
+class DocumentsConfig:
+    #: finds passages by meaning; without it the search is by words
+    embed_model: str = "bge-m3"
+
+
+@dataclass
 class AgentsConfig:
     """Outside agents offered in the popup, by model. They use their own login and billing."""
 
@@ -114,6 +120,7 @@ class MemoryConfig:
 class Config:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
+    documents: DocumentsConfig = field(default_factory=DocumentsConfig)
     computer: ComputerConfig = field(default_factory=ComputerConfig)
     agents: AgentsConfig = field(default_factory=AgentsConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
@@ -127,6 +134,7 @@ SECTION_TYPES: dict[str, type[Any]] = {
     "computer": ComputerConfig,
     "agents": AgentsConfig,
     "voice": VoiceConfig,
+    "documents": DocumentsConfig,
     "memory": MemoryConfig,
     "model": ModelConfig,
     "capture": CaptureConfig,

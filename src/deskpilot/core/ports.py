@@ -57,6 +57,15 @@ class ModelClient(Protocol):
     async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:
         """A short JSON reply that follows ``schema``."""
 
+    async def embed(self, texts: Sequence[str], many: bool = False) -> list[list[float]]:
+        """A vector for the meaning of each text. ``many``: use the GPU, which the chat model then leaves."""
+
+    async def release_embedder(self) -> None:
+        """Give the GPU back after many texts."""
+
+    async def read_page(self, png: bytes, prompt: str) -> str:
+        """The text on a picture of a page."""
+
     async def plan_step(self, messages: list[Message], image_size: tuple[int, int]) -> Step:
         """Ask for one agent step with the step schema as ``format``.
 

@@ -94,6 +94,20 @@ class FakeModel:
     async def supports_audio(self) -> bool:
         return True
 
+    async def embed(self, texts: Sequence[str], many: bool = False) -> list[list[float]]:
+        """Not there unless a test gives ``embedder``: text -> vector."""
+        embedder = getattr(self, "embedder", None)
+        if embedder is None:
+            raise ModelMissing("no embedding model")
+        self.embedded = [*getattr(self, "embedded", []), (len(texts), many)]
+        return [embedder(text) for text in texts]
+
+    async def release_embedder(self) -> None:
+        self.calls.append("release_embedder")
+
+    async def read_page(self, png: bytes, prompt: str) -> str:
+        return await self.reader(png)
+
     async def transcribe(self, wav: bytes, names: Sequence[str] = ()) -> str:
         self.calls.append("transcribe")
         self.names = tuple(names)

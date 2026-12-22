@@ -1,26 +1,36 @@
-"""Turns a file into text: PDF, Word, web pages and anything that is plain text."""
+"""Turns a file into text that keeps its structure: headings, tables and pages.
+
+PDF, Word, PowerPoint, Excel, CSV, web pages and anything that is plain text. Headings become lines
+that start with "# " and table rows carry their column names (see ``core/tables.py``).
+"""
 
 from __future__ import annotations
 
+import csv
+import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
 import zipfile
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
 
-from deskpilot.core.documents import Document, DocumentError, make_document
+from deskpilot.core.documents import Document, DocumentError, make_document, words_of
+from deskpilot.core.tables import table_text, tables_in_layout
+from deskpilot.platform.pdf_text import UNREADABLE
 
 log = logging.getLogger(__name__)
 
 MAX_BYTES = 60 * 1024 * 1024
 _MAX_CHARS = 3_000_000
 _PDF_TIMEOUT_S = 90
-#: Offered in the file dialog. Other files are accepted too, if they turn out to be text.
-SUFFIXES = (".pdf", ".docx", ".txt", ".md", ".html", ".htm", ".csv", ".json", ".log", ".rst", ".srt", ".tex", ".py")
+#: A page with fewer characters than this is taken for a picture of a page.
+_SCAN_CHARS = 25
 _SECRETS = (".env", ".pem", ".key", ".kdbx")
 
 
@@ -34,77 +44,221 @@ def read_document(path: Path) -> Document:
     if path.stat().st_size > MAX_BYTES:
         raise DocumentError(f"{path.name}: larger than 60 MB / أكبر من 60 ميغابايت")
     kind = path.suffix.lower()
+    scans: tuple[int, ...] = ()
     try:
         if kind == ".pdf":
-            pages, has_pages = _pdf(path), True
-        elif kind == ".docx":
-            pages, has_pages = [_docx(path)], False
+            pages, scans = _pdf(path)
+            has_pages = True
+        elif kind in _OFFICE:
+            pages, has_pages = _OFFICE[kind](path), kind != ".docx"
         else:
             text = _plain(path)
-            pages, has_pages = [_html(text) if kind in (".html", ".htm") else text], False
+            if kind in (".html", ".htm"):
+                text = _html(text)
+            elif kind in (".csv", ".tsv"):
+                text = table_text(list(csv.reader(text.splitlines(), delimiter="\t" if kind == ".tsv" else _delimiter(text))))
+            pages, has_pages = [text], False
     except OSError as exc:
         raise DocumentError(f"{path.name}: could not be read / تعذرت قراءته ({exc.strerror})") from exc
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, csv.Error, ValueError):
+        raise DocumentError(f"{path.name}: damaged or of another kind than its name says / تالف أو من نوع آخر غير اسمه") from None
     if sum(map(len, pages)) > _MAX_CHARS:
         raise DocumentError(f"{path.name}: too much text / نصه طويل جداً")
-    document = make_document(path, pages, has_pages)
-    if document.characters < 3:
-        reason = ("it holds pictures of pages, not text / صفحاته صور وليست نصاً" if kind == ".pdf" else "it is empty / إنه فارغ")
-        english, arabic = reason.split(" / ")
-        raise DocumentError(f"{path.name}: {english} / {path.name}: {arabic}")
+    document = make_document(path, pages, has_pages, scans)
+    if document.characters < 3 and not scans:
+        raise DocumentError(f"{path.name}: it is empty / إنه فارغ")
     return document
 
 
-def _pdf(path: Path) -> list[str]:
-    pdfium = [sys.executable, "-I", str(Path(__file__).with_name("pdf_text.py")), str(path)]
+def _delimiter(text: str) -> str:
+    first = text.split("\n", 1)[0]
+    return max(",;\t", key=first.count)
+
+
+# ---------------------------------------------------------------- PDF
+
+def _run_pdfium(*arguments: str) -> bytes | None:
+    """Output of ``pdf_text.py``; None if PDFium cannot run here. Raises DocumentError for a bad file."""
+    argv = [sys.executable, "-I", str(Path(__file__).with_name("pdf_text.py")), *arguments]
+    base = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
     # With conda's Python, Qt can meet a mix of system and conda libraries unless conda's come first.
-    own_libraries = {**os.environ, "LD_LIBRARY_PATH": str(Path(sys.base_prefix) / "lib")}
-    attempts = [(pdfium, None), (pdfium, own_libraries)]
-    if shutil.which("pdftotext"):
-        attempts.append((["pdftotext", "-layout", "-enc", "UTF-8", str(path), "-"], None))
-    for argv, env in attempts:
-        try:
-            done = subprocess.run(argv, capture_output=True, timeout=_PDF_TIMEOUT_S, stdin=subprocess.DEVNULL, env=env,
-                                  check=False)
-        except subprocess.TimeoutExpired:
-            raise DocumentError(f"{path.name}: took too long to read / استغرقت قراءته وقتاً طويلاً") from None
+    for env in (base, {**base, "LD_LIBRARY_PATH": str(Path(sys.base_prefix) / "lib")}):
+        done = _run(argv, arguments[1], env)
         if done.returncode == 0:
-            return done.stdout.decode("utf-8", "replace").split("\f")[:-1] or [""]
-        log.debug("%s could not read a PDF: %s", argv[0], done.stderr[-300:])
-        if done.returncode == 3:
-            break  # the reader works, the file does not
-    raise DocumentError(f"{path.name}: damaged or locked with a password / تالف أو محمي بكلمة مرور")
+            return done.stdout
+        if done.returncode == UNREADABLE:
+            raise DocumentError(f"{Path(arguments[1]).name}: damaged or locked with a password / تالف أو محمي بكلمة مرور")
+        log.debug("PDFium did not run: %s", done.stderr[-300:])
+    return None
 
 
-def _docx(path: Path) -> str:
-    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+def _run(argv: list[str], path: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     try:
-        with zipfile.ZipFile(path) as archive:
-            info = archive.getinfo("word/document.xml")
-            if info.file_size > MAX_BYTES:
-                raise DocumentError(f"{path.name}: too much text / نصه طويل جداً")
-            root = ElementTree.fromstring(archive.read(info))
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError):
-        raise DocumentError(f"{path.name}: damaged or not a Word file / تالف أو ليس ملف Word") from None
+        return subprocess.run(argv, capture_output=True, timeout=_PDF_TIMEOUT_S, stdin=subprocess.DEVNULL, env=env, check=False)
+    except subprocess.TimeoutExpired:
+        raise DocumentError(f"{Path(path).name}: took too long to read / استغرقت قراءته وقتاً طويلاً") from None
+
+
+def _pdf(path: Path) -> tuple[list[str], tuple[int, ...]]:
+    """Text per page with headings and tables marked, and the pages that are only pictures."""
+    layout: list[str] = []
+    if shutil.which("pdftotext"):
+        done = _run(["pdftotext", "-layout", "-enc", "UTF-8", str(path), "-"], str(path))
+        if done.returncode == 0:
+            layout = done.stdout.decode("utf-8", "replace").split("\f")[:-1]
+    outline: list[tuple[int, str]] = []
+    if (output := _run_pdfium("text", str(path))) is not None:
+        data = json.loads(output)
+        pages, outline = data["pages"], data["outline"]
+    elif layout:
+        pages = layout
+    else:
+        raise DocumentError(f"{path.name}: damaged or locked with a password / تالف أو محمي بكلمة مرور")
+    pages = _without_running_lines([page.replace("\r\n", "\n") for page in pages])
+    scans = tuple(i for i, page in enumerate(pages) if len(re.sub(r"\s", "", page)) < _SCAN_CHARS)
+    titles: dict[int, list[str]] = {}
+    for number, title in outline:
+        titles.setdefault(number, []).append(" ".join(title.split()))
+    finished = []
+    for number, page in enumerate(pages):
+        page = _mark_headings(re.sub(r"(?<=[a-z])-\n(?=[a-z])", "", page), titles.get(number, []))
+        tables = tables_in_layout(layout[number]) if number < len(layout) else []
+        # pdftotext may have broken the words; a table made of words the page does not have is worse than none.
+        known = set(words_of(page))
+        good = [t for t in tables if (found := words_of(t)) and sum(w in known for w in found) >= 0.85 * len(found)]
+        finished.append("\n\n".join([page, *good]))
+    return finished, scans
+
+
+def _without_running_lines(pages: list[str]) -> list[str]:
+    """Drop headers and footers: the same first or last lines, page numbers aside, on most pages."""
+    if len(pages) < 4:
+        return pages
+
+    def shape(line: str) -> str:
+        return re.sub(r"[\d٠-٩]+", "#", " ".join(line.split()))
+
+    edges = Counter()
+    split_pages = [[line for line in page.split("\n")] for page in pages]
+    for lines in split_pages:
+        full = [shape(line) for line in lines if line.strip()]
+        edges.update({*full[:2], *full[-2:]})
+    running = {line for line, count in edges.items() if line and count >= max(3, 0.5 * len(pages))}
+    kept = []
+    for lines in split_pages:
+        full = [i for i, line in enumerate(lines) if line.strip()]
+        drop = {i for i in (*full[:2], *full[-2:]) if shape(lines[i]) in running}
+        kept.append("\n".join(line for i, line in enumerate(lines) if i not in drop))
+    return kept
+
+
+def _mark_headings(page: str, titles: list[str]) -> str:
+    wanted = {"".join(words_of(title)) for title in titles if title}
     lines = []
-    for row in root.iter():
-        if row.tag == f"{word}tr":  # a table row on one line, its cells apart
-            cells = ["".join(t.text or "" for t in cell.iter(f"{word}t")) for cell in row.iter(f"{word}tc")]
-            lines.append("   ".join(cells))
-        elif row.tag == f"{word}p" and not _in_table(row, root, word):
-            style = row.find(f"{word}pPr/{word}pStyle")
-            text = "".join(t.text or "" for t in row.iter(f"{word}t"))
-            heading = style is not None and "heading" in style.get(f"{word}val", "").lower()
-            lines.append(f"\n# {text}\n" if heading and text else f"{text}\n")
+    for line in page.split("\n"):
+        if wanted and len(line) < 150 and "".join(words_of(line)) in wanted and line.strip():
+            lines.append(f"\n# {' '.join(line.split())}\n")
+        else:
+            lines.append(line)
     return "\n".join(lines)
 
 
-def _in_table(paragraph: ElementTree.Element, root: ElementTree.Element, word: str) -> bool:
-    inside = getattr(_in_table, "cache", None)
-    if inside is None or inside[0] is not root:
-        inside = (root, {id(p) for table in root.iter(f"{word}tbl") for p in table.iter(f"{word}p")})
-        _in_table.cache = inside  # type: ignore[attr-defined]
-    return id(paragraph) in inside[1]
+def picture_of_page(path: Path, page: int) -> bytes:
+    """A PNG of one page (from 0), for reading a scan. Raises DocumentError."""
+    picture = _run_pdfium("picture", str(path), str(page))
+    if not picture:
+        raise DocumentError(f"{path.name}: its pages cannot be shown / تعذر عرض صفحاته")
+    return picture
 
+
+# ---------------------------------------------------------------- Office files
+
+def _part(archive: zipfile.ZipFile, name: str) -> ElementTree.Element:
+    info = archive.getinfo(name)
+    if info.file_size > MAX_BYTES:
+        raise DocumentError(f"{Path(archive.filename or name).name}: too much text / نصه طويل جداً")
+    return ElementTree.fromstring(archive.read(info))
+
+
+def _numbered(archive: zipfile.ZipFile, pattern: str) -> list[str]:
+    found = [(int(m[1]), name) for name in archive.namelist() if (m := re.fullmatch(pattern, name))]
+    return [name for _, name in sorted(found)]
+
+
+def _docx(path: Path) -> list[str]:
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+    def text_of(element: ElementTree.Element) -> str:
+        return "".join(t.text or "" for t in element.iter(f"{w}t"))
+
+    lines: list[str] = []
+
+    def walk(parent: ElementTree.Element) -> None:
+        for item in parent:
+            if item.tag == f"{w}tbl":
+                rows = [[" ".join(map(text_of, cell.iter(f"{w}p"))) for cell in row.findall(f"{w}tc")] for row in item.findall(f"{w}tr")]
+                lines.append(table_text(rows))
+            elif item.tag == f"{w}p":
+                style = item.find(f"{w}pPr/{w}pStyle")
+                name = style.get(f"{w}val", "").lower() if style is not None else ""
+                text = text_of(item)
+                lines.append(f"# {text}" if text and ("heading" in name or name == "title") else text)
+            elif item.tag in (f"{w}sdt", f"{w}sdtContent"):
+                walk(item)
+
+    with zipfile.ZipFile(path) as archive:
+        root = _part(archive, "word/document.xml")
+    walk(root.find(f"{w}body") if root.find(f"{w}body") is not None else root)
+    return ["\n\n".join(lines)]
+
+
+def _pptx(path: Path) -> list[str]:
+    a = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    slides = []
+    with zipfile.ZipFile(path) as archive:
+        for name in _numbered(archive, r"ppt/slides/slide(\d+)\.xml"):
+            root = _part(archive, name)
+            tables = [table_text([["".join(t.text or "" for t in cell.iter(f"{a}t")) for cell in row.findall(f"{a}tc")]
+                                  for row in table.findall(f"{a}tr")]) for table in root.iter(f"{a}tbl")]
+            in_tables = {id(p) for table in root.iter(f"{a}tbl") for p in table.iter(f"{a}p")}
+            texts = ["".join(t.text or "" for t in p.iter(f"{a}t")) for p in root.iter(f"{a}p") if id(p) not in in_tables]
+            texts = [text for text in texts if text.strip()]
+            slides.append("\n\n".join([*(f"# {t}" if i == 0 else t for i, t in enumerate(texts)), *tables]))
+    return slides
+
+
+def _xlsx(path: Path) -> list[str]:
+    m = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    sheets = []
+    with zipfile.ZipFile(path) as archive:
+        shared = []
+        if "xl/sharedStrings.xml" in archive.namelist():
+            shared = ["".join(t.text or "" for t in item.iter(f"{m}t")) for item in _part(archive, "xl/sharedStrings.xml").findall(f"{m}si")]
+        names = [sheet.get("name", "") for sheet in _part(archive, "xl/workbook.xml").iter(f"{m}sheet")]
+        for number, part in enumerate(_numbered(archive, r"xl/worksheets/sheet(\d+)\.xml")):
+            rows = []
+            for row in _part(archive, part).iter(f"{m}row"):
+                cells: dict[int, str] = {}
+                for cell in row.findall(f"{m}c"):
+                    letters = re.match(r"[A-Z]*", cell.get("r", ""))[0]  # type: ignore[index]
+                    column = 0
+                    for letter in letters:
+                        column = column * 26 + ord(letter) - 64
+                    value = cell.findtext(f"{m}v") or "".join(t.text or "" for t in cell.iter(f"{m}t"))
+                    if cell.get("t") == "s" and value.isdigit():
+                        value = shared[int(value)]
+                    cells[(column or len(cells) + 1) - 1] = value
+                if cells and max(cells) < 1000:
+                    rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
+            title = names[number] if number < len(names) else ""
+            sheets.append(f"# {title}\n\n{table_text(rows)}" if title else table_text(rows))
+    return sheets
+
+
+_OFFICE = {".docx": _docx, ".pptx": _pptx, ".xlsx": _xlsx}
+
+
+# ---------------------------------------------------------------- text
 
 class _Text(HTMLParser):
     _BREAKS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "table"}
