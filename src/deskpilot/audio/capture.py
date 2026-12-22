@@ -57,6 +57,12 @@ class PushToTalkRecorder:
         self._stream: Any | None = None
         self._chunks: list[np.ndarray] = []
         self._frames = 0
+        self._level = 0.0
+
+    @property
+    def level(self) -> float:
+        """How loud the last moment was, from 0 (silence) to 1; for showing that it hears."""
+        return self._level if self.is_recording else 0.0
 
     @property
     def is_recording(self) -> bool:
@@ -145,6 +151,7 @@ class PushToTalkRecorder:
             chunk = np.array(indata[:remaining], dtype=np.int16, copy=True)
             self._chunks.append(chunk)
             self._frames += len(chunk)
+        self._level = _loudness(chunk)
 
     def _encode_wav(self, chunks: list[np.ndarray]) -> bytes:
         samples = np.concatenate(chunks).astype("<i2", copy=False)
@@ -155,6 +162,13 @@ class PushToTalkRecorder:
             wav.setframerate(self._samplerate)
             wav.writeframes(samples.tobytes())
         return buf.getvalue()
+
+
+def _loudness(chunk: np.ndarray) -> float:
+    """RMS level on a scale that spreads ordinary speech: -55 dBFS is 0, -15 dBFS is 1."""
+    rms = float(np.sqrt(np.mean(chunk.astype(np.float64) ** 2))) if len(chunk) else 0.0
+    decibels = 20 * np.log10(max(rms, 1.0) / 32768)
+    return float(np.clip((decibels + 55) / 40, 0.0, 1.0))
 
 
 def wav_duration(wav: bytes) -> float:

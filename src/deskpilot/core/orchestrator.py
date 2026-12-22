@@ -27,6 +27,7 @@ from deskpilot.core.coords import (
     image_to_logical,
     point_preview,
     prepare_frame,
+    thumbnail_png,
 )
 from deskpilot.core.policy import SafetyPolicy, Verdict
 from deskpilot.core.ports import (
@@ -76,6 +77,7 @@ from deskpilot.events import (
     PauseMemoryIntent,
     PrepareIntent,
     ScreenContext,
+    ScreenRef,
     ShareProposed,
     StateChanged,
     StopIntent,
@@ -162,6 +164,10 @@ class _Capture:
         return (now.at - self.at <= limit
                 and (self.app, self.title, self.text) == (now.app, now.title, now.text)
                 and not frames_differ(self.frame, now.frame))
+
+
+def _screen_ref(screen: ScreenView) -> ScreenRef:
+    return ScreenRef(screen.number, screen.title or screen.app, thumbnail_png(screen.frame))
 
 
 def _exchange_key(exchange: Exchange) -> str:
@@ -516,7 +522,7 @@ class Orchestrator:
         memory = self._recall(text, screen) if screen is not None else Recall()
         if screen is not None:
             self._publish(ScreenContext(
-                screen.label, tuple(s.label for s in self._session.earlier), notes=len(memory)))
+                _screen_ref(screen), tuple(map(_screen_ref, self._session.earlier)), notes=len(memory)))
         answer = await self._stream_answer(
             self._ask_messages(text, screen, memory, spoken=spoken), voice=spoken)
         self._publish(AnswerDone(answer))
@@ -541,7 +547,7 @@ class Orchestrator:
             screen = self._session.observe(
                 capture.frame, capture.text, capture.app, capture.title, self._clock())
             self._last_window = (screen.app, screen.title)
-            self._publish(ScreenContext(screen.label))
+            self._publish(ScreenContext(_screen_ref(screen)))
         history = self._session.history[-self._limits.history_steps:] if self._limits.history_steps > 0 else []
         with_screen = await self._agree_to_share(target, screen, history)
         if with_screen is None:
@@ -602,18 +608,18 @@ class Orchestrator:
         if not target.allow_edits and all((target.kind, key) in self._shared for key in keys):
             return self._shared[target.kind, window_key]
 
-        items = ["your question"]
-        if screen is not None and screen.text:
-            items.append(f"text of {screen.title or screen.app} ({len(screen.text)} characters)")
-        if history:
-            items.append(f"{len(history)} earlier question(s) and answers from this chat")
-        if target.folder:
-            access = "read AND CHANGE" if target.allow_edits else "read"
-            items.append(f"it may {access} the files in {target.folder}")
-        # Without text, as in a browser, the screenshot is all the agent could go by.
-        suggest = screen is not None and not screen.text
+        has_text = screen is not None and bool(screen.text)
         self._publish(ShareProposed(
-            target.label, tuple(items), can_attach_screen=screen is not None, attach_screen=suggest))
+            target.label,
+            window=(screen.title or screen.app) if has_text else "",
+            characters=len(screen.text) if has_text else 0,
+            earlier=len(history),
+            folder=target.folder,
+            edits=target.allow_edits,
+            can_attach_screen=screen is not None,
+            # Without text, as in a browser, the screenshot is all the agent could go by.
+            attach_screen=screen is not None and not has_text,
+        ))
         if not await self._await_approval():
             return None
         attach = self._attach_screen and screen is not None

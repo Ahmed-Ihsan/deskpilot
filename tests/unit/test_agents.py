@@ -249,7 +249,7 @@ async def test_consent_lists_what_is_sent_and_the_answer_comes_from_the_agent():
     await ask(h, "why?")
     card = h.of(ShareProposed)[0]
     assert card.target == "Claude Code · haiku"
-    assert card.items[0] == "your question" and "a.py" in card.items[1]
+    assert card.window == "a.py" and card.characters > 0 and card.earlier == 0 and not card.folder
     assert card.can_attach_screen and not card.attach_screen
     [request] = agents.requests
     assert (request.kind, request.model, request.image_b64, request.folder) == ("claude", "haiku", None, None)
@@ -275,7 +275,7 @@ async def test_a_local_answer_is_not_passed_on_silently():
     await ask(h, "one")
     await h.run(TextIntent("private question"))  # answered locally
     assert await ask(h, "two") == 1
-    assert "2 earlier" in h.of(ShareProposed)[-1].items[2]
+    assert h.of(ShareProposed)[-1].earlier == 2
 
 
 async def test_edits_are_confirmed_every_time():
@@ -283,7 +283,7 @@ async def test_edits_are_confirmed_every_time():
     target = AgentTarget("claude", "haiku", "/home/dev/stock", allow_edits=True)
     assert await ask(h, "fix it", target) == 1
     assert await ask(h, "and this", target) == 1
-    assert "read AND CHANGE" in " ".join(h.of(ShareProposed)[0].items)
+    assert h.of(ShareProposed)[0].edits and h.of(ShareProposed)[0].folder == "/home/dev/stock"
     assert agents.requests[0].allow_edits and agents.requests[0].folder == Path("/home/dev/stock")
 
 

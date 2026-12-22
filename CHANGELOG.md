@@ -8,6 +8,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- New popup design: a semi-transparent window that can be dragged by its header and stays where it was
+  left (double-click moves it back). It starts small and grows with the answer, shows a picture of the
+  screens an answer uses, formats bold, code and lists, and speaks one language, English or Arabic
+  (right to left). `[ui] opacity` (0.6 to 1.0) and `[ui] language` change the defaults.
+- A falcon chick with flying goggles perches on the window. Its scarf has the colour of the current
+  state, it moves with the loudness of your voice, opens its beak with the answer, and waves, hops,
+  preens or dozes off while idle. `[ui] companion = false` turns it off.
 - Ask mode sends the front window's exact text (AT-SPI) next to the screenshot.
 - Screen-understanding benchmark (`bench/screen`): 12 scenes, 57 questions, scored on accuracy,
   hallucination and language. With qwen3.5:9b: 80% from the screenshot alone, 93% with window text.

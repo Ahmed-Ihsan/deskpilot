@@ -6,7 +6,7 @@ from PIL import Image
 
 from deskpilot.core.prompts import build_session_messages
 from deskpilot.core.screen_session import IDLE_SECONDS, ScreenSession
-from deskpilot.events import ChatCleared, NewChatIntent, ScreenContext, TextIntent
+from deskpilot.events import ChatCleared, NewChatIntent, ScreenContext, ScreenRef, TextIntent
 from deskpilot.platform.base import FakeUiTree, Frame, WindowNode, WindowText
 
 from test_orchestrator import FakeModel, make
@@ -107,7 +107,7 @@ async def test_follow_up_after_switching_windows_still_has_the_first_screen():
     await h.run(TextIntent("which item caused it?"))
     sent = h.model.chat_messages[1]
     assert "KeyError" in sent[1]["content"] and "dashboard" in sent[-1]["content"]
-    assert h.of(ScreenContext)[-1] == ScreenContext("Screen 2: browser", ("Screen 1: terminal",))
+    assert h.of(ScreenContext)[-1] == ScreenContext(ScreenRef(2, "browser"), (ScreenRef(1, "terminal"),))
 
 
 async def test_new_chat_forgets_history_and_screens():
@@ -121,7 +121,7 @@ async def test_new_chat_forgets_history_and_screens():
     sent = h.model.chat_messages[1]
     assert len(sent) == 2 and "secret output" not in str(sent)
     assert h.of(ChatCleared)
-    assert h.of(ScreenContext)[-1] == ScreenContext("Screen 1: browser")
+    assert h.of(ScreenContext)[-1] == ScreenContext(ScreenRef(1, "browser"))
 
 
 async def test_new_chat_stops_a_running_answer_first():

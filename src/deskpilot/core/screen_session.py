@@ -33,12 +33,6 @@ class ScreenView:
     app: str = ""
     title: str = ""
 
-    @property
-    def label(self) -> str:
-        """Short name for the UI and the prompt. The title is screen data: untrusted."""
-        name = self.title or self.app
-        return f"Screen {self.number}" + (f": {name[:60]}" if name else "")
-
 
 @dataclass(frozen=True)
 class Exchange:

@@ -7,7 +7,8 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from deskpilot.core.schemas import Step
-from deskpilot.events import Decision
+from deskpilot.events import Decision, ShareProposed
+from deskpilot.ui.strings import Translate, translator
 
 from .bidi import text_direction
 
@@ -49,8 +50,9 @@ def describe_action(step: Step) -> str:
 class ActionPreview(QFrame):
     """Shows thought / action / decision. Hidden until an action is proposed."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, translate: Translate = translator("en"), parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._t = translate
         self.setObjectName("preview")
         self.thought_label = QLabel()
         self.action_label = QLabel()
@@ -64,22 +66,24 @@ class ActionPreview(QFrame):
             label.setWordWrap(True)
         for label in (self.action_label, self.decision_label):
             label.setTextFormat(Qt.TextFormat.PlainText)  # window titles are untrusted
-        self.attach_box = QCheckBox("Screenshot too / مع لقطة الشاشة")
+        self.attach_box = QCheckBox(translate("attach"))
         self.attach_box.hide()
 
-        self.approve_button = QPushButton("✓ موافقة")
+        self.approve_button = QPushButton(translate("approve"))
         self.approve_button.setObjectName("approve")
-        self.reject_button = QPushButton("✗ رفض")
+        self.reject_button = QPushButton(translate("reject"))
         self.reject_button.setObjectName("reject")
         self.set_approval_enabled(False)
 
         buttons = QHBoxLayout()
+        buttons.setSpacing(8)
         buttons.addWidget(self.approve_button)
         buttons.addWidget(self.reject_button)
+        buttons.addStretch(1)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 8, 10, 8)
-        layout.setSpacing(4)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(6)
         layout.addWidget(self.thought_label)
         layout.addWidget(self.action_label)
         layout.addWidget(self.preview_image, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -106,16 +110,27 @@ class ActionPreview(QFrame):
         self.decision_label.setLayoutDirection(text_direction(reason))
         self._set_image(preview_png)
         self.attach_box.hide()
+        self.approve_button.setText(self._t("approve"))
+        self.reject_button.setText(self._t("reject"))
         self.show()
 
-    def show_share(self, target: str, items: tuple[str, ...], can_attach: bool, attach: bool) -> None:
+    def show_share(self, share: ShareProposed) -> None:
         """Ask before anything from the screen goes to an outside agent."""
-        self.thought_label.setText("هذا يخرج من جهازك / This leaves your computer")
-        self.action_label.setText(f"→ {target}")
-        self.decision_label.setText("\n".join(f"• {item}" for item in items))
+        items = [self._t("share_question")]
+        if share.characters:
+            items.append(self._t("share_window", name=share.window, n=share.characters))
+        if share.earlier:
+            items.append(self._t("share_earlier", n=share.earlier))
+        if share.folder:
+            items.append(self._t("share_edit" if share.edits else "share_read", folder=share.folder))
+        self.thought_label.setText(self._t("leaves"))
+        self.action_label.setText(self._t("to", name=share.target))
+        self.decision_label.setText("\n".join(items))
         self._set_image(None)
-        self.attach_box.setVisible(can_attach)
-        self.attach_box.setChecked(attach)
+        self.attach_box.setVisible(share.can_attach_screen)
+        self.attach_box.setChecked(share.attach_screen)
+        self.approve_button.setText(self._t("share"))
+        self.reject_button.setText(self._t("share_not"))
         self.show()
 
     def _set_image(self, png: bytes | None) -> None:

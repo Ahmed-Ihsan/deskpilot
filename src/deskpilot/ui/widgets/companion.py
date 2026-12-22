@@ -1,0 +1,342 @@
+"""A falcon chick with flying goggles that keeps the user company.
+
+It perches on the line under the header. Its scarf has the colour of the current state, it leans in
+and moves with the user's voice, opens its beak with the words of the answer, and does small things
+on its own while nothing happens. ``companion_mind`` decides; this file draws.
+"""
+
+from __future__ import annotations
+
+import math
+import time
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QFont,
+    QLinearGradient,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QRadialGradient,
+)
+from PySide6.QtWidgets import QStyle, QWidget
+
+from deskpilot.ui.theme import AMBER, CYAN
+
+from .chrome import DragHeader
+from .companion_mind import Act, CompanionMind, Mood, Pose
+
+DOWN = "#fbf3e4"
+DOWN_SHADE = "#dcc7a6"
+HOOD = "#7a5640"
+HOOD_LIGHT = "#94694d"
+INK = "#241a16"
+BLUSH = "#f0a58f"
+
+_SIZE = QSize(118, 118)
+#: The drawing space: 100 wide, feet at y = 96.
+_FEET = 96.0
+_FIGURE = 0.84
+#: Time between frames: breathing and dozing need fewer than waving and talking.
+_FRAME_MS, _CALM_MS, _ASLEEP_MS = 33, 55, 90
+
+
+class Companion(DragHeader):
+    """Dragging it moves the window like the header does; a click makes it happy."""
+
+    SIZE = _SIZE
+    #: distance from the widget's top to the line it stands on
+    PERCH = round(_FEET / 100 * _SIZE.height())
+
+    def __init__(self, parent: QWidget | None = None, mind: CompanionMind | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(_SIZE)
+        self.mind = mind or CompanionMind()
+        self._pose = Pose()
+        self._scarf = QColor(CYAN)
+        self._scarf_now = QColor(CYAN)
+        self._pressed_at: QPoint | None = None
+        self._last_frame = time.monotonic()
+        self._timer = QTimer(self)
+        self._timer.setInterval(_FRAME_MS)
+        self._timer.timeout.connect(self._next_frame)
+
+    # ------------------------------------------------------------ public
+
+    def set_mood(self, mood: Mood, color: str | None) -> None:
+        self.mind.set_mood(mood)
+        self._scarf = QColor(color or CYAN)
+        self._settle()
+
+    def play(self, act: Act) -> None:
+        self.mind.play(act)
+        self._settle()
+
+    def _settle(self) -> None:
+        """Without animations, go straight to the new pose and stay there."""
+        if self._animated():
+            return
+        for _ in range(20):
+            self._pose = self.mind.tick(0.05)
+        self._scarf_now = QColor(self._scarf)
+        self.update()
+
+    # ------------------------------------------------------------ time
+
+    def _animated(self) -> bool:
+        return self.style().styleHint(QStyle.StyleHint.SH_Widget_Animation_Duration) > 0
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._last_frame = time.monotonic()
+        self.mind.notice()
+        if self._animated():
+            self._timer.start()
+        super().showEvent(event)
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._timer.stop()  # costs nothing while the window is hidden
+        super().hideEvent(event)
+
+    def _next_frame(self) -> None:
+        now = time.monotonic()
+        self._watch_pointer()
+        self._pose = self.mind.tick(now - self._last_frame)
+        self._last_frame = now
+        calm = self.mind.mood is Mood.IDLE and self.mind.act is None
+        self._timer.setInterval(_ASLEEP_MS if self.mind.mood is Mood.ASLEEP else _CALM_MS if calm else _FRAME_MS)
+        self._scarf_now = _blend(self._scarf_now, self._scarf, 0.18)
+        self.update()
+
+    def _watch_pointer(self) -> None:
+        """Follow the pointer with its eyes while it is over the window."""
+        window = self.window()
+        pointer = QCursor.pos()
+        if self.mind.mood is Mood.IDLE and self.mind.act is None and window.geometry().contains(pointer):
+            away = pointer - self.mapToGlobal(self.rect().center())
+            self.mind.look_at(away.x() / 160, away.y() / 120)
+        else:
+            self.mind.look_away()
+
+    # ------------------------------------------------------------ mouse
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        self._pressed_at = event.globalPosition().toPoint()
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        moved = event.globalPosition().toPoint() - (self._pressed_at or QPoint())
+        super().mouseReleaseEvent(event)
+        if self._pressed_at is not None and moved.manhattanLength() < 5:
+            self.mind.notice()
+            self.play(Act.HAPPY)
+        self._pressed_at = None
+
+    # ------------------------------------------------------------ drawing
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.scale(self.width() / 100, self.height() / 100)
+        self._draw(painter, self._pose)
+        painter.end()
+
+    def _draw(self, p: QPainter, pose: Pose) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        # Room above for hops and stretches.
+        p.translate(50, _FEET)
+        p.scale(_FIGURE, _FIGURE)
+        p.translate(-50, -_FEET)
+        self._draw_feet(p, pose)
+        p.save()
+        # Lean and stretch around the feet, so it never slides off its perch.
+        p.translate(50, _FEET - 3 - pose.lift)
+        p.rotate(pose.lean)
+        p.scale(1 - pose.stretch * 0.6, 1 + pose.stretch)
+        p.translate(-50, -(_FEET - 3))
+        self._draw_scarf_tails(p, pose)
+        self._draw_tail(p)
+        self._draw_body(p)
+        self._draw_wing(p, pose.left_wing, mirrored=False)
+        self._draw_wing(p, pose.right_wing, mirrored=True)
+        self._draw_scarf_band(p)
+        self._draw_hood(p)
+        self._draw_face(p, pose)
+        p.restore()
+        self._draw_signs(p, pose)
+
+    def _draw_feet(self, p: QPainter, pose: Pose) -> None:
+        p.setPen(QPen(QColor(AMBER), 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        for x in (42, 58):
+            y = _FEET - pose.lift
+            for toe in (-3.2, 0, 3.2):
+                p.drawLine(QPointF(x, y - 3.5), QPointF(x + toe, y))
+        p.setPen(Qt.PenStyle.NoPen)
+
+    def _draw_tail(self, p: QPainter) -> None:
+        tail = QPainterPath(QPointF(27, 72))
+        tail.cubicTo(21, 80, 17, 86, 18, 90)
+        tail.cubicTo(25, 91, 32, 89, 38, 84)
+        p.fillPath(tail, QColor(HOOD))
+
+    def _draw_body(self, p: QPainter) -> None:
+        body = QPainterPath(QPointF(50, 22))
+        body.cubicTo(70, 22, 78, 38, 77, 58)
+        body.cubicTo(77, 82, 66, 93, 50, 93)
+        body.cubicTo(34, 93, 23, 82, 23, 58)
+        body.cubicTo(22, 38, 30, 22, 50, 22)
+        light = QRadialGradient(QPointF(44, 42), 56)
+        light.setColorAt(0, QColor(DOWN))
+        light.setColorAt(0.65, QColor(DOWN))
+        light.setColorAt(1, QColor(DOWN_SHADE))
+        p.fillPath(body, light)
+        # A falcon's speckled breast.
+        p.setPen(QPen(QColor(HOOD_LIGHT), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        for x, y in ((43, 78), (50, 81), (57, 78), (46.5, 85), (53.5, 85)):
+            p.drawLine(QPointF(x - 1.5, y), QPointF(x, y + 1.7))
+            p.drawLine(QPointF(x, y + 1.7), QPointF(x + 1.5, y))
+        p.setPen(Qt.PenStyle.NoPen)
+
+    def _draw_wing(self, p: QPainter, raised: float, mirrored: bool) -> None:
+        p.save()
+        if mirrored:
+            p.translate(100, 0)
+            p.scale(-1, 1)
+        p.translate(27, 62)
+        p.rotate(8 + 128 * raised)
+        wing = QPainterPath(QPointF(-2, -5))
+        wing.cubicTo(-10, 2, -10, 17, -3, 25)
+        wing.cubicTo(1, 24, 3, 21, 3.5, 18)
+        wing.cubicTo(7, 13, 7, 2, 3, -4)
+        wing.closeSubpath()
+        shade = QLinearGradient(0, -5, 0, 25)
+        shade.setColorAt(0, QColor(HOOD_LIGHT))
+        shade.setColorAt(1, QColor(HOOD))
+        p.fillPath(wing, shade)
+        p.setPen(QPen(QColor(DOWN_SHADE), 1.1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        p.drawLine(QPointF(-3.5, 13), QPointF(-2.5, 20))
+        p.drawLine(QPointF(0.6, 12), QPointF(0.4, 18))
+        p.restore()
+
+    def _draw_scarf_tails(self, p: QPainter, pose: Pose) -> None:
+        """Two ends that trail to the side, waving with the ``scarf`` value."""
+        dark = self._scarf_now.darker(118)
+        for delay, drop, color in ((0.6, 7.0, dark), (0.0, 0.0, self._scarf_now)):
+            flutter = pose.scarf
+            swing = math.sin(self.mind.time * (3 + 7 * flutter) + delay)
+            end = QPointF(12 - 8 * flutter, 72 + drop - 9 * flutter + 5 * flutter * swing)
+            bend = QPointF(20, 62 + drop * 0.5 - 5 * flutter * swing)
+            ribbon = QPainterPath(QPointF(32, 61))
+            ribbon.quadTo(bend, end)
+            p.strokePath(ribbon, QPen(color, 6.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+
+    def _draw_scarf_band(self, p: QPainter) -> None:
+        band = QPainterPath(QPointF(24, 59))
+        band.quadTo(50, 73, 76, 59)
+        p.strokePath(band, QPen(self._scarf_now, 7.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        fold = QPainterPath(QPointF(31, 63))
+        fold.quadTo(50, 71, 69, 63)
+        p.strokePath(fold, QPen(self._scarf_now.darker(118), 1.3))
+
+    def _draw_hood(self, p: QPainter) -> None:
+        hood = QPainterPath(QPointF(27, 41))
+        hood.cubicTo(27, 26, 38, 20.5, 50, 20.5)
+        hood.cubicTo(62, 20.5, 73, 26, 73, 41)
+        hood.cubicTo(66, 34, 57, 33, 50, 38)
+        hood.cubicTo(43, 33, 34, 34, 27, 41)
+        p.fillPath(hood, QColor(HOOD))
+        tuft = QPainterPath(QPointF(48, 22))
+        tuft.cubicTo(46, 15, 50, 12, 55, 12.5)
+        tuft.cubicTo(51.5, 15, 52, 18, 54, 22)
+        p.fillPath(tuft, QColor(HOOD))
+        # Goggles pushed up on the forehead.
+        p.setPen(QPen(QColor(INK), 3.0))
+        strap = QPainterPath(QPointF(28.5, 34))
+        strap.quadTo(50, 21, 71.5, 34)
+        p.drawPath(strap)
+        for x in (41.5, 58.5):
+            glass = QRadialGradient(QPointF(x - 2, 25), 9)
+            glass.setColorAt(0, QColor("#e9fbff"))
+            glass.setColorAt(1, QColor("#6fbfd6"))
+            p.setBrush(glass)
+            p.setPen(QPen(QColor(AMBER), 2.2))
+            p.drawEllipse(QPointF(x, 27.5), 6.6, 5.8)
+        p.setPen(Qt.PenStyle.NoPen)
+
+    def _draw_face(self, p: QPainter, pose: Pose) -> None:
+        # The head turns: everything on the face moves a little with the look.
+        p.translate(pose.look_x * 2.6, pose.look_y * 1.8)
+        for side in (-1, 1):
+            x = 50 + side * 12.5
+            blush = QColor(BLUSH)
+            blush.setAlphaF(0.35 + 0.4 * max(pose.smile, 0.0))
+            p.setBrush(blush)
+            p.drawEllipse(QPointF(50 + side * 20, 55), 4.4, 2.8)
+            self._draw_eye(p, x, 46.5, pose)
+            if pose.frown > 0.05:
+                p.setPen(QPen(QColor(HOOD), 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawLine(QPointF(x - side * 5, 38.5 - 2.5 * pose.frown), QPointF(x + side * 5, 38.5 + pose.frown))
+                p.setPen(Qt.PenStyle.NoPen)
+        self._draw_beak(p, pose)
+
+    def _draw_eye(self, p: QPainter, x: float, y: float, pose: Pose) -> None:
+        openness = pose.eyes * (1 - pose.smile)
+        if openness < 0.22:
+            # Closed: an arch when happy, a soft curve when blinking or asleep.
+            bend = -5.5 if pose.smile > 0.5 else 3.6
+            lid = QPainterPath(QPointF(x - 5, y + (2 if bend < 0 else 0)))
+            lid.quadTo(x, y + bend, x + 5, y + (2 if bend < 0 else 0))
+            p.strokePath(lid, QPen(QColor(INK), 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            return
+        height = 6.9 * min(openness, 1.2)
+        p.setBrush(QColor(AMBER))
+        p.drawEllipse(QPointF(x, y), 7.6, height + 0.8)
+        p.setBrush(QColor(INK))
+        p.drawEllipse(QPointF(x + pose.look_x * 1.1, y + pose.look_y * 0.9), 6.4, height - 0.4)
+        p.setBrush(QColor("white"))
+        shine_x, shine_y = x + pose.look_x * 2.4 - 1.9, y + pose.look_y * 1.8 - height * 0.36
+        p.drawEllipse(QPointF(shine_x, shine_y), 2.2, 2.2 * min(1.0, openness))
+        p.drawEllipse(QPointF(shine_x + 4.2, shine_y + height * 0.72), 1.0, 1.0)
+
+    def _draw_beak(self, p: QPainter, pose: Pose) -> None:
+        gape = 5.5 * pose.beak
+        if gape > 0.4:
+            lower = QPainterPath(QPointF(46.4, 53.5))
+            lower.quadTo(50, 56 + gape * 1.7, 53.6, 53.5)
+            p.fillPath(lower, QColor("#b5483a"))
+            p.strokePath(lower, QPen(QColor("#d99a35"), 1.6))
+        upper = QPainterPath(QPointF(44.6, 52.5))
+        upper.quadTo(50, 47.5 - gape * 0.25, 55.4, 52.5)
+        upper.quadTo(52.6, 54.5, 50.4, 58.5 - gape * 0.35)
+        upper.quadTo(47.6, 54.5, 44.6, 52.5)
+        p.fillPath(upper, QColor(AMBER))
+
+    def _draw_signs(self, p: QPainter, pose: Pose) -> None:
+        """Sound waves while it listens, z's while it sleeps."""
+        if pose.hearing > 0.03:
+            for ring in range(3):
+                strength = max(0.0, min(1.0, pose.hearing * 3 - ring))
+                if strength <= 0:
+                    continue
+                color = QColor(self._scarf_now)
+                color.setAlphaF(0.9 * strength)
+                p.setPen(QPen(color, 2.0, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                radius = 7 + 5 * ring
+                p.drawArc(QRectF(84 - radius, 33 - radius, 2 * radius, 2 * radius), -42 * 16, 84 * 16)
+        if pose.sleep > 0.3:
+            font = QFont(self.font())
+            font.setBold(True)
+            for i in range(2):
+                rise = (self.mind.time * 0.28 + i * 0.5) % 1.0
+                color = QColor(self._scarf_now)
+                color.setAlphaF(math.sin(math.pi * rise) * pose.sleep)
+                font.setPixelSize(round(8 + 6 * rise))
+                p.setFont(font)
+                p.setPen(color)
+                p.drawText(QPointF(75 + 8 * rise + 2 * math.sin(6 * rise), 30 - 20 * rise), "z")
+
+
+def _blend(now: QColor, target: QColor, share: float) -> QColor:
+    return QColor.fromRgbF(*(a + (b - a) * share for a, b in zip(now.getRgbF()[:3], target.getRgbF()[:3], strict=True)))

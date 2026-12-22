@@ -63,6 +63,12 @@ class HotkeyConfig:
 @dataclass
 class UIConfig:
     force_xcb: bool = True
+    #: how solid the window is, from 0.6 (most transparent) to 1.0
+    opacity: float = 0.88
+    #: "en", "ar", or "auto": Arabic with an Arabic locale or keyboard layout
+    language: str = "auto"
+    #: the falcon chick on top of the window
+    companion: bool = True
 
 
 @dataclass

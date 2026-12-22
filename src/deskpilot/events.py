@@ -113,11 +113,21 @@ class ErrorEvent:
 
 
 @dataclass(frozen=True)
-class ScreenContext:
-    """The screens the answer being prepared can use (labels hold window titles: untrusted)."""
+class ScreenRef:
+    """A screen of this chat, for showing it. The title is screen data: untrusted."""
 
-    current: str
-    earlier: tuple[str, ...] = ()
+    number: int
+    title: str = ""
+    #: a small picture of it
+    png: bytes = field(default=b"", repr=False, compare=False)
+
+
+@dataclass(frozen=True)
+class ScreenContext:
+    """The screens the answer being prepared can use."""
+
+    current: ScreenRef
+    earlier: tuple[ScreenRef, ...] = ()
     #: how many notes from earlier chats are sent with this question
     notes: int = 0
 
@@ -129,11 +139,17 @@ class NotesForgotten:
 
 @dataclass(frozen=True)
 class ShareProposed:
-    """Something from this computer is about to go to an outside agent; the user decides."""
+    """The question and the following are about to go to an outside agent; the user decides."""
 
     target: str
-    #: what is sent, one item per line
-    items: tuple[str, ...]
+    #: window whose text is sent, and how much of it
+    window: str = ""
+    characters: int = 0
+    #: earlier questions and answers of this chat
+    earlier: int = 0
+    #: folder it may read, and also change with ``edits``
+    folder: str = ""
+    edits: bool = False
     #: whether a screenshot can go along, and whether that is suggested
     can_attach_screen: bool = False
     attach_screen: bool = False

@@ -11,8 +11,8 @@ import logging
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QActionGroup, QGuiApplication, QKeyEvent
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QActionGroup, QFont, QGuiApplication, QKeyEvent, QRegion
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
@@ -56,7 +56,31 @@ from deskpilot.events import (
     UserIntent,
 )
 from deskpilot.platform.base import Rect
-from deskpilot.ui.widgets import ActionPreview, ConversationView, describe_action
+from deskpilot.ui.place import WindowPlace, keep_inside
+from deskpilot.ui.strings import Language, one_language, translator
+from deskpilot.ui.theme import (
+    AMBER,
+    CYAN,
+    FONT_FAMILIES,
+    GREEN,
+    MUTED,
+    RED,
+    SLATE,
+    TEXT,
+    icon,
+    stylesheet,
+)
+from deskpilot.ui.widgets import (
+    Act,
+    ActionPreview,
+    ActivityLine,
+    Companion,
+    ConversationView,
+    DragHeader,
+    Mood,
+    ScreenStrip,
+    describe_action,
+)
 from deskpilot.ui.widgets.conversation import (
     ERROR_COLOR,
     MUTED_COLOR,
@@ -68,46 +92,37 @@ from deskpilot.ui.widgets.conversation import (
 log = logging.getLogger(__name__)
 
 POPUP_WIDTH = 520
-_LOCAL_LABEL = "Local / محلي"
-POPUP_HEIGHT = 420
+#: The window starts small and grows with the answer up to a limit; then the text scrolls.
+POPUP_HEIGHT = 290
+_CONVERSATION_MIN, _CONVERSATION_MAX = 110, 380
 TOP_MARGIN = 40
 
-_STATE_TEXT: dict[AgentState, tuple[str, str]] = {
-    AgentState.IDLE: ("Idle / جاهز", "#9aa0a6"),
-    AgentState.LISTENING: ("Listening / يستمع", "#81c995"),
-    AgentState.THINKING: ("Thinking / يفكر", "#8ab4f8"),
-    AgentState.ANSWERING: ("Answering / يجيب", "#c58af9"),
-    AgentState.PROPOSING: ("Proposing / يقترح", "#fdd663"),
-    AgentState.AWAITING_APPROVAL: ("Awaiting approval / بانتظار الموافقة", "#ffb74d"),
-    AgentState.ACTING: ("Acting / ينفذ", "#f28b82"),
-    AgentState.VERIFYING: ("Verifying / يتحقق", "#78d9ec"),
+#: Colour of the running light in each state (None: nothing is running).
+_STATE_COLOR: dict[AgentState, str | None] = {
+    AgentState.IDLE: None,
+    AgentState.LISTENING: GREEN,
+    AgentState.THINKING: CYAN,
+    AgentState.ANSWERING: CYAN,
+    AgentState.PROPOSING: CYAN,
+    AgentState.AWAITING_APPROVAL: AMBER,
+    AgentState.ACTING: GREEN,
+    AgentState.VERIFYING: GREEN,
 }
 
-_STYLE = """
-QFrame#card { background: #202124; border: 1px solid #3c4043; border-radius: 14px; }
-QLabel { color: #e8eaed; }
-QTextBrowser, QLineEdit {
-    background: #292a2d; color: #e8eaed; border: 1px solid #3c4043;
-    border-radius: 8px; padding: 6px; selection-background-color: #3b5a8c;
+
+_MOOD: dict[AgentState, Mood] = {
+    AgentState.IDLE: Mood.IDLE,
+    AgentState.LISTENING: Mood.LISTENING,
+    AgentState.THINKING: Mood.THINKING,
+    AgentState.ANSWERING: Mood.TALKING,
+    AgentState.PROPOSING: Mood.THINKING,
+    AgentState.AWAITING_APPROVAL: Mood.WAITING,
+    AgentState.ACTING: Mood.WORKING,
+    AgentState.VERIFYING: Mood.THINKING,
 }
-QPushButton {
-    background: #35363a; color: #e8eaed; border: 1px solid #4a4c50;
-    border-radius: 8px; padding: 5px 12px;
-}
-QPushButton:hover:enabled { background: #404246; }
-QPushButton:disabled { color: #6f7378; background: #2a2b2e; }
-QPushButton:checked { background: #3b5a8c; border-color: #8ab4f8; }
-QCheckBox { color: #e8eaed; }
-QPushButton#approve:enabled { background: #1e6b3a; border-color: #81c995; }
-QPushButton#reject:enabled { background: #7a2b2b; border-color: #f28b82; }
-QPushButton#stop { color: #f28b82; }
-QMenu { background: #292a2d; color: #e8eaed; border: 1px solid #4a4c50; }
-QMenu::item:selected { background: #3b5a8c; }
-QLabel#screen { color: #9aa0a6; font-size: 11px; }
-QFrame#preview { background: #2b2c30; border: 1px solid #4a4c50; border-radius: 8px; }
-QLabel#previewAction { color: #fdd663; font-family: monospace; }
-QLabel#previewDecision { color: #9aa0a6; }
-"""
+#: How far the companion's head stands out above the window, and how often it hears the microphone.
+_OVERHANG = 54
+_LEVEL_MS = 40
 
 
 class RecorderLike(Protocol):
@@ -122,6 +137,8 @@ class RecorderLike(Protocol):
 
 class Popup(QWidget):
     _event_received = Signal(object)
+    #: the hide button; whoever shows the popup also hides it
+    hide_requested = Signal()
 
     def __init__(
         self,
@@ -130,12 +147,23 @@ class Popup(QWidget):
         recorder: RecorderLike | None = None,
         parent: QWidget | None = None,
         agents: Sequence[AgentTarget] = (),
+        language: Language = "en",
+        opacity: float = 0.82,
+        place: WindowPlace | None = None,
+        companion: bool = False,
     ) -> None:
         super().__init__(parent)
+        self._language = language
+        self._t = translator(language)
+        self._place = place or WindowPlace()
         self._send_intent = send_intent
         self._agent: AgentTarget | None = None
         self._folder = ""
         self._sharing = False
+        self._overhang = _OVERHANG if companion else 0
+        self._pending_act: Act | None = None
+        self._state = AgentState.IDLE  # of the core; listening is shown on top of it
+        self._minimum_height = POPUP_HEIGHT + self._overhang
         self._recorder = recorder
         self._recording = False
         self._chunks_seen = False
@@ -149,15 +177,21 @@ class Popup(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(POPUP_WIDTH)
-        self.setMinimumHeight(POPUP_HEIGHT)
+        self.setMinimumHeight(self._minimum_height)
+        self.resize(POPUP_WIDTH, self._minimum_height)
         self._hidden_for_action = False
-        self.setStyleSheet(_STYLE)
+        font = QFont(self.font())
+        font.setFamilies(FONT_FAMILIES)
+        self.setFont(font)
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if language == "ar" else Qt.LayoutDirection.LeftToRight)
+        self.setStyleSheet(stylesheet(opacity))
 
         self._build_ui(agents)
         self._wire_signals()
         self._init_mic()
         self._apply_state(AgentState.IDLE)
-        self._place_top_center()
+        self._move_to_place()
 
         # The bus may call us from a worker thread: only emit; the connection is queued
         # automatically when emitted from another thread.
@@ -172,79 +206,151 @@ class Popup(QWidget):
         card.setObjectName("card")
         self._card = card
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setContentsMargins(0, self._overhang, 0, 0)
         # Height is managed by ``_fit_height``; don't let the layout pin a stale minimum.
         outer.setSizeConstraint(QVBoxLayout.SizeConstraint.SetNoConstraint)
         outer.addWidget(card)
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(16, 10, 16, 14)
+        layout.setSpacing(10)
+        self._build_header(layout)
 
-        self.status_label = QLabel()
-        self.stop_button = QPushButton("■ Stop")
-        self.stop_button.setObjectName("stop")
-        self.new_chat_button = QPushButton("＋ New chat")
-        self.new_chat_button.setToolTip(
-            "محادثة جديدة، مع بقاء ملاحظات النوافذ / Start over; notes about windows are kept")
-        self.memory_button = QPushButton("Memory")
-        self.memory_button.setToolTip("ما يتذكره عن النوافذ / What is remembered about windows")
-        self.memory_button.setMenu(self._build_memory_menu())
-        status_row = QHBoxLayout()
-        status_row.addWidget(self.status_label, 1)
-        status_row.addWidget(self.memory_button)
-        status_row.addWidget(self.new_chat_button)
-        status_row.addWidget(self.stop_button)
-        layout.addLayout(status_row)
-
-        self.screen_label = QLabel()
-        self.screen_label.setObjectName("screen")
-        self.screen_label.setTextFormat(Qt.TextFormat.PlainText)  # titles are untrusted
-        self.screen_label.hide()
-        layout.addWidget(self.screen_label)
+        self.screens = ScreenStrip(self._t)
+        layout.addWidget(self.screens)
 
         self.conversation = ConversationView()
+        self.conversation.set_hint(self._t("empty"))
         layout.addWidget(self.conversation, 1)
 
-        self.preview = ActionPreview()
+        self.preview = ActionPreview(self._t)
         self.approve_button = self.preview.approve_button
         self.reject_button = self.preview.reject_button
         layout.addWidget(self.preview)
 
-        self.input = QLineEdit()
-        self.input.setPlaceholderText("اسأل عن شاشتك… / Ask about your screen…")
-        self.mode_button = QPushButton("Agent")
-        self.mode_button.setCheckable(True)
-        self.mode_button.setToolTip("Unchecked: ask about the screen. Checked: agent may act.")
-        self.mic_button = QPushButton("🎤")
-        self.mic_button.setToolTip("Hold to talk")
-        input_row = QHBoxLayout()
-        input_row.addWidget(self.input, 1)
-        input_row.addWidget(self.mode_button)
-        input_row.addWidget(self.mic_button)
-        layout.addLayout(input_row)
-
-        self.agent_button = QPushButton(_LOCAL_LABEL)
-        self.agent_button.setToolTip("من يجيب / Who answers")
-        self.agent_button.setMenu(self._build_agent_menu(agents))
-        self.folder_button = QPushButton()
-        self.folder_button.setToolTip("المجلد الذي يمكنه قراءته / The folder it may read")
-        self.edits_box = QCheckBox("May edit / يعدّل الملفات")
-        agent_row = QHBoxLayout()
-        agent_row.addWidget(self.agent_button)
-        agent_row.addWidget(self.folder_button)
-        agent_row.addWidget(self.edits_box)
-        agent_row.addStretch(1)
-        layout.addLayout(agent_row)
-        self.agent_button.setVisible(bool(agents))
+        self._build_composer(layout, agents)
         self._choose_agent(None)
+        self._build_companion()
+
+    def _build_companion(self) -> None:
+        self.companion: Companion | None = None
+        if not self._overhang:
+            return
+        self.companion = Companion(self)
+        self.companion.setToolTip(self._t("pet"))
+        self.companion.moved.connect(self._remember_place)
+        self.companion.reset.connect(self._reset_place)
+        self._level_timer = QTimer(self)
+        self._level_timer.setInterval(_LEVEL_MS)
+        self._level_timer.timeout.connect(
+            lambda: self.companion.mind.hear(getattr(self._recorder, "level", 0.0)))
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        if self.companion is None:
+            return
+        self._card.layout().activate()
+        line = self._card.y() + self.activity.y()
+        leading = 14
+        right_to_left = self.layoutDirection() is Qt.LayoutDirection.RightToLeft
+        x = self.width() - leading - self.companion.width() if right_to_left else leading
+        self.companion.move(x, line - self.companion.PERCH + 1)
+        self.companion.raise_()
+        # Outside the card only the companion takes clicks; the rest belongs to the window below.
+        self.setMask(QRegion(self._card.geometry()).united(QRegion(self.companion.geometry())))
+
+    def _build_header(self, layout: QVBoxLayout) -> None:
+        self.header = DragHeader()
+        self.header.setToolTip(self._t("drag"))
+        self.status_label = QLabel()
+        self.status_label.setObjectName("status")
+        self.memory_button = self._icon_button("memory", "memory")
+        self.memory_button.setMenu(self._build_memory_menu())
+        self.new_chat_button = self._icon_button("new", "new_chat")
+        self.hide_button = self._icon_button("hide", "hide")
+        row = QHBoxLayout(self.header)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        if self._overhang:
+            row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
+        row.addWidget(self.status_label, 1)
+        for button in (self.memory_button, self.new_chat_button, self.hide_button):
+            row.addWidget(button)
+        layout.addWidget(self.header)
+        self.activity = ActivityLine()
+        layout.addWidget(self.activity)
+
+    def _build_composer(self, layout: QVBoxLayout, agents: Sequence[AgentTarget]) -> None:
+        """The question, and under it who answers and what they may do."""
+        self.composer = QFrame()
+        self.composer.setObjectName("composer")
+        self.input = QLineEdit()
+        self.input.setPlaceholderText(self._t("ask"))
+        self.input.installEventFilter(self)
+        self.mic_button = self._icon_button("mic", "mic")
+        self.mic_button.setObjectName("mic")
+        self.send_button = self._icon_button("send", "send", SLATE)
+        self.send_button.setObjectName("send")
+        self.stop_button = self._icon_button("stop", "stop", RED)
+        self.stop_button.setObjectName("stop")
+        question = QHBoxLayout()
+        question.setSpacing(6)
+        question.addWidget(self.input, 1)
+        for button in (self.mic_button, self.send_button, self.stop_button):
+            question.addWidget(button)
+
+        self.agent_button = self._chip("")
+        self.agent_button.setToolTip(self._t("who"))
+        self.agent_button.setIcon(icon("down", MUTED, 16))
+        self.agent_button.setMenu(self._build_agent_menu(agents))
+        self.folder_button = self._chip("")
+        self.folder_button.setIcon(icon("folder", MUTED, 16))
+        self.folder_button.setToolTip(self._t("folder_tip"))
+        self.edits_box = QCheckBox(self._t("edits"))
+        self.mode_button = self._chip(self._t("control"))
+        self.mode_button.setIcon(icon("pointer", MUTED, 16))
+        self.mode_button.setCheckable(True)
+        self.mode_button.setToolTip(self._t("control_tip"))
+        self.mode_button.toggled.connect(
+            lambda on: self.mode_button.setIcon(icon("pointer", GREEN if on else MUTED, 16)))
+        options = QHBoxLayout()
+        options.setSpacing(4)
+        for widget in (self.agent_button, self.folder_button, self.edits_box):
+            options.addWidget(widget)
+        options.addStretch(1)
+        options.addWidget(self.mode_button)
+        self.agent_button.setVisible(bool(agents))
+
+        rows = QVBoxLayout(self.composer)
+        rows.setContentsMargins(12, 8, 8, 6)
+        rows.setSpacing(4)
+        rows.addLayout(question)
+        rows.addLayout(options)
+        layout.addWidget(self.composer)
+
+    def _icon_button(self, name: str, words: str, color: str = TEXT) -> QPushButton:
+        button = QPushButton()
+        button.setProperty("compact", "true")
+        button.setIcon(icon(name, color))
+        button.setIconSize(QSize(20, 20))
+        button.setToolTip(self._t(words))
+        button.setAccessibleName(self._t(words))
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        return button
+
+    @staticmethod
+    def _chip(text: str) -> QPushButton:
+        button = QPushButton(text)
+        button.setProperty("chip", "true")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        return button
 
     def _build_agent_menu(self, agents: Sequence[AgentTarget]) -> QMenu:
         menu = QMenu(self)
         group = QActionGroup(menu)
         self.agent_actions = {}
         for target in (None, *agents):
-            action = menu.addAction(target.label if target is not None else _LOCAL_LABEL)
+            action = menu.addAction(target.label if target is not None else self._t("local"))
             action.setCheckable(True)
             action.setChecked(target is None)
             action.triggered.connect(lambda _checked, chosen=target: self._choose_agent(chosen))
@@ -256,24 +362,25 @@ class Popup(QWidget):
         """Who answers from now on. The local models are the only ones that keep it all here."""
         self._agent = target
         outside = target is not None
-        self.agent_button.setText(target.label if target is not None else _LOCAL_LABEL)
+        self.agent_button.setText(target.label if target is not None else self._t("local"))
+        self._restyle(self.agent_button, "outside", outside)
         if outside:
             self.mode_button.setChecked(False)  # desktop control stays local
-        self.mode_button.setEnabled(not outside)
+        self.mode_button.setVisible(not outside)
         self.folder_button.setVisible(outside)
         self._set_folder(self._folder)
 
     def _set_folder(self, folder: str) -> None:
         self._folder = folder
         name = folder.rstrip("/").rsplit("/", 1)[-1]
-        self.folder_button.setText(f"📁 {name[:24]}" if folder else "📁 No folder / بلا مجلد")
+        self.folder_button.setText(name[:24] if folder else self._t("folder"))
         self.edits_box.setVisible(self._agent is not None and bool(folder))
         if not folder:
             self.edits_box.setChecked(False)
 
     def _pick_folder(self) -> None:
         """Choose a folder; cancelling the dialog goes back to none."""
-        self._set_folder(QFileDialog.getExistingDirectory(self, "Folder the agent may read", self._folder))
+        self._set_folder(QFileDialog.getExistingDirectory(self, self._t("folder_tip"), self._folder))
 
     @property
     def agent(self) -> AgentTarget | None:
@@ -284,22 +391,29 @@ class Popup(QWidget):
 
     def _build_memory_menu(self) -> QMenu:
         menu = QMenu(self)
-        menu.addAction("انسَ هذه النافذة / Forget this window").triggered.connect(
+        menu.addAction(self._t("forget_window")).triggered.connect(
             lambda: self._send_intent(ForgetIntent("window")))
-        menu.addAction("انسَ كل شيء / Forget everything").triggered.connect(
+        menu.addAction(self._t("forget_all")).triggered.connect(
             lambda: self._send_intent(ForgetIntent("all")))
         menu.addSeparator()
-        self.pause_memory_action = menu.addAction("إيقاف التذكر مؤقتاً / Pause memory")
+        self.pause_memory_action = menu.addAction(self._t("pause_memory"))
         self.pause_memory_action.setCheckable(True)
         self.pause_memory_action.toggled.connect(self._pause_memory)
         return menu
 
     def _pause_memory(self, paused: bool) -> None:
-        self.memory_button.setText("Memory off" if paused else "Memory")
+        self.memory_button.setIcon(icon("memory-off", AMBER) if paused else icon("memory"))
+        words = self._t("memory_off" if paused else "memory")
+        self.memory_button.setToolTip(words)
+        self.memory_button.setAccessibleName(words)
         self._send_intent(PauseMemoryIntent(paused))
 
     def _wire_signals(self) -> None:
         self.input.returnPressed.connect(self._submit_text)
+        self.send_button.clicked.connect(self._submit_text)
+        self.hide_button.clicked.connect(self.hide_requested)
+        self.header.moved.connect(self._remember_place)
+        self.header.reset.connect(self._reset_place)
         self.input.textEdited.connect(self._typing)
         self.stop_button.clicked.connect(self._send_stop)
         self.new_chat_button.clicked.connect(self._new_chat)
@@ -311,19 +425,34 @@ class Popup(QWidget):
 
     def _init_mic(self) -> None:
         if self._recorder is None:
-            self._disable_mic("Microphone unavailable")
+            self._disable_mic()
 
-    def _disable_mic(self, reason: str) -> None:
+    def _disable_mic(self, detail: str = "") -> None:
+        reason = self._t("no_mic") + (f": {detail}" if detail else "")
         self.mic_button.setEnabled(False)
         self.mic_button.setToolTip(reason)
-        self.conversation.add_line(f"⚠ {reason} / الميكروفون غير متاح", ERROR_COLOR)
+        self.conversation.add_line(reason, ERROR_COLOR)
 
-    def _place_top_center(self) -> None:
-        screen = QGuiApplication.primaryScreen()
+    # ------------------------------------------------------------ position
+
+    def _move_to_place(self) -> None:
+        """Where the user left it, or the top centre; always fully on a screen."""
+        wanted = self._place.position
+        screen = (QGuiApplication.screenAt(wanted) if wanted is not None else None) or QGuiApplication.primaryScreen()
         if screen is None:
             return
         area = screen.availableGeometry()
-        self.move(area.x() + (area.width() - self.width()) // 2, area.y() + TOP_MARGIN)
+        if wanted is None:
+            wanted = QPoint(area.x() + (area.width() - self.width()) // 2, area.y() + TOP_MARGIN)
+        self.move(keep_inside(wanted, self.size(), area))
+
+    def _remember_place(self) -> None:
+        self._place.save(self.pos())
+        self._move_to_place()
+
+    def _reset_place(self) -> None:
+        self._place.save(None)
+        self._move_to_place()
 
     # ------------------------------------------------------------ public API
 
@@ -336,7 +465,7 @@ class Popup(QWidget):
         if self.isVisible():
             self.hide()
             return
-        self._place_top_center()
+        self._move_to_place()
         self.show()
         self.raise_()
         self.activateWindow()
@@ -361,7 +490,7 @@ class Popup(QWidget):
         self._hidden_for_action = False
         if self.isVisible():
             return
-        self._place_top_center()
+        self._move_to_place()
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         try:
             self.show()
@@ -369,20 +498,33 @@ class Popup(QWidget):
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
 
     def _fit_height(self) -> None:
-        """Grow to fit the preview (or shrink back to the minimum when it hides)."""
+        """Fit the conversation and the approval card.
+
+        Never called between typing a question and capturing the screen: the area under the
+        window is blanked in the capture, so another size would look like another screen.
+        """
+        wanted = max(_CONVERSATION_MIN, min(_CONVERSATION_MAX, self.conversation.content_height() + 8))
+        self.conversation.setMinimumHeight(wanted)
         # Layouts re-measure lazily (queued LayoutRequest) and parents cache child hints;
         # invalidate bottom-up so the size hint reflects a label just shown or hidden.
         for layout in (self.preview.layout(), self._card.layout(), self.layout()):
             layout.invalidate()
             layout.activate()
-        self.resize(POPUP_WIDTH, max(POPUP_HEIGHT, self.layout().sizeHint().height()))
+        self.resize(POPUP_WIDTH, max(self._minimum_height, self.layout().sizeHint().height()))
+        self._move_to_place()  # near the bottom edge, a taller window has to move up
 
     def capture_exclusion(self) -> list[Rect]:
         """Screen rectangles the screen capture must blank out (the popup itself)."""
         if not self.isVisible():
             return []
         g = self.frameGeometry()
-        return [Rect(g.x(), g.y(), g.width(), g.height())]
+        if self.companion is None:
+            return [Rect(g.x(), g.y(), g.width(), g.height())]
+        # Not the empty strip next to the companion: the window below shows there.
+        c = self.companion.geometry()
+        top = self._overhang
+        return [Rect(g.x(), g.y() + top, g.width(), g.height() - top),
+                Rect(g.x() + c.x(), g.y() + max(0, c.y()), c.width(), top - max(0, c.y()))]
 
     # ------------------------------------------------------------ user input
 
@@ -392,6 +534,8 @@ class Popup(QWidget):
 
     def _typing(self, text: str) -> None:
         """On the first character, let the core look at the screen while the user types on."""
+        if self.companion is not None:
+            self.companion.mind.notice()
         started = bool(text) and not self._typed
         self._typed = bool(text)
         if started and self.mode == "ask" and self._agent is None:
@@ -411,17 +555,6 @@ class Popup(QWidget):
         # The view is cleared by ChatCleared, after a running answer has really stopped.
         self._send_intent(NewChatIntent())
         self.input.setFocus()
-
-    def _show_screens(self, current: str, earlier: tuple[str, ...], notes: int) -> None:
-        """Say which screens the answer can use, so a mix-up is visible to the user."""
-        lines = [f"🖥 {current}"] + ([f"↩ {' · '.join(earlier)}"] if earlier else [])
-        if notes:
-            lines.append(f"🗒 {notes} note{'s' if notes > 1 else ''} from earlier chats / ملاحظات سابقة")
-        metrics = self.screen_label.fontMetrics()
-        width = POPUP_WIDTH - 40
-        self.screen_label.setText(
-            "\n".join(metrics.elidedText(line, Qt.TextElideMode.ElideRight, width) for line in lines))
-        self.screen_label.show()
 
     def _send_stop(self) -> None:
         self._send_intent(StopIntent())
@@ -450,8 +583,6 @@ class Popup(QWidget):
 
     def start_listening(self) -> bool:
         self._mic_pressed()
-        if self._recording:
-            self._apply_state(AgentState.LISTENING)
         return self._recording
 
     def stop_listening(self) -> None:
@@ -464,20 +595,24 @@ class Popup(QWidget):
             self._recorder.start()
         except Exception as exc:  # noqa: BLE001 - any recorder failure means no mic
             log.warning("microphone unavailable: %s", exc)
-            self._disable_mic(f"Microphone unavailable: {exc}")
+            self._disable_mic(str(exc))
             return
         self._recording = True
+        self._restyle(self.mic_button, "live", True)
+        self._apply_state(AgentState.LISTENING)
         self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._agent is None))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
             return
         self._recording = False
+        self._restyle(self.mic_button, "live", False)
+        self._apply_state(self._state)
         try:
             wav = self._recorder.stop()
         except Exception as exc:  # noqa: BLE001
             log.warning("recorder stop failed: %s", exc)
-            self.conversation.add_line(f"⚠ Recording failed: {exc}", ERROR_COLOR)
+            self.conversation.add_line(f"{self._t('recording_failed')}: {exc}", ERROR_COLOR)
             return
         if wav:
             self._send_intent(AudioIntent(wav, self.mode, self.agent))
@@ -486,6 +621,8 @@ class Popup(QWidget):
         if self._recorder is None or not self._recording:
             return
         self._recording = False
+        self._restyle(self.mic_button, "live", False)
+        self._apply_state(self._state)
         try:
             self._recorder.cancel()
         except Exception:  # noqa: BLE001
@@ -496,32 +633,39 @@ class Popup(QWidget):
     def _on_event(self, event: AgentEvent) -> None:
         match event:
             case StateChanged(state=state):
+                self._state = state
                 self._apply_state(state)
             case ChatCleared():
                 self.conversation.clear_all()
                 self._chunks_seen = False
-                self.screen_label.hide()
-            case ShareProposed(target=target, items=items, can_attach_screen=can, attach_screen=attach):
+                self.screens.hide()
+                self._fit_height()
+            case ShareProposed():
                 self._sharing = True
-                self.preview.show_share(target, items, can, attach)
+                self.preview.show_share(event)
                 self._fit_height()
             case AgentStatus(text=text):
                 self.conversation.add_line(f"… {text}", MUTED_COLOR)
             case NotesForgotten(count=count):
-                self.conversation.add_line(f"🗒 Forgot {count} / تم نسيان {count}", MUTED_COLOR)
+                self.conversation.add_line(self._t("forgot", n=count), MUTED_COLOR)
             case ScreenContext(current=current, earlier=earlier, notes=notes):
-                self._show_screens(current, earlier, notes)
+                self.screens.show_screens(current, earlier, notes)
             case TranscriptReady(text=text):
                 self._last_question = text
                 self.conversation.add_line(f"🎤 {text}", USER_COLOR)
             case AnswerChunk(text=text):
                 self._chunks_seen = True
                 self.conversation.append_assistant(text)
+                if self.companion is not None:
+                    self.companion.mind.say()
+                self._fit_height()
             case AnswerDone(text=text):
                 if not self._chunks_seen and text:
                     self.conversation.add_line(text)
                 self._chunks_seen = False
                 self.conversation.close_assistant()
+                self._react(Act.HAPPY)
+                self._fit_height()
             case ActionProposed(step=step, decision=decision, reason=reason, preview_png=png, target=target):
                 self.preview.show_proposal(step, decision, reason, png, target)
                 self._fit_height()
@@ -534,19 +678,48 @@ class Popup(QWidget):
                     self.conversation.add_line(f"✗ {desc}{suffix}", ERROR_COLOR)
             case TaskFinished(reason=reason, summary=summary):
                 color = MUTED_COLOR if reason == "done" else WARN_COLOR
-                line = f"■ {reason}: {summary}" if summary else f"■ {reason}"
-                self.conversation.add_line(line, color)
+                if summary:
+                    self.conversation.add_line(one_language(summary, self._language), color)
                 self.preview.hide()
                 self._fit_height()
-            case ErrorEvent(kind=kind, message=message):
-                self.conversation.add_line(f"⚠ {kind}: {message}", ERROR_COLOR)
+            case ErrorEvent(message=message):
+                self._react(Act.SAD)
+                self.conversation.add_line(one_language(message, self._language), ERROR_COLOR)
+                self._fit_height()
 
     def _apply_state(self, state: AgentState) -> None:
-        text, color = _STATE_TEXT[state]
-        self.status_label.setText(f"● {text}")
-        self.status_label.setStyleSheet(f"color: {color}; font-weight: 600;")
+        color = _STATE_COLOR[state]
+        self.status_label.setText(self._t(state.value))
+        self.status_label.setStyleSheet(f"color: {color or TEXT};")
+        self.activity.show_activity(color)
+        if self.companion is not None:
+            self.companion.set_mood(_MOOD[state], color)
+            listening = state is AgentState.LISTENING
+            (self._level_timer.start if listening else self._level_timer.stop)()
+            if self._pending_act is not None and state is AgentState.IDLE:
+                self.companion.play(self._pending_act)
+            self._pending_act = None
+        busy = state not in (AgentState.IDLE, AgentState.LISTENING)
+        self.send_button.setVisible(not busy)
+        self.stop_button.setVisible(busy)
         self.preview.set_approval_enabled(state is AgentState.AWAITING_APPROVAL)
         if self._sharing and state is not AgentState.AWAITING_APPROVAL:
             self._sharing = False
             self.preview.hide()
             self._fit_height()
+
+    def _react(self, act: Act) -> None:
+        """Show how it went once the work is over (the end of a mood would cut it short)."""
+        self._pending_act = act
+
+    def eventFilter(self, watched, event: QEvent) -> bool:  # noqa: N802 - Qt override
+        if watched is self.input and event.type() in (QEvent.Type.FocusIn, QEvent.Type.FocusOut):
+            self._restyle(self.composer, "active", event.type() == QEvent.Type.FocusIn)
+        return super().eventFilter(watched, event)
+
+    @staticmethod
+    def _restyle(widget: QWidget, name: str, on: bool) -> None:
+        """Set a property the stylesheet looks at; Qt only re-reads it when told to."""
+        widget.setProperty(name, "true" if on else "false")
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)

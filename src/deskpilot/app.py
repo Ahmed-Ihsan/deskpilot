@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from deskpilot.config import Config, RestoreTokenStore
+from deskpilot.config import Config, RestoreTokenStore, state_dir
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,9 @@ class DeskPilotApp:
         from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
         from deskpilot.platform.gnome_wayland.portal import PortalConnection
         from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
+        from deskpilot.ui.place import WindowPlace
         from deskpilot.ui.popup import Popup
+        from deskpilot.ui.strings import detect_language
 
         self.bus = EventBus()
         self.gateway = make_gateway(self.cfg)
@@ -87,7 +89,11 @@ class DeskPilotApp:
             ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()
-        self.popup = Popup(self.bus, self._send_intent, PushToTalkRecorder(), agents=agent_targets(self.cfg))
+        self.popup = Popup(self.bus, self._send_intent, PushToTalkRecorder(), agents=agent_targets(self.cfg),
+                           language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
+                           place=WindowPlace(state_dir() / "window.json"),
+                           companion=self.cfg.ui.companion)
+        self.popup.hide_requested.connect(self.toggle)
 
         control = ControlServer({"toggle": self.toggle, "stop": self.stop, "quit": self._quit.set})
         try:

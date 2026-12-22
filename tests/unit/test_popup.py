@@ -5,7 +5,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -157,8 +157,7 @@ def test_approve_and_reject_send_intents(h):
 
 def test_status_label_shows_state(h):
     h.publish(StateChanged(AgentState.LISTENING))
-    assert "Listening" in h.popup.status_label.text()
-    assert "يستمع" in h.popup.status_label.text()
+    assert h.popup.status_label.text() == "Listening"
 
 
 # ---------------------------------------------------------------- events
@@ -356,7 +355,7 @@ def test_popup_height_grows_with_preview_and_shrinks_back(h):
     assert h.popup.height() == base
     propose(h, make_png())
     h.publish(TaskFinished("done", ""))
-    assert 420 <= h.popup.height() <= base
+    assert 290 <= h.popup.height() <= base
 
 
 def test_height_growth_keeps_top_center_placement(h):
@@ -453,39 +452,43 @@ def test_rtl_detection():
 
 # ---------------------------------------------------------------- screen session
 
-def test_screen_label_shows_current_and_earlier_screens_as_plain_text(h):
-    from deskpilot.events import ScreenContext
+def test_screens_are_shown_with_untrusted_titles_as_plain_text(h):
+    from deskpilot.events import ScreenContext, ScreenRef
 
-    assert h.popup.screen_label.isHidden()
-    h.publish(ScreenContext("Screen 2: <b>x</b>", ("Screen 1: bash",)))
-    assert not h.popup.screen_label.isHidden()
-    assert h.popup.screen_label.text() == "🖥 Screen 2: <b>x</b>\n↩ Screen 1: bash"
-    assert h.popup.screen_label.textFormat() == Qt.TextFormat.PlainText
+    strip = h.popup.screens
+    assert strip.isHidden()
+    h.publish(ScreenContext(ScreenRef(2, "<b>x</b>", make_png()), (ScreenRef(1, "bash", make_png()),), notes=2))
+    assert not strip.isHidden() and strip.title.text() == "<b>x</b>"
+    assert strip.title.textFormat() == Qt.TextFormat.PlainText
+    assert strip.note.text() == "Using notes from earlier chats: 2"
+    first, second = strip._earlier
+    assert not first.isHidden() and "bash" in first.toolTip() and second.isHidden()
+    h.publish(ScreenContext(ScreenRef(3), (ScreenRef(1, "<img src=x>"),)))
+    assert strip.title.text() == "Screen 3" and strip.note.isHidden() and "<" not in first.toolTip()
 
 
 def test_new_chat_button_clears_only_when_the_core_confirms(h):
-    from deskpilot.events import ChatCleared, NewChatIntent, ScreenContext
+    from deskpilot.events import ChatCleared, NewChatIntent, ScreenContext, ScreenRef
 
-    h.publish(ScreenContext("Screen 1"), AnswerChunk("old answer"))
+    h.publish(ScreenContext(ScreenRef(1)), AnswerChunk("old answer"))
     QTest.mouseClick(h.popup.new_chat_button, Qt.MouseButton.LeftButton)
     assert h.sent == [NewChatIntent()]
     assert "old answer" in h.text()
     h.publish(ChatCleared())
-    assert h.text() == "" and h.popup.screen_label.isHidden()
+    assert h.text() == "" and h.popup.screens.isHidden()
 
 
 def test_memory_menu_sends_forget_and_pause(h):
-    from deskpilot.events import ForgetIntent, NotesForgotten, PauseMemoryIntent, ScreenContext
+    from deskpilot.events import ForgetIntent, NotesForgotten, PauseMemoryIntent
 
     this_window, everything = h.popup.memory_button.menu().actions()[:2]
     this_window.trigger()
     everything.trigger()
     h.popup.pause_memory_action.trigger()
     assert h.sent == [ForgetIntent("window"), ForgetIntent("all"), PauseMemoryIntent(True)]
-    assert h.popup.memory_button.text() == "Memory off"
-    h.publish(NotesForgotten(3), ScreenContext("Screen 1: a.py", notes=2))
-    assert "Forgot 3" in h.text()
-    assert "2 notes from earlier chats" in h.popup.screen_label.text()
+    assert h.popup.memory_button.accessibleName() == "Memory is paused"
+    h.publish(NotesForgotten(3))
+    assert "Notes forgotten: 3" in h.text()
 
 
 # ---------------------------------------------------------------- head start
@@ -520,10 +523,10 @@ def test_choosing_an_agent_and_model_applies_to_the_next_question():
     bus, sent = EventBus(), []
     haiku, glm = AgentTarget("claude", "haiku"), AgentTarget("opencode", "z/glm")
     popup = Popup(bus, sent.append, None, agents=[haiku, glm])
-    assert list(popup.agent_actions) == ["Local / محلي", "Claude Code · haiku", "OpenCode · glm"]
+    assert list(popup.agent_actions) == ["On this computer", "Claude Code · haiku", "OpenCode · glm"]
     popup.mode_button.setChecked(True)
     popup.agent_actions["Claude Code · haiku"].trigger()
-    assert popup.mode == "ask" and not popup.mode_button.isEnabled()
+    assert popup.mode == "ask" and popup.mode_button.isHidden()
     QTest.keyClicks(popup.input, "hi")  # no local head start for an outside answer
     QTest.keyClick(popup.input, Qt.Key.Key_Return)
     assert sent == [TextIntent("hi", "ask", haiku)]
@@ -533,20 +536,181 @@ def test_choosing_an_agent_and_model_applies_to_the_next_question():
     assert popup.agent == AgentTarget("claude", "haiku", "/home/dev/stock", True)
     popup._set_folder("")
     assert popup.agent == haiku  # no edits without a folder
-    popup.agent_actions["Local / محلي"].trigger()
-    assert popup.agent is None and popup.mode_button.isEnabled()
+    popup.agent_actions["On this computer"].trigger()
+    assert popup.agent is None and not popup.mode_button.isHidden()
     popup.close()
 
 
 def test_share_card_shows_titles_as_text_and_sends_the_choice(h):
     from deskpilot.events import AgentState, ShareProposed
 
-    h.publish(ShareProposed("Claude Code · haiku", ("text of <b>x</b>",), can_attach_screen=True, attach_screen=False),
+    h.publish(ShareProposed("Claude Code · haiku", window="<b>x</b>", characters=12, folder="/home/dev/stock",
+                            edits=True, can_attach_screen=True),
               StateChanged(AgentState.AWAITING_APPROVAL))
     preview = h.popup.preview
     assert not preview.isHidden() and preview.decision_label.textFormat() == Qt.TextFormat.PlainText
+    assert preview.decision_label.text().split("\n") == [
+        "Your question", "Text of “<b>x</b>” (12 characters)", "It may read and change the files in /home/dev/stock"]
+    assert h.popup.approve_button.text() == "Send" and not preview.attach_box.isChecked()
     preview.attach_box.setChecked(True)
     QTest.mouseClick(h.popup.approve_button, Qt.MouseButton.LeftButton)
     assert h.sent == [ApprovalIntent(True, attach_screen=True)]
     h.publish(StateChanged(AgentState.THINKING))
     assert preview.isHidden()
+
+
+# ---------------------------------------------------------------- window
+
+def drag(popup, dx, dy):
+    header = popup.header
+    start = QPoint(30, 10)
+    QTest.mousePress(header, Qt.MouseButton.LeftButton, pos=start)
+    # The window moves under the pointer, so the event position is worked out from the screen.
+    target = header.mapToGlobal(start) + QPoint(dx, dy)
+    QTest.mouseMove(header, header.mapFromGlobal(target))
+    QApplication.processEvents()
+    QTest.mouseRelease(header, Qt.MouseButton.LeftButton, pos=start)
+
+
+def test_dragging_the_header_moves_the_window_and_is_remembered(tmp_path):
+    from deskpilot.ui.place import WindowPlace
+
+    path = tmp_path / "state" / "window.json"
+    popup = Popup(EventBus(), [].append, None, place=WindowPlace(path))
+    popup.show()
+    before = popup.pos()
+    drag(popup, 40, 60)
+    assert popup.pos() == before + QPoint(40, 60)
+    popup.toggle()
+    popup.toggle()
+    assert popup.pos() == before + QPoint(40, 60)
+    popup.close()
+
+    again = Popup(EventBus(), [].append, None, place=WindowPlace(path))
+    assert again.pos() == before + QPoint(40, 60)
+    QTest.mouseDClick(again.header, Qt.MouseButton.LeftButton)
+    assert again.pos() == before and not path.exists()
+    again.close()
+
+
+def test_a_saved_place_off_screen_or_broken_is_not_used_as_is(tmp_path):
+    from PySide6.QtCore import QRect, QSize
+
+    from deskpilot.ui.place import WindowPlace, keep_inside
+
+    area = QRect(0, 30, 1000, 700)
+    assert keep_inside(QPoint(5000, 5000), QSize(520, 300), area) == QPoint(480, 430)
+    assert keep_inside(QPoint(-50, 0), QSize(520, 900), area) == QPoint(0, 30)
+    path = tmp_path / "window.json"
+    path.write_text('{"x": "?"}')
+    assert WindowPlace(path).position is None
+
+
+def test_near_the_bottom_the_window_grows_upwards_and_returns(h):
+    area = QApplication.primaryScreen().availableGeometry()
+    h.popup.show()
+    low = QPoint(area.x() + 20, area.y() + area.height() - h.popup.height())
+    h.popup._place.save(low)
+    h.popup._move_to_place()
+    propose(h, None)
+    g = h.popup.geometry()
+    assert g.y() < low.y() and g.y() + g.height() <= area.y() + area.height()
+    h.publish(TaskFinished("done", ""))
+    assert h.popup.pos() == low
+
+
+def test_the_window_keeps_its_size_until_the_answer_starts(h):
+    # The area under it is blanked in captures: another size would waste the prepared screen.
+    h.popup.show()
+    size = h.popup.size()
+    type_and_enter(h.popup, "a question " * 60)
+    assert h.popup.size() == size
+    h.publish(AnswerChunk("line\n\n" * 30))
+    assert h.popup.height() > size.height()
+
+
+def test_hide_button_asks_the_app_and_send_button_sends(h):
+    asked = []
+    h.popup.hide_requested.connect(lambda: asked.append(1))
+    h.popup.hide_button.click()
+    assert asked == [1]
+    h.popup.input.setText("hi")
+    h.popup.send_button.click()
+    assert h.sent == [TextIntent("hi", "ask")]
+
+
+def test_stop_takes_the_place_of_send_while_working(h):
+    from deskpilot.events import AgentState
+
+    assert h.popup.stop_button.isHidden() and not h.popup.send_button.isHidden()
+    h.publish(StateChanged(AgentState.THINKING))
+    assert not h.popup.stop_button.isHidden() and h.popup.send_button.isHidden()
+
+
+# ---------------------------------------------------------------- words and formats
+
+def test_arabic_window_is_right_to_left_and_speaks_one_language():
+    bus = EventBus()
+    popup = Popup(bus, [].append, None, language="ar")
+    bus.publish(ErrorEvent("other", "no speech heard / لم أسمع كلاماً"))
+    QApplication.processEvents()
+    assert popup.layoutDirection() == Qt.LayoutDirection.RightToLeft
+    assert popup.status_label.text() == "جاهز"
+    text = popup.conversation.toPlainText()
+    assert "لم أسمع كلاماً" in text and "no speech" not in text
+    popup.close()
+
+
+def test_every_phrase_exists_in_both_languages_with_the_same_values():
+    import re
+
+    from deskpilot.events import AgentState
+    from deskpilot.ui.strings import _WORDS, detect_language, one_language
+
+    for key, (english, arabic) in _WORDS.items():
+        assert english and arabic, key
+        assert sorted(re.findall(r"{\w+}", english)) == sorted(re.findall(r"{\w+}", arabic)), key
+    assert {state.value for state in AgentState} <= set(_WORDS)
+    assert detect_language("ar") == "ar" and detect_language("en") == "en"
+    assert one_language("GET / 200", "ar") == "GET / 200"
+
+
+def test_answers_show_formats_instead_of_marks_and_never_html(h):
+    for piece in ("The **ca", "use** is `qty` in <b>x</b>\n\n1. Open it\n```\na ** b\n```"):
+        h.publish(AnswerChunk(piece))
+    h.publish(AnswerDone("x"))
+    assert h.text() == "The cause is qty in <b>x</b>\n1. Open it\na ** b"
+    cursor = h.popup.conversation.textCursor()
+    cursor.setPosition(6)
+    assert cursor.charFormat().fontWeight() > 500
+
+
+def test_text_stays_readable_over_a_white_window_at_every_allowed_opacity():
+    from PySide6.QtGui import QColor
+
+    from deskpilot.config import UIConfig
+    from deskpilot.ui.theme import AMBER, CYAN, MUTED, SLATE, TEXT, clamp_opacity
+
+    def luminance(r, g, b):
+        parts = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    def contrast(color, opacity):
+        glass = [c * opacity + 1 - opacity for c in QColor(SLATE).getRgbF()[:3]]
+        return (luminance(*QColor(color).getRgbF()[:3]) + 0.05) / (luminance(*glass) + 0.05)
+
+    assert all(contrast(c, UIConfig().opacity) >= 4.5 for c in (TEXT, MUTED, CYAN, AMBER))
+    assert contrast(TEXT, clamp_opacity(0.0)) >= 3
+
+
+@pytest.mark.parametrize("layouts,language", [
+    ("[('xkb', 'us'), ('xkb', 'ara')]", "ar"), ("   X11 Layout: us,iq", "ar"), ("   X11 Layout: us,ir", "en"), ("", "en")])
+def test_language_follows_the_keyboard(monkeypatch, layouts, language):
+    from deskpilot.ui import strings
+
+    monkeypatch.setattr(strings, "_keyboard_layouts", lambda: layouts)
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(name, raising=False)
+    assert strings.detect_language("auto") == language
+    monkeypatch.setenv("LANG", "ar_IQ.UTF-8")
+    assert strings.detect_language("auto") == "ar"

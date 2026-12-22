@@ -71,6 +71,15 @@ def frame_to_png_b64(frame: Frame) -> str:
     return frame.png_b64
 
 
+def thumbnail_png(frame: Frame, size: tuple[int, int] = (160, 100)) -> bytes:
+    """A small PNG of the sent image, for showing which screen is meant."""
+    small = frame.image.copy()
+    small.thumbnail(size)
+    buffer = io.BytesIO()
+    small.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 def point_preview(frame: Frame, x: float, y: float, size: tuple[int, int] = (320, 200)) -> bytes:
     """PNG crop of the sent image centred on (x, y) with a red ring and crosshair.
 

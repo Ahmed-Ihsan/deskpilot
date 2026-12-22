@@ -1,0 +1,89 @@
+"""The parts of the window itself: the header that moves it and the line that shows activity."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QMouseEvent, QPainter
+from PySide6.QtWidgets import QStyle, QWidget
+
+
+class DragHeader(QWidget):
+    """Dragging it moves the window. Buttons inside keep working."""
+
+    moved = Signal()
+    reset = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._grab: QPoint | None = None
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if QGuiApplication.platformName() == "wayland":
+            # Only the compositor can move a Wayland window, and it reports no position back.
+            self.window().windowHandle().startSystemMove()
+            return
+        self._grab = event.globalPosition().toPoint() - self.window().pos()
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if self._grab is not None:
+            self.window().move(event.globalPosition().toPoint() - self._grab)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if self._grab is not None:
+            self._grab = None
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self.moved.emit()
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        self._grab = None
+        self.reset.emit()
+
+
+class ActivityLine(QWidget):
+    """A hairline under the header; a light runs along it while something is going on."""
+
+    _STEP_MS = 33
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedHeight(2)
+        self._color: QColor | None = None
+        self._at = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(self._STEP_MS)
+        self._timer.timeout.connect(self._advance)
+
+    def show_activity(self, color: str | None) -> None:
+        """``color`` of the running light, or None when idle."""
+        self._color = QColor(color) if color else None
+        animated = self.style().styleHint(QStyle.StyleHint.SH_Widget_Animation_Duration) > 0
+        if self._color is not None and animated:
+            self._timer.start()
+        else:
+            self._timer.stop()
+        self.update()
+
+    def _advance(self) -> None:
+        self._at = (self._at + self._STEP_MS / 1400) % 1.0
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
+        painter = QPainter(self)
+        painter.fillRect(0, 0, self.width(), 1, QColor(255, 255, 255, 34))
+        if self._color is None:
+            return
+        if not self._timer.isActive():  # animations are off: a steady line says the same
+            painter.fillRect(self.rect(), self._color)
+            return
+        width = self.width() * 0.35
+        left = self._at * (self.width() + width) - width
+        light = QLinearGradient(left, 0, left + width, 0)
+        clear = QColor(self._color)
+        clear.setAlpha(0)
+        for stop, color in ((0.0, clear), (0.5, self._color), (1.0, clear)):
+            light.setColorAt(stop, color)
+        painter.fillRect(self.rect(), light)
