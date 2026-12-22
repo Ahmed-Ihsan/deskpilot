@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Literal, Union
 
 from deskpilot.core.schemas import Step
+from deskpilot.core.system_status import SystemStatus
 
 log = logging.getLogger(__name__)
 
@@ -170,13 +171,20 @@ class SuhailFeels:
 
 
 @dataclass(frozen=True)
+class SystemReading:
+    """A new state of the computer, while the gauges are shown."""
+
+    status: SystemStatus
+
+
+@dataclass(frozen=True)
 class ChatCleared:
     """A new chat started: nothing before this event belongs to it."""
 
 
 AgentEvent = Union[
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
-    ShareProposed, AgentStatus, SuhailFeels, TranscriptReady, AnswerChunk, AnswerDone,
+    ShareProposed, AgentStatus, SuhailFeels, SystemReading, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -191,6 +199,8 @@ class TextIntent:
     agent: AgentTarget | None = None
     #: talk with Suhail, the character on the window, instead of asking about the screen
     to_suhail: bool = False
+    #: ask about this computer's hardware instead of the screen
+    about_computer: bool = False
 
 
 @dataclass(frozen=True)
@@ -200,6 +210,8 @@ class AudioIntent:
     agent: AgentTarget | None = None
     #: talk with Suhail, the character on the window, instead of asking about the screen
     to_suhail: bool = False
+    #: ask about this computer's hardware instead of the screen
+    about_computer: bool = False
 
 
 @dataclass(frozen=True)
@@ -227,6 +239,13 @@ class ForgetIntent:
 
 
 @dataclass(frozen=True)
+class WatchComputerIntent:
+    """Start or stop publishing ``SystemReading`` every few seconds."""
+
+    on: bool
+
+
+@dataclass(frozen=True)
 class PauseMemoryIntent:
     """While paused, nothing is remembered and no note is used."""
 
@@ -243,7 +262,7 @@ class PrepareIntent:
 
 
 UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
-                   ForgetIntent, PauseMemoryIntent, PrepareIntent]
+                   ForgetIntent, PauseMemoryIntent, PrepareIntent, WatchComputerIntent]
 
 
 # ---------------------------------------------------------------- bus

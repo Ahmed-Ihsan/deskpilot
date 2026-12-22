@@ -12,7 +12,8 @@ import pytest
 
 from deskpilot.core.ports import InvalidModelOutput, ModelError, ModelMissing, OllamaUnavailable
 from deskpilot.core.schemas import Action, Step, step_json_schema
-from deskpilot.models.gateway import TRANSCRIBE_PROMPT, OllamaGateway, adapt_coordinates
+from deskpilot.core.prompts import TRANSCRIBE_PROMPT
+from deskpilot.models.gateway import OllamaGateway, adapt_coordinates
 
 VALID_STEP = {"thought": "open it", "action": {"type": "click", "x": 100, "y": 50}, "risk": "low"}
 

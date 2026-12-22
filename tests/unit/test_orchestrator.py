@@ -8,7 +8,6 @@ from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-import pytest
 from PIL import Image
 
 from deskpilot.core.orchestrator import LoopLimits, Orchestrator

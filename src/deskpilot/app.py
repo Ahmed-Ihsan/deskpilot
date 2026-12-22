@@ -66,6 +66,7 @@ class DeskPilotApp:
         from deskpilot.platform.gnome_wayland.atspi_tree import AtspiUiTree
         from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
         from deskpilot.platform.gnome_wayland.portal import PortalConnection
+        from deskpilot.platform.linux_system import LinuxSystemMonitor
         from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
         from deskpilot.ui.place import WindowPlace
         from deskpilot.ui.popup import Popup
@@ -88,6 +89,7 @@ class DeskPilotApp:
             memory=make_memory(self.cfg),
             agents=make_agents(self.cfg),
             diary=DiaryStore(state_dir() / "suhail.json"),
+            system=LinuxSystemMonitor(),
             ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()

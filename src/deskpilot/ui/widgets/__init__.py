@@ -7,6 +7,7 @@ from .companion import Companion
 from .companion_mind import Act, Mood
 from .conversation import ConversationView
 from .screen_strip import ScreenStrip
+from .system_panel import SystemPanel
 
 __all__ = [
     "Act",
@@ -17,6 +18,7 @@ __all__ = [
     "DragHeader",
     "Mood",
     "ScreenStrip",
+    "SystemPanel",
     "describe_action",
     "is_rtl_text",
     "text_direction",

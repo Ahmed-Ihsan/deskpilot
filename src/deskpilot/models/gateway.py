@@ -26,7 +26,7 @@ from deskpilot.core.ports import (
     ModelMissing,
     OllamaUnavailable,
 )
-from deskpilot.core.prompts import TRANSCRIBE_PROMPT, build_transcribe_messages
+from deskpilot.core.prompts import build_transcribe_messages
 from deskpilot.core.schemas import Step, step_json_schema
 
 log = logging.getLogger(__name__)

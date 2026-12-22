@@ -64,6 +64,7 @@ from deskpilot.core.suhail import (
     chapter_for,
     is_called,
 )
+from deskpilot.core.system_status import SystemMonitor, asks_about_computer, build_system_messages
 from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_private
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
@@ -92,10 +93,12 @@ from deskpilot.events import (
     StateChanged,
     StopIntent,
     SuhailFeels,
+    SystemReading,
     TaskFinished,
     TextIntent,
     TranscriptReady,
     UserIntent,
+    WatchComputerIntent,
 )
 from deskpilot.platform.base import (
     Frame,
@@ -146,6 +149,9 @@ class LoopLimits:
 #: is not older than this; without window text only the image can tell, so it ages faster.
 _PREPARED_SECONDS = 30.0
 _PREPARED_IMAGE_ONLY_SECONDS = 10.0
+#: Seconds between readings for the gauges, and how many questions about the computer are remembered.
+_READING_SECONDS = 2.0
+_CHECKUPS_KEPT = 4
 #: Suhail: seconds per word when he tells a chapter, exchanges he remembers, how freely he speaks.
 _TELLING_PAUSE = 0.07
 _TALES_KEPT = 6
@@ -279,6 +285,7 @@ class Orchestrator:
         memory: WindowMemory | None = None,
         agents: AgentRunner | None = None,
         diary: DiaryStore | None = None,
+        system: SystemMonitor | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -309,6 +316,9 @@ class Orchestrator:
         self._memory = memory
         self._agents = agents
         self._diary = diary or DiaryStore()
+        self._system = system
+        self._watching: asyncio.Task[None] | None = None
+        self._checkups: list[tuple[str, str]] = []  # questions about the computer, apart from the screen
         self._tales: list[tuple[str, str]] = []  # the talk with Suhail, apart from the work
         # What the user already agreed to send in this chat: (agent kind, item) -> with screenshot.
         self._shared: dict[tuple[str, str], bool] = {}
@@ -334,8 +344,11 @@ class Orchestrator:
             await self.stop()
             self._session.clear()
             self._tales.clear()
+            self._checkups.clear()
             self._shared.clear()
             self._publish(ChatCleared())
+        elif isinstance(intent, WatchComputerIntent):
+            self._watch_computer(intent.on)
         elif isinstance(intent, PrepareIntent):
             self._start_preparing(intent)
         elif isinstance(intent, ForgetIntent):
@@ -424,6 +437,11 @@ class Orchestrator:
                 if text is not None:
                     await self._run_suhail(text)
                 return
+            if intent.about_computer:
+                text = await self._resolve_text(intent, "")
+                if text is not None:
+                    await self._run_checkup(text, spoken=isinstance(intent, AudioIntent))
+                return
             # The screen is checked while the speech is transcribed; names come from the capture
             # made when the user started talking.
             prepared = self._prepared
@@ -436,6 +454,8 @@ class Orchestrator:
                     return
                 if intent.agent is None and is_called(text):
                     await self._run_suhail(text)
+                elif intent.agent is None and self._system is not None and asks_about_computer(text):
+                    await self._run_checkup(text, spoken)
                 elif intent.agent is not None:
                     await self._run_outside(text, await looking, intent.agent, spoken)
                 else:
@@ -557,6 +577,36 @@ class Orchestrator:
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
         self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+
+    # ---------------------------------------------------- this computer
+
+    async def _run_checkup(self, text: str, spoken: bool) -> None:
+        """Answer from the hardware readings. Nothing on the screen is used."""
+        self._set_state(AgentState.THINKING)
+        if self._system is None:
+            raise PlatformError("this computer's readings are not available")
+        status = await self._system.read()
+        self._publish(SystemReading(status))
+        messages = build_system_messages(text, status, self._checkups[-_CHECKUPS_KEPT:])
+        answer = await self._stream_answer(messages, voice=spoken)
+        self._publish(AnswerDone(answer))
+        self._gain_feather()
+        self._checkups = [*self._checkups, (text, answer)][-_CHECKUPS_KEPT:]
+
+    def _watch_computer(self, on: bool) -> None:
+        if self._watching is not None:
+            self._watching.cancel()
+            self._watching = None
+        if on and self._system is not None:
+            self._watching = asyncio.create_task(self._keep_reading(self._system))
+
+    async def _keep_reading(self, system: SystemMonitor) -> None:
+        while True:
+            try:
+                self._publish(SystemReading(await system.read()))
+            except Exception:  # noqa: BLE001 - one bad reading must not stop the gauges
+                log.exception("could not read the computer's state")
+            await asyncio.sleep(_READING_SECONDS)
 
     # ---------------------------------------------------- Suhail
 

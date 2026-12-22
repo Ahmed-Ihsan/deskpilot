@@ -26,6 +26,10 @@ ollama pull gemma4:e4b                # hears and answers spoken questions
 
 Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memory]`, `[agents]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
 
+### This computer
+
+The gauge button shows live dials for processor, memory, graphics and disk. Ask about them ("لماذا جهازي بطيء؟", "what uses my memory?"). It only looks: it never closes or changes anything. NVIDIA cards are read through `nvidia-smi`; other cards are not shown.
+
 ### Suhail
 
 The falcon chick on the window has a story. Click him, or write "يا سهيل" / "Hey Suhail", then ask for it ("احكِ لي قصتك", "tell me your story"), or about his goggles, his scarf and his friends. Every answered question gives him a feather. `[ui] companion = false` hides him.

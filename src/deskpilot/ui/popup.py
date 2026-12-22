@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from deskpilot.core.suhail import greeting
+from deskpilot.core.system_status import SystemStatus
 from deskpilot.events import (
     ActionExecuted,
     ActionProposed,
@@ -52,10 +53,12 @@ from deskpilot.events import (
     StateChanged,
     StopIntent,
     SuhailFeels,
+    SystemReading,
     TaskFinished,
     TextIntent,
     TranscriptReady,
     UserIntent,
+    WatchComputerIntent,
 )
 from deskpilot.platform.base import Rect
 from deskpilot.ui.place import WindowPlace, keep_inside
@@ -81,6 +84,7 @@ from deskpilot.ui.widgets import (
     DragHeader,
     Mood,
     ScreenStrip,
+    SystemPanel,
     describe_action,
 )
 from deskpilot.ui.widgets.conversation import (
@@ -165,6 +169,8 @@ class Popup(QWidget):
         self._folder = ""
         self._sharing = False
         self._with_suhail = False
+        self._with_computer = False
+        self._strained: set[str] = set()
         self._felt = False
         self._overhang = _OVERHANG if companion else 0
         self._pending_act: Act | None = None
@@ -224,6 +230,8 @@ class Popup(QWidget):
 
         self.screens = ScreenStrip(self._t)
         layout.addWidget(self.screens)
+        self.gauges = SystemPanel(self._t)
+        layout.addWidget(self.gauges)
 
         self.conversation = ConversationView()
         self.conversation.set_hint(self._t("empty"))
@@ -271,6 +279,7 @@ class Popup(QWidget):
         self.header.setToolTip(self._t("drag"))
         self.status_label = QLabel()
         self.status_label.setObjectName("status")
+        self.computer_button = self._icon_button("gauge", "computer")
         self.memory_button = self._icon_button("memory", "memory")
         self.memory_button.setMenu(self._build_memory_menu())
         self.new_chat_button = self._icon_button("new", "new_chat")
@@ -281,7 +290,7 @@ class Popup(QWidget):
         if self._overhang:
             row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
         row.addWidget(self.status_label, 1)
-        for button in (self.memory_button, self.new_chat_button, self.hide_button):
+        for button in (self.computer_button, self.memory_button, self.new_chat_button, self.hide_button):
             row.addWidget(button)
         layout.addWidget(self.header)
         self.activity = ActivityLine()
@@ -326,7 +335,6 @@ class Popup(QWidget):
             options.addWidget(widget)
         options.addStretch(1)
         options.addWidget(self.mode_button)
-        self.agent_button.setVisible(bool(agents) or bool(self._overhang))
 
         rows = QVBoxLayout(self.composer)
         rows.setContentsMargins(12, 8, 8, 6)
@@ -368,7 +376,51 @@ class Popup(QWidget):
                 self.suhail_action.setCheckable(True)
                 self.suhail_action.triggered.connect(lambda: self._talk_with_suhail(True))
                 group.addAction(self.suhail_action)
+            if target is None:
+                self.computer_action = menu.addAction(self._t("computer"))
+                self.computer_action.setCheckable(True)
+                self.computer_action.triggered.connect(lambda: self._ask_about_computer(True))
+                group.addAction(self.computer_action)
         return menu
+
+    def _ask_about_computer(self, on: bool) -> None:
+        """Show the live gauges and ask about them, or go back to the screen."""
+        if on is self._with_computer:
+            return
+        self._choose_agent(None)
+        if on:
+            self._with_computer = True
+            self.computer_action.setChecked(True)
+            self.agent_button.setText(self._t("computer"))
+            self.computer_button.setIcon(icon("gauge", CYAN))
+            self.mode_button.setChecked(False)
+            self.mode_button.hide()
+            self.screens.hide()
+            self.gauges.show()
+            self.input.setPlaceholderText(self._t("computer_ask"))
+            self.conversation.add_line(self._t("computer_empty"), MUTED_COLOR)
+            self._send_intent(WatchComputerIntent(True))
+        self._fit_height()
+        self.input.setFocus()
+
+    def _leave_computer(self) -> None:
+        if not self._with_computer:
+            return
+        self._with_computer = False
+        self.computer_button.setIcon(icon("gauge"))
+        self.gauges.hide()
+        self._send_intent(WatchComputerIntent(False))
+
+    def _show_reading(self, status: SystemStatus) -> None:
+        strain = self.gauges.show_status(status)
+        if self.gauges.isHidden():  # a question about the computer asked from the screen mode
+            self.screens.hide()
+            self.gauges.show()
+        bad = {finding.kind for finding in strain if finding.level == "bad"}
+        if bad - self._strained and self.companion is not None and self._state is AgentState.IDLE:
+            self.companion.play(Act.SAD)
+        self._strained = bad
+        self._fit_height()  # the lines under the dials can wrap or go away
 
     def _talk_with_suhail(self, on: bool) -> None:
         """Turn to the character, or back to the screen. The talk does not concern the screen."""
@@ -397,6 +449,7 @@ class Popup(QWidget):
         """Who answers from now on. The local models are the only ones that keep it all here."""
         self._agent = target
         self._with_suhail = False
+        self._leave_computer()
         self.agent_actions[target.label if target is not None else self._t("local")].setChecked(True)
         self.input.setPlaceholderText(self._t("ask"))
         if self._overhang and getattr(self, "companion", None) is not None:
@@ -457,6 +510,7 @@ class Popup(QWidget):
         self.input.textEdited.connect(self._typing)
         self.stop_button.clicked.connect(self._send_stop)
         self.new_chat_button.clicked.connect(self._new_chat)
+        self.computer_button.clicked.connect(lambda: self._ask_about_computer(not self._with_computer))
         self.folder_button.clicked.connect(self._pick_folder)
         self.approve_button.clicked.connect(self._approve)
         self.reject_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(False)))
@@ -495,6 +549,11 @@ class Popup(QWidget):
         self._move_to_place()
 
     # ------------------------------------------------------------ public API
+
+    @property
+    def _about_screen(self) -> bool:
+        """Questions go to the local models and concern the screen."""
+        return self._agent is None and not self._with_suhail and not self._with_computer
 
     @property
     def mode(self) -> Mode:
@@ -578,7 +637,7 @@ class Popup(QWidget):
             self.companion.mind.notice()
         started = bool(text) and not self._typed
         self._typed = bool(text)
-        if started and self.mode == "ask" and self._agent is None and not self._with_suhail:
+        if started and self.mode == "ask" and self._about_screen:
             self._send_intent(PrepareIntent())
 
     def _submit_text(self) -> None:
@@ -589,7 +648,7 @@ class Popup(QWidget):
         self.input.clear()
         self._last_question = text
         self.conversation.add_line(text, USER_COLOR)
-        self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail))
+        self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail, self._with_computer))
 
     def _new_chat(self) -> None:
         # The view is cleared by ChatCleared, after a running answer has really stopped.
@@ -610,7 +669,14 @@ class Popup(QWidget):
             return
         super().keyPressEvent(event)
 
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if self._with_computer:
+            self._send_intent(WatchComputerIntent(True))
+
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if self._with_computer:  # nobody is looking
+            self._send_intent(WatchComputerIntent(False))
         self._cancel_recording()
         super().hideEvent(event)
 
@@ -640,7 +706,7 @@ class Popup(QWidget):
         self._recording = True
         self._restyle(self.mic_button, "live", True)
         self._apply_state(AgentState.LISTENING)
-        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._agent is None and not self._with_suhail))
+        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._about_screen))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
@@ -655,7 +721,7 @@ class Popup(QWidget):
             self.conversation.add_line(f"{self._t('recording_failed')}: {exc}", ERROR_COLOR)
             return
         if wav:
-            self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail))
+            self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail, self._with_computer))
 
     def _cancel_recording(self) -> None:
         if self._recorder is None or not self._recording:
@@ -688,11 +754,14 @@ class Popup(QWidget):
                 self._felt = True
                 if self.companion is not None and feeling in _FEELING:
                     self.companion.play(_FEELING[feeling])
+            case SystemReading(status=status):
+                self._show_reading(status)
             case AgentStatus(text=text):
                 self.conversation.add_line(f"… {text}", MUTED_COLOR)
             case NotesForgotten(count=count):
                 self.conversation.add_line(self._t("forgot", n=count), MUTED_COLOR)
             case ScreenContext(current=current, earlier=earlier, notes=notes):
+                self.gauges.hide()
                 self.screens.show_screens(current, earlier, notes)
             case TranscriptReady(text=text):
                 self._last_question = text
