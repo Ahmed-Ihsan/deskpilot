@@ -79,3 +79,42 @@ a user's note a contradiction because the document did not mention it) and inven
   step 1 suite its sums and causes (89%, the wrong invoice approved 3 of 3). It is now sent only
   with messages that are not questions. Re-run the step 1 suite after any prompt change.
 - Browsers expose no window name, so nothing is remembered about their pages.
+
+## Step 4: voice and speed (2026-12-22)
+
+Spoken questions are heard *and* answered by `gemma4:e4b`; typed ones by `qwen3.5:9b`.
+
+| | gemma4:e4b | qwen3.5:9b |
+|---|---|---|
+| step 1 suite with window text | 91% (`atspi-gemma`, 2 repeats) | 94% (`step4-screen`) |
+| hallucinated answers | 3% | 5% |
+
+One model per question, because the GPU (8 GB) does not hold both: swapping for every spoken
+question took ~10 s, and running gemma on the CPU timed out (> 90 s) while other programs used it.
+
+| first token after asking | before | after |
+|---|---|---|
+| typed, about 2 s of typing | 1.7 s | 0.2 s |
+| typed, several screens | 3.0 s | 1.4 s |
+| spoken (from the end of speech) | - | 0.5 s |
+| first question after switching between typing and speaking | - | 2-4 s |
+
+The gain comes from reading the screen while the user is still typing or talking
+(`--head-start SECONDS`, always on with `--voice`). It depends on the exact length of
+`_PLACEHOLDER_QUESTION`; an earlier test of it looked fine only because the same questions had been
+asked before. Check it with questions that were never asked.
+
+Spoken questions, synthetic English voices (45 questions each):
+
+| | score | word errors |
+|---|---|---|
+| `voice-en-us` | 63% | 28% |
+| `voice-en-gb` | 70% | 21% |
+| the same questions typed | 92% | |
+
+- Most misses are misheard words. espeak-ng is robotic, so this is a lower bound.
+- **Arabic speech is not measured.** espeak drops the vowels and gemma then invents a sentence.
+  Record real speech with `python -m bench.screen.record`, then run with
+  `--voice bench/screen/recordings`.
+- Ollama keeps a copy of every screen in RAM, ~180 MB each, up to 8 GB. Limit it with
+  `LLAMA_ARG_CACHE_RAM=1000 ollama serve`; the results above were measured with that limit.

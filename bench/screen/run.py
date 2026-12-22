@@ -24,6 +24,7 @@ from pathlib import Path
 from statistics import mean, median
 
 from bench.screen.cases import SCENES
+from bench.screen.voices import duration, question_audio
 from bench.screen.session_cases import HELDOUT_SCENES, SESSION_SCENES
 from bench.screen.memory_cases import (
     MEMORY_EMPTY,
@@ -59,10 +60,11 @@ def captured_window(path: Path):
     return parse_window(next((w for w in windows if w["active"]), None))
 
 
-async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[dict]:
+async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool,
+                    voice: str | None = None, head_start: float | None = None) -> list[dict]:
     """One conversation: the scene's turns in order, with the model's own answers as history."""
     from deskpilot.core.orchestrator import Orchestrator
-    from deskpilot.events import AnswerChunk, AnswerDone, ErrorEvent, EventBus, NewChatIntent, TextIntent
+    from deskpilot.events import AnswerChunk, AnswerDone, AudioIntent, ErrorEvent, EventBus, NewChatIntent, TextIntent, TranscriptReady
     from deskpilot.headless import make_limits, make_policy
     from deskpilot.platform.base import FakeUiTree
     from deskpilot.platform.gnome_wayland.capture import FileScreenSource
@@ -81,6 +83,10 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
         memory = {"memory": WindowMemory(clock=clock)}
     except ImportError:  # a "before" run on code older than step 3
         memory = {}
+    try:
+        from deskpilot.events import PrepareIntent as prepare
+    except ImportError:  # older than step 4
+        prepare = None
     orch = Orchestrator(bus, gateway, make_policy(cfg), NullAudit(), screen=screen,
                         limits=make_limits(cfg), ui_tree=tree, clock=clock, **memory)
 
@@ -96,6 +102,8 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
     def on_event(event) -> None:
         if isinstance(event, AnswerChunk):
             seen.setdefault("first", time.monotonic())
+        elif isinstance(event, TranscriptReady):
+            seen["heard"] = event.text
         elif isinstance(event, AnswerDone):
             seen["answer"] = event.text
         elif isinstance(event, ErrorEvent):
@@ -110,12 +118,22 @@ async def ask_scene(scene, gateway, cfg, fixtures: Path, atspi: bool) -> list[di
         if turn.new_chat:
             await orch.handle(NewChatIntent())
         seen.clear()
+        intent, wait = TextIntent(turn.question, mode="ask"), head_start
+        if voice is not None:
+            wav = question_audio(scene.id, turn.id, turn.question, voice)
+            if wav is None:
+                continue
+            intent, wait = AudioIntent(wav, mode="ask"), duration(wav)
+        if wait is not None and prepare is not None:  # the user is typing or talking meanwhile
+            await orch.handle(prepare(voice=voice is not None))
+            await asyncio.sleep(wait)
         started = time.monotonic()
-        await orch.handle(TextIntent(turn.question, mode="ask"))
+        await orch.handle(intent)
         await orch.wait_idle()
         rows.append({
             "scene": scene.id, "turn": turn.id, "question": turn.question,
             "answer": seen.get("answer", ""), "error": seen.get("error"),
+            **({"heard": seen.get("heard")} if voice is not None else {}),
             "first_token_s": round(seen["first"] - started, 2) if "first" in seen else None,
             "total_s": round(time.monotonic() - started, 2),
         })
@@ -154,15 +172,19 @@ async def run(args) -> int:
         print(f"no fixture for: {missing}; run bench.screen.capture first", file=sys.stderr)
         return 1
     cfg = load_config()
+    if args.host:
+        cfg.model.host = args.host
     if args.model:
         cfg.model.name = args.model
     data = {"meta": {**_provenance(cfg, scenes, args.fixtures), "repeats": args.repeats, "atspi": args.atspi,
-                     "suite": args.suite}, "rows": []}
+                     "suite": args.suite, "voice": args.voice and Path(args.voice).name,
+                     "head_start": args.head_start}, "rows": []}
     async with make_gateway(cfg) as gateway:
         await gateway.preload()
         for repeat in range(args.repeats):
             for scene in scenes:
-                rows = await ask_scene(scene, gateway, cfg, args.fixtures, args.atspi)
+                rows = await ask_scene(scene, gateway, cfg, args.fixtures, args.atspi,
+                                       voice=args.voice, head_start=args.head_start)
                 data["rows"] += [{"repeat": repeat, **row} for row in rows]
                 print(f"[{repeat + 1}/{args.repeats}] {scene.id}: "
                       f"{sum(r['total_s'] for r in rows):.1f}s", flush=True)
@@ -237,6 +259,10 @@ def main() -> int:
     p.add_argument("name")
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--model")
+    p.add_argument("--host", help="another local Ollama server")
+    p.add_argument("--voice", help="speak the questions: en-us, en-gb, or a folder of recordings")
+    p.add_argument("--head-start", type=float, metavar="SECONDS",
+                   help="typing time during which the screen may be prepared")
     p.add_argument("--atspi", action="store_true", help="also send the captured window text")
     p.add_argument("--scenes", nargs="*")
     p.add_argument("--suite", choices=sorted(SUITES), default="screen")

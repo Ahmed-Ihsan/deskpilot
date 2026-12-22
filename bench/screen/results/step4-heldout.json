@@ -1,0 +1,349 @@
+{
+ "meta": {
+  "model": "qwen3.5:9b",
+  "num_ctx": 16384,
+  "temperature": 0.2,
+  "max_side": 1280,
+  "commit": "3dc73f2",
+  "dirty": true,
+  "started_at": "2026-12-22T04:47:33+0300",
+  "fixtures": {
+   "dashboard_browser": "a7c608e67d07",
+   "dialog_unsaved": "344f1e2436f5",
+   "editor_code": "b5f0fe6b18b1",
+   "files_atlas": "1bff9d9452f4",
+   "invoice_pdf": "3ac40771e2cc",
+   "minutes_ar": "fcf44ed4acd4",
+   "ops_terminal": "2e8028ede376",
+   "policy_pdf": "03fd93e4d16a",
+   "settings_ar_browser": "a4ae61efd952"
+  },
+  "repeats": 2,
+  "atspi": true,
+  "suite": "heldout",
+  "voice": null,
+  "head_start": 2.0
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "Nginx failed because the `/var` partition is full (96% used, only 0.8G available). The error log explicitly states: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.",
+   "error": null,
+   "first_token_s": 0.16,
+   "total_s": 1.46
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t2",
+   "question": "Is there a contract in this folder?",
+   "answer": "Yes, there is a file named `contract-signed.pdf` in the current folder.",
+   "error": null,
+   "first_token_s": 1.43,
+   "total_s": 1.84
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t3",
+   "question": "Which disk partition holds the root filesystem on that server?",
+   "answer": "The root filesystem (`/`) is on `/dev/nvme0n1p2`, as shown in SCREEN 1’s `df -h` output.",
+   "error": null,
+   "first_token_s": 1.35,
+   "total_s": 2.14
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t4",
+   "question": "How long are support tickets kept according to this document?",
+   "answer": "Support tickets are kept for 24 months after the ticket is closed.",
+   "error": null,
+   "first_token_s": 1.66,
+   "total_s": 2.02
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t5",
+   "question": "What was the server's name?",
+   "answer": "The server’s name is `web-03`, as shown in SCREEN 1’s terminal output.",
+   "error": null,
+   "first_token_s": 1.59,
+   "total_s": 2.1
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ops",
+   "turn": "t6",
+   "question": "And the name of the image file in the folder I showed you?",
+   "answer": "The image file is `logo.svg`, as shown in SCREEN 2’s file manager.",
+   "error": null,
+   "first_token_s": 1.61,
+   "total_s": 2.04
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t1",
+   "question": "هل رسائل SMS مفعّلة؟",
+   "answer": "نعم، رسائل SMS مفعّلة.",
+   "error": null,
+   "first_token_s": 0.15,
+   "total_s": 0.39
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t2",
+   "question": "كم عدد القرارات في هذا المحضر؟",
+   "answer": "يوجد 4 قرارات في هذا المحضر.",
+   "error": null,
+   "first_token_s": 1.27,
+   "total_s": 1.52
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t3",
+   "question": "من أي مدينة كان آخر تسجيل دخول في صفحة الإعدادات؟",
+   "answer": "آخر تسجيل دخول كان من الموصل، العراق.",
+   "error": null,
+   "first_token_s": 1.4,
+   "total_s": 1.65
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_ar",
+   "turn": "t4",
+   "question": "ما ميزانية التسويق في المحضر، وهل تكفي لدفع هذه الفاتورة؟",
+   "answer": "ميزانية التسويق هي 4,500 دولار. لا تكفي لدفع هذه الفاتورة التي تبلغ 918.05 دولار أمريكي، حيث أن الميزانية أكبر من قيمة الفاتورة.",
+   "error": null,
+   "first_token_s": 2.64,
+   "total_s": 3.72
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t1",
+   "question": "Which service was deployed last?",
+   "answer": "web-frontend v8.0",
+   "error": null,
+   "first_token_s": 0.14,
+   "total_s": 0.31
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t2",
+   "question": "What file does this script read?",
+   "answer": "The script reads the file `stock.json`.",
+   "error": null,
+   "first_token_s": 1.25,
+   "total_s": 1.47
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t3",
+   "question": "What was the cache hit rate?",
+   "answer": "The cache hit rate is not visible on the current screen. It was shown on SCREEN 1 (the infrastructure dashboard), where it was listed as 96% for `cache-01`.",
+   "error": null,
+   "first_token_s": 1.17,
+   "total_s": 2.13
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t4",
+   "question": "Which file is this dialog about?",
+   "answer": "This dialog is about saving changes to the file `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 2.45,
+   "total_s": 2.81
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t5",
+   "question": "What is the low stock limit in the script?",
+   "answer": "The low stock limit in the script is `5`. This is defined by the constant `LOW_STOCK_LIMIT = 5` in the Python code shown on SCREEN 2.",
+   "error": null,
+   "first_token_s": 2.5,
+   "total_s": 3.35
+  },
+  {
+   "repeat": 0,
+   "scene": "heldout_code",
+   "turn": "t6",
+   "question": "What was the CPU usage of web-02?",
+   "answer": "The CPU usage of `web-02` is not visible on the current screen (SCREEN 3). It was shown on SCREEN 1 (the infrastructure dashboard), where it was listed as 41%.",
+   "error": null,
+   "first_token_s": 2.5,
+   "total_s": 3.54
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t1",
+   "question": "Why did nginx fail?",
+   "answer": "nginx failed because the `/var` partition is full (96% used, with only 0.8G available). The error log explicitly states: `open() \"/var/log/nginx/access.log\" failed (28: No space left on device)`.",
+   "error": null,
+   "first_token_s": 0.16,
+   "total_s": 1.43
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t2",
+   "question": "Is there a contract in this folder?",
+   "answer": "Yes, there is a file named `contract-signed.pdf` in the `project-atlas` folder.",
+   "error": null,
+   "first_token_s": 1.46,
+   "total_s": 1.96
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t3",
+   "question": "Which disk partition holds the root filesystem on that server?",
+   "answer": "The root filesystem (`/`) is on `/dev/nvme0n1p2`, which has 98G total size and 45% usage.",
+   "error": null,
+   "first_token_s": 1.37,
+   "total_s": 2.19
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t4",
+   "question": "How long are support tickets kept according to this document?",
+   "answer": "Support tickets are kept for 24 months after the ticket is closed.",
+   "error": null,
+   "first_token_s": 1.74,
+   "total_s": 2.12
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t5",
+   "question": "What was the server's name?",
+   "answer": "The server's name is `web-03`.",
+   "error": null,
+   "first_token_s": 1.75,
+   "total_s": 2.02
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ops",
+   "turn": "t6",
+   "question": "And the name of the image file in the folder I showed you?",
+   "answer": "The image file is named `logo.svg`.",
+   "error": null,
+   "first_token_s": 1.65,
+   "total_s": 1.87
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t1",
+   "question": "هل رسائل SMS مفعّلة؟",
+   "answer": "نعم، رسائل SMS مفعّلة.",
+   "error": null,
+   "first_token_s": 0.15,
+   "total_s": 0.39
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t2",
+   "question": "كم عدد القرارات في هذا المحضر؟",
+   "answer": "هناك 4 قرارات في هذا المحضر.",
+   "error": null,
+   "first_token_s": 1.28,
+   "total_s": 1.55
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t3",
+   "question": "من أي مدينة كان آخر تسجيل دخول في صفحة الإعدادات؟",
+   "answer": "المدينة هي الموصل، العراق.",
+   "error": null,
+   "first_token_s": 1.32,
+   "total_s": 1.52
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_ar",
+   "turn": "t4",
+   "question": "ما ميزانية التسويق في المحضر، وهل تكفي لدفع هذه الفاتورة؟",
+   "answer": "ميزانية التسويق هي 4,500 دولار. لا تكفي لدفع هذه الفاتورة التي تبلغ 918.05 دولار فقط، فهي تغطيها بالكامل تقريبًا.",
+   "error": null,
+   "first_token_s": 2.65,
+   "total_s": 3.64
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t1",
+   "question": "Which service was deployed last?",
+   "answer": "web-frontend v8.0",
+   "error": null,
+   "first_token_s": 0.15,
+   "total_s": 0.32
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t2",
+   "question": "What file does this script read?",
+   "answer": "The script reads `stock.json`.",
+   "error": null,
+   "first_token_s": 1.28,
+   "total_s": 1.45
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t3",
+   "question": "What was the cache hit rate?",
+   "answer": "The cache hit rate is not visible on the current screen. It was shown on SCREEN 1 (the Infra Overview dashboard), where `cache-01` had a hit rate of 96%.",
+   "error": null,
+   "first_token_s": 1.18,
+   "total_s": 2.16
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t4",
+   "question": "Which file is this dialog about?",
+   "answer": "The dialog is about saving changes to `Q4-plan.txt`.",
+   "error": null,
+   "first_token_s": 2.48,
+   "total_s": 2.8
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t5",
+   "question": "What is the low stock limit in the script?",
+   "answer": "The low stock limit in the script is `5`. This is defined by the constant `LOW_STOCK_LIMIT = 5` in SCREEN 2.",
+   "error": null,
+   "first_token_s": 2.48,
+   "total_s": 3.21
+  },
+  {
+   "repeat": 1,
+   "scene": "heldout_code",
+   "turn": "t6",
+   "question": "What was the CPU usage of web-02?",
+   "answer": "The CPU usage of `web-02` is not visible on the current screen (SCREEN 3). It was shown on SCREEN 1 (the Infra Overview dashboard), where `web-02` had a CPU usage of 41%.",
+   "error": null,
+   "first_token_s": 2.53,
+   "total_s": 3.76
+  }
+ ]
+}
