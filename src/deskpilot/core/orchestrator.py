@@ -30,6 +30,17 @@ from deskpilot.core.coords import (
     prepare_frame,
     thumbnail_png,
 )
+from deskpilot.core.documents import (
+    WORDS_SCHEMA,
+    Document,
+    DocumentError,
+    Library,
+    asks_about_documents,
+    build_document_messages,
+    build_word_messages,
+    cited,
+    read_words,
+)
 from deskpilot.core.policy import SafetyPolicy, Verdict
 from deskpilot.core.ports import (
     AgentActivity,
@@ -69,6 +80,11 @@ from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
 from deskpilot.events import (
+    AddDocumentsIntent,
+    AnswerSources,
+    DocumentInfo,
+    LibraryChanged,
+    RemoveDocumentIntent,
     ActionExecuted,
     ActionProposed,
     AgentState,
@@ -152,6 +168,7 @@ _PREPARED_IMAGE_ONLY_SECONDS = 10.0
 #: Seconds between readings for the gauges, and how many questions about the computer are remembered.
 _READING_SECONDS = 2.0
 _CHECKUPS_KEPT = 4
+_READINGS_KEPT = 3  # questions about documents
 #: Suhail: seconds per word when he tells a chapter, exchanges he remembers, how freely he speaks.
 _TELLING_PAUSE = 0.07
 _TALES_KEPT = 6
@@ -286,6 +303,8 @@ class Orchestrator:
         agents: AgentRunner | None = None,
         diary: DiaryStore | None = None,
         system: SystemMonitor | None = None,
+        library: Library | None = None,
+        read_document: Callable[[Path], Document] | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -317,6 +336,10 @@ class Orchestrator:
         self._agents = agents
         self._diary = diary or DiaryStore()
         self._system = system
+        self._library = library or Library()
+        self._read_document = read_document
+        self._readings: list[tuple[str, str]] = []  # questions about the documents
+        self._adding: set[asyncio.Task[None]] = set()
         self._watching: asyncio.Task[None] | None = None
         self._checkups: list[tuple[str, str]] = []  # questions about the computer, apart from the screen
         self._tales: list[tuple[str, str]] = []  # the talk with Suhail, apart from the work
@@ -345,8 +368,16 @@ class Orchestrator:
             self._session.clear()
             self._tales.clear()
             self._checkups.clear()
+            self._readings.clear()
             self._shared.clear()
             self._publish(ChatCleared())
+        elif isinstance(intent, AddDocumentsIntent):
+            task = asyncio.create_task(self._add_documents(intent.paths))
+            self._adding.add(task)
+            task.add_done_callback(self._adding.discard)
+        elif isinstance(intent, RemoveDocumentIntent):
+            self._library.remove(intent.id)
+            self.publish_library()
         elif isinstance(intent, WatchComputerIntent):
             self._watch_computer(intent.on)
         elif isinstance(intent, PrepareIntent):
@@ -437,6 +468,11 @@ class Orchestrator:
                 if text is not None:
                     await self._run_suhail(text)
                 return
+            if intent.about_documents:
+                text = await self._resolve_text(intent, "")
+                if text is not None:
+                    await self._run_documents(text, spoken=isinstance(intent, AudioIntent))
+                return
             if intent.about_computer:
                 text = await self._resolve_text(intent, "")
                 if text is not None:
@@ -456,6 +492,8 @@ class Orchestrator:
                     await self._run_suhail(text)
                 elif intent.agent is None and self._system is not None and asks_about_computer(text):
                     await self._run_checkup(text, spoken)
+                elif intent.agent is None and self._library.documents and asks_about_documents(text):
+                    await self._run_documents(text, spoken)
                 elif intent.agent is not None:
                     await self._run_outside(text, await looking, intent.agent, spoken)
                 else:
@@ -472,7 +510,7 @@ class Orchestrator:
             self._set_state(AgentState.IDLE)
 
     def _report_failure(self, exc: Exception) -> None:
-        if not isinstance(exc, (ModelError, PlatformError, AgentError)):
+        if not isinstance(exc, (ModelError, PlatformError, AgentError, DocumentError)):
             log.exception("unexpected error in task")
         self._publish(error_event_for(exc))
         self._finish("error", str(exc) or type(exc).__name__)
@@ -577,6 +615,57 @@ class Orchestrator:
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
         self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+
+    # ---------------------------------------------------- documents
+
+    def publish_library(self) -> None:
+        self._publish(LibraryChanged(tuple(
+            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0) for d in self._library.documents)))
+
+    async def _add_documents(self, paths: Sequence[str]) -> None:
+        """Read files in the background; each failure is told and does not stop the others."""
+        if self._read_document is None:
+            return
+        for path in paths:
+            try:
+                self._library.add(await asyncio.to_thread(self._read_document, Path(path)))
+            except DocumentError as exc:
+                self._publish(ErrorEvent("other", str(exc)))
+        self.publish_library()
+
+    async def _refresh_documents(self) -> None:
+        """Read files again that were changed since; one that cannot be read keeps its old text."""
+        for document in self._library.changed() if self._read_document is not None else ():
+            with contextlib.suppress(DocumentError):
+                self._library.add(await asyncio.to_thread(self._read_document, Path(document.path)))
+
+    async def _run_documents(self, text: str, spoken: bool) -> None:
+        """Answer from the user's documents, with sources. The screen is not used."""
+        self._set_state(AgentState.THINKING)
+        if not self._library.documents:
+            raise DocumentError("add a document first / أضف مستنداً أولاً")
+        await self._refresh_documents()
+        passages = self._library.everything()
+        if passages is None:
+            passages = self._library.find(text, await self._suggest_words(text, spoken))
+        messages = build_document_messages(text, passages, self._readings[-_READINGS_KEPT:])
+        answer = await self._stream_answer(messages, voice=spoken)
+        self._publish(AnswerDone(answer))
+        if sources := cited(answer, passages):
+            self._publish(AnswerSources(tuple((label, *passage.source) for label, passage in sources)))
+        self._gain_feather()
+        self._readings = [*self._readings, (text, answer)][-_READINGS_KEPT:]
+
+    async def _suggest_words(self, text: str, spoken: bool) -> str:
+        try:
+            reply = await self._model.complete(
+                build_word_messages(text, self._readings[-_READINGS_KEPT:]), WORDS_SCHEMA, voice=spoken)
+        except OllamaUnavailable:
+            raise
+        except ModelError as exc:
+            log.warning("searching with the words of the question only: %s", exc)
+            return ""
+        return read_words(reply)
 
     # ---------------------------------------------------- this computer
 

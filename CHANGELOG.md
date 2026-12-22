@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   He tells his story in seven written chapters, in Arabic or English, answers questions about it in
   character, notices how you feel, and shows his own feelings. He speaks through the local voice
   model, never sees the screen, and keeps only two counts (feathers and chapter), never what is said.
+- My documents: drop PDF, Word, web or text files on the window and ask about them, in Arabic or English
+  whatever the language of the file. Answers name the file and page they come from, and say so when the
+  answer is not there. The text is kept on this computer only, in a folder that only you can read.
 - Early warnings: Suhail tells you once, before it hurts, when memory or a disk is nearly full, the battery
   is almost empty or the computer is very hot; as a desktop notification while the window is hidden.
   `[computer] alerts = false` turns them off.

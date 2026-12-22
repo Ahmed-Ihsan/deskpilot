@@ -1,0 +1,90 @@
+"""The documents the user added: a short list with a remove button each, and a button to add more."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+
+from deskpilot.events import DocumentInfo
+from deskpilot.ui.strings import Translate
+from deskpilot.ui.theme import MUTED, icon
+
+_ROW = 30
+_ROWS_SHOWN = 4
+_NAME_WIDTH = 300
+
+
+class DocumentsPanel(QWidget):
+    add_clicked = Signal()
+    remove_clicked = Signal(str)
+
+    def __init__(self, translate: Translate) -> None:
+        super().__init__()
+        self._t = translate
+        self.summary = QLabel()
+        self.add_button = QPushButton(translate("documents_add"))
+        self.add_button.setProperty("chip", "true")
+        self.add_button.setIcon(icon("new", MUTED, 16))
+        self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.add_button.clicked.connect(self.add_clicked)
+        head = QHBoxLayout()
+        head.addWidget(self.summary, 1)
+        head.addWidget(self.add_button)
+
+        self._rows = QVBoxLayout()
+        self._rows.setContentsMargins(0, 0, 0, 0)
+        self._rows.setSpacing(0)
+        holder = QWidget()
+        holder.setLayout(self._rows)
+        self._scroll = QScrollArea()
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self._scroll.setWidget(holder)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        column.addLayout(head)
+        column.addWidget(self._scroll)
+        self.show_documents(())
+        self.hide()
+
+    def show_documents(self, documents: Sequence[DocumentInfo]) -> None:
+        while item := self._rows.takeAt(0):
+            item.widget().setParent(None)
+            item.widget().deleteLater()
+        for document in reversed(documents):  # the newest is what the user just added
+            self._rows.addWidget(self._row(document))
+        self.summary.setText(self._t("documents_count", n=len(documents)) if documents else self._t("documents_none"))
+        self._scroll.setVisible(bool(documents))
+        self._scroll.setFixedHeight(_ROW * min(_ROWS_SHOWN, len(documents)))
+        self.setFixedHeight(34 + (_ROW * min(_ROWS_SHOWN, len(documents)) + 4 if documents else 0))
+
+    def _row(self, document: DocumentInfo) -> QWidget:
+        row = QWidget()
+        row.setFixedHeight(_ROW)
+        name = QLabel()
+        name.setTextFormat(Qt.TextFormat.PlainText)  # file names are untrusted
+        name.setText(name.fontMetrics().elidedText(document.name, Qt.TextElideMode.ElideMiddle, _NAME_WIDTH))
+        amount = QLabel(self._t("documents_pages", n=document.pages) if document.pages else "")
+        amount.setObjectName("screenNote")
+        remove = QPushButton()
+        remove.setProperty("compact", "true")
+        remove.setFixedSize(26, 26)
+        remove.setIcon(icon("close", MUTED, 16))
+        remove.setIconSize(QSize(16, 16))
+        words = self._t("documents_remove", name=document.name)
+        remove.setToolTip(self._t("documents_remove_tip"))
+        remove.setAccessibleName(words)
+        remove.setCursor(Qt.CursorShape.PointingHandCursor)
+        remove.clicked.connect(lambda: self.remove_clicked.emit(document.id))
+        line = QHBoxLayout(row)
+        line.setContentsMargins(4, 0, 0, 0)
+        for widget in (name, amount):
+            line.addWidget(widget)
+        line.addStretch(1)
+        line.addWidget(remove)
+        return row

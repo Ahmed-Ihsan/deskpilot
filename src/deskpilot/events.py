@@ -185,13 +185,36 @@ class ComputerAlert:
 
 
 @dataclass(frozen=True)
+class DocumentInfo:
+    id: str
+    name: str
+    #: 0 for files without pages
+    pages: int = 0
+
+
+@dataclass(frozen=True)
+class LibraryChanged:
+    """The documents that can be asked about now, oldest first."""
+
+    documents: tuple[DocumentInfo, ...]
+
+
+@dataclass(frozen=True)
+class AnswerSources:
+    """Where the answer just given comes from: (letter in the answer, document, page or None)."""
+
+    sources: tuple[tuple[str, str, int | None], ...]
+
+
+@dataclass(frozen=True)
 class ChatCleared:
     """A new chat started: nothing before this event belongs to it."""
 
 
 AgentEvent = Union[
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
-    ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert, TranscriptReady, AnswerChunk, AnswerDone,
+    ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert,
+    LibraryChanged, AnswerSources, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -208,6 +231,8 @@ class TextIntent:
     to_suhail: bool = False
     #: ask about this computer's hardware instead of the screen
     about_computer: bool = False
+    #: ask about the documents the user added
+    about_documents: bool = False
 
 
 @dataclass(frozen=True)
@@ -219,6 +244,8 @@ class AudioIntent:
     to_suhail: bool = False
     #: ask about this computer's hardware instead of the screen
     about_computer: bool = False
+    #: ask about the documents the user added
+    about_documents: bool = False
 
 
 @dataclass(frozen=True)
@@ -246,6 +273,18 @@ class ForgetIntent:
 
 
 @dataclass(frozen=True)
+class AddDocumentsIntent:
+    paths: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RemoveDocumentIntent:
+    """Take a document out of the library. The file itself is not touched."""
+
+    id: str
+
+
+@dataclass(frozen=True)
 class WatchComputerIntent:
     """Start or stop publishing ``SystemReading`` every few seconds."""
 
@@ -269,7 +308,8 @@ class PrepareIntent:
 
 
 UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
-                   ForgetIntent, PauseMemoryIntent, PrepareIntent, WatchComputerIntent]
+                   ForgetIntent, PauseMemoryIntent, PrepareIntent, WatchComputerIntent,
+                   AddDocumentsIntent, RemoveDocumentIntent]
 
 
 # ---------------------------------------------------------------- bus

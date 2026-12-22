@@ -18,12 +18,15 @@ from .bidi import text_direction
 _INLINE = re.compile(r"(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<![\w*])\*[^\s*](?:[^*\n]*[^\s*])?\*(?![\w*]))")
 _BULLET = re.compile(r"^(\s*)(?:[-*•]\s+|(\d+)[.)]\s+)(.*)$")
 _HEADING = re.compile(r"^#{1,6}\s+(.*)$")
+#: A source mark like [B] on a line of its own belongs to the sentence before it.
+_LONE_CITATION = re.compile(r"(?<=\S)\s*\n\s*(?=(?:\[[A-Z]\d?\][\s,.،]*)+(?:\n|$))")
 _CODE_BACKGROUND = QColor(255, 255, 255, 28)
 _INDENT = 16
 
 
 def insert_markdown(cursor: QTextCursor, text: str, first_block: QTextBlockFormat) -> None:
     """Insert ``text`` at ``cursor``, whose current block takes ``first_block`` for its first line."""
+    text = _LONE_CITATION.sub(" ", text)
     in_code, started = False, False
     for line in text.strip("\n").split("\n"):
         if line.lstrip().startswith("```"):

@@ -26,6 +26,10 @@ ollama pull gemma4:e4b                # hears and answers spoken questions
 
 Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memory]`, `[agents]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
 
+### My documents
+
+Drop files on the window, or press the document button and Add: PDF, Word (.docx), web pages and any text file. Then ask, in Arabic or English; the file can be in the other language. Each answer lists the file and page it comes from. Removing a document from the list deletes DeskPilot's copy of its text (`~/.local/state/deskpilot/library`), not your file. Scanned PDFs without text are not supported.
+
 ### This computer
 
 The gauge button shows live dials for processor, memory, graphics and disk. Ask about them ("لماذا جهازي بطيء؟", "what uses my memory?"). It only looks: it never closes or changes anything. NVIDIA cards are read through `nvidia-smi`; other cards are not shown.

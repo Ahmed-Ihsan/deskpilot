@@ -285,13 +285,15 @@ class OllamaGateway:
                     if response.status_code >= 400:
                         await response.aread()
                         _raise_for_status(response.status_code, response.text, body["model"])
+                    done = False
+                    # Read to the end even after "done": leaving early keeps the connection half open.
                     async for line in response.aiter_lines():
+                        if done:
+                            continue
                         chunk, done = self._parse_stream_line(line)
                         if chunk:
                             yielded = True
                             yield chunk
-                        if done:
-                            return
                 return
             except _TRANSPORT_ERRORS as exc:
                 log.warning("Ollama chat stream failed (attempt %d/2): %s", attempt, exc)
@@ -310,6 +312,12 @@ class OllamaGateway:
         if data.get("error"):
             raise ModelError(str(data["error"]))
         return _message_content(data), bool(data.get("done"))
+
+    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:
+        """A short JSON reply that follows ``schema``."""
+        body = self._chat_body(messages, temperature=0.0, stream=False, voice=voice, response_format=schema)
+        body["options"]["num_predict"] = 300
+        return _message_content(await self._post_json("/api/chat", body))
 
     # --- agent step ------------------------------------------------------
 

@@ -54,6 +54,9 @@ class ModelClient(Protocol):
         ``temperature`` replaces the configured one, for talk that may wander.
         """
 
+    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:
+        """A short JSON reply that follows ``schema``."""
+
     async def plan_step(self, messages: list[Message], image_size: tuple[int, int]) -> Step:
         """Ask for one agent step with the step schema as ``format``.
 

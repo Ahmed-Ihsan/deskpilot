@@ -720,3 +720,8 @@ def test_language_follows_the_keyboard(monkeypatch, layouts, language):
 def test_asides_lose_their_stars_but_sums_keep_them(h, text, shown):
     h.publish(AnswerChunk(text))
     assert h.text() == shown
+
+
+def test_a_source_mark_on_its_own_line_joins_the_sentence(h):
+    h.publish(AnswerChunk("سبع سنوات.\n\n[B]\n\nثم **تُحذف**.\n[A] [C]"))
+    assert h.text() == "سبع سنوات. [B]\nثم تُحذف. [A] [C]"

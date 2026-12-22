@@ -29,6 +29,10 @@ from PySide6.QtWidgets import (
 from deskpilot.core.suhail import greeting
 from deskpilot.core.system_status import SystemStatus
 from deskpilot.events import (
+    AddDocumentsIntent,
+    AnswerSources,
+    LibraryChanged,
+    RemoveDocumentIntent,
     ActionExecuted,
     ActionProposed,
     AgentEvent,
@@ -82,6 +86,7 @@ from deskpilot.ui.widgets import (
     ActivityLine,
     Companion,
     ConversationView,
+    DocumentsPanel,
     DragHeader,
     Mood,
     ScreenStrip,
@@ -172,6 +177,8 @@ class Popup(QWidget):
         self._sharing = False
         self._with_suhail = False
         self._with_computer = False
+        self._with_documents = False
+        self._reading_documents = False
         self._strained: set[str] = set()
         self._felt = False
         self._overhang = _OVERHANG if companion else 0
@@ -234,6 +241,11 @@ class Popup(QWidget):
         layout.addWidget(self.screens)
         self.gauges = SystemPanel(self._t)
         layout.addWidget(self.gauges)
+        self.documents = DocumentsPanel(self._t)
+        self.documents.add_clicked.connect(self._pick_documents)
+        self.documents.remove_clicked.connect(lambda i: self._send_intent(RemoveDocumentIntent(i)))
+        layout.addWidget(self.documents)
+        self.setAcceptDrops(True)
 
         self.conversation = ConversationView()
         self.conversation.set_hint(self._t("empty"))
@@ -281,6 +293,7 @@ class Popup(QWidget):
         self.header.setToolTip(self._t("drag"))
         self.status_label = QLabel()
         self.status_label.setObjectName("status")
+        self.documents_button = self._icon_button("document", "documents")
         self.computer_button = self._icon_button("gauge", "computer")
         self.memory_button = self._icon_button("memory", "memory")
         self.memory_button.setMenu(self._build_memory_menu())
@@ -292,7 +305,7 @@ class Popup(QWidget):
         if self._overhang:
             row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
         row.addWidget(self.status_label, 1)
-        for button in (self.computer_button, self.memory_button, self.new_chat_button, self.hide_button):
+        for button in (self.documents_button, self.computer_button, self.memory_button, self.new_chat_button, self.hide_button):
             row.addWidget(button)
         layout.addWidget(self.header)
         self.activity = ActivityLine()
@@ -383,7 +396,67 @@ class Popup(QWidget):
                 self.computer_action.setCheckable(True)
                 self.computer_action.triggered.connect(lambda: self._ask_about_computer(True))
                 group.addAction(self.computer_action)
+                self.documents_action = menu.addAction(self._t("documents"))
+                self.documents_action.setCheckable(True)
+                self.documents_action.triggered.connect(lambda: self._ask_documents(True))
+                group.addAction(self.documents_action)
         return menu
+
+    def _ask_documents(self, on: bool) -> None:
+        """Ask the added documents, or go back to the screen."""
+        if on is self._with_documents:
+            return
+        self._choose_agent(None)
+        if on:
+            self._with_documents = True
+            self.documents_action.setChecked(True)
+            self.agent_button.setText(self._t("documents"))
+            self.documents_button.setIcon(icon("document", CYAN))
+            self.mode_button.setChecked(False)
+            self.mode_button.hide()
+            self.screens.hide()
+            self.gauges.hide()
+            self.documents.show()
+            self.input.setPlaceholderText(self._t("documents_ask"))
+            self.conversation.add_line(self._t("documents_empty"), MUTED_COLOR)
+        self._fit_height()
+        self.input.setFocus()
+
+    def _leave_documents(self) -> None:
+        if self._with_documents:
+            self._with_documents = False
+            self.documents_button.setIcon(icon("document"))
+            self.documents.hide()
+
+    def _pick_documents(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, self._t("documents_pick"))
+        self._add_documents(paths)
+
+    def _add_documents(self, paths: Sequence[str]) -> None:
+        if not paths:
+            return
+        self._ask_documents(True)
+        self._reading_documents = True
+        self.conversation.add_line(self._t("documents_reading", n=len(paths)), MUTED_COLOR)
+        self._send_intent(AddDocumentsIntent(tuple(paths)))
+        self._fit_height()
+
+    def dragEnterEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if any(url.isLocalFile() for url in event.mimeData().urls()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._add_documents([url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()])
+        event.acceptProposedAction()
+
+    def _show_sources(self, sources) -> None:
+        """Under the answer, so every letter in it can be looked up."""
+        names = []
+        for label, name, page in sources:
+            where = self._t("source_page", name=name, n=page) if page else f"\u2068{name}\u2069"
+            names.append(f"[{label}] {where}")
+        self.conversation.add_line(self._t("sources", list="\u2069 | \u2068".join(names)), MUTED_COLOR)
+        self._fit_height()
 
     def _ask_about_computer(self, on: bool) -> None:
         """Show the live gauges and ask about them, or go back to the screen."""
@@ -455,6 +528,7 @@ class Popup(QWidget):
         self._agent = target
         self._with_suhail = False
         self._leave_computer()
+        self._leave_documents()
         self.agent_actions[target.label if target is not None else self._t("local")].setChecked(True)
         self.input.setPlaceholderText(self._t("ask"))
         if self._overhang and getattr(self, "companion", None) is not None:
@@ -558,7 +632,7 @@ class Popup(QWidget):
     @property
     def _about_screen(self) -> bool:
         """Questions go to the local models and concern the screen."""
-        return self._agent is None and not self._with_suhail and not self._with_computer
+        return self._agent is None and not (self._with_suhail or self._with_computer or self._with_documents)
 
     @property
     def mode(self) -> Mode:
@@ -653,7 +727,8 @@ class Popup(QWidget):
         self.input.clear()
         self._last_question = text
         self.conversation.add_line(text, USER_COLOR)
-        self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail, self._with_computer))
+        self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail, self._with_computer,
+                                     self._with_documents))
 
     def _new_chat(self) -> None:
         # The view is cleared by ChatCleared, after a running answer has really stopped.
@@ -726,7 +801,8 @@ class Popup(QWidget):
             self.conversation.add_line(f"{self._t('recording_failed')}: {exc}", ERROR_COLOR)
             return
         if wav:
-            self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail, self._with_computer))
+            self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail, self._with_computer,
+                                     self._with_documents))
 
     def _cancel_recording(self) -> None:
         if self._recorder is None or not self._recording:
@@ -765,6 +841,17 @@ class Popup(QWidget):
                 if self.companion is not None and self._state is AgentState.IDLE:
                     self.companion.mind.notice()
                     self.companion.play(Act.SAD)
+            case LibraryChanged(documents=documents):
+                self.documents.show_documents(documents)
+                if self._reading_documents:
+                    self._reading_documents = False
+                    if documents:
+                        self.conversation.add_line(self._t("documents_ready"), OK_COLOR)
+                        self._react(Act.HAPPY)
+                if self._with_documents:
+                    self._fit_height()
+            case AnswerSources(sources=sources):
+                self._show_sources(sources)
             case SystemReading(status=status):
                 self._show_reading(status)
             case AgentStatus(text=text):

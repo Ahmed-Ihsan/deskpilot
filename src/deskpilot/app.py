@@ -58,6 +58,7 @@ class DeskPilotApp:
     async def run(self) -> int:
         from deskpilot.audio.capture import PushToTalkRecorder
         from deskpilot.audit import AuditLog
+        from deskpilot.core.documents import Library
         from deskpilot.core.orchestrator import Orchestrator
         from deskpilot.core.suhail import DiaryStore
         from deskpilot.events import ErrorEvent, EventBus
@@ -67,6 +68,7 @@ class DeskPilotApp:
         from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
         from deskpilot.platform.gnome_wayland.portal import PortalConnection
         from deskpilot.platform.linux_system import LinuxSystemMonitor
+        from deskpilot.platform.read_documents import read_document
         from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
         from deskpilot.ui.place import WindowPlace
         from deskpilot.ui.popup import Popup
@@ -90,6 +92,8 @@ class DeskPilotApp:
             agents=make_agents(self.cfg),
             diary=DiaryStore(state_dir() / "suhail.json"),
             system=LinuxSystemMonitor(),
+            library=Library(state_dir() / "library"),
+            read_document=read_document,
             ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
         )
         self._portal_lock = asyncio.Lock()
@@ -98,6 +102,7 @@ class DeskPilotApp:
                            place=WindowPlace(state_dir() / "window.json"),
                            companion=self.cfg.ui.companion)
         self.popup.hide_requested.connect(self.toggle)
+        self.orch.publish_library()
 
         control = ControlServer({"toggle": self.toggle, "stop": self.stop, "quit": self._quit.set})
         try:
