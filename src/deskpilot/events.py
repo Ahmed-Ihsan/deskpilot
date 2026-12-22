@@ -14,7 +14,7 @@ from enum import Enum
 from typing import Literal, Union
 
 from deskpilot.core.schemas import Step
-from deskpilot.core.system_status import SystemStatus
+from deskpilot.core.system_status import Finding, SystemStatus
 
 log = logging.getLogger(__name__)
 
@@ -178,13 +178,20 @@ class SystemReading:
 
 
 @dataclass(frozen=True)
+class ComputerAlert:
+    """The computer needs attention soon, noticed without being asked."""
+
+    finding: Finding
+
+
+@dataclass(frozen=True)
 class ChatCleared:
     """A new chat started: nothing before this event belongs to it."""
 
 
 AgentEvent = Union[
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
-    ShareProposed, AgentStatus, SuhailFeels, SystemReading, TranscriptReady, AnswerChunk, AnswerDone,
+    ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 

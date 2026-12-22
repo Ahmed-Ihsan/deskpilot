@@ -262,3 +262,99 @@ def test_text_never_covers_the_dials_when_it_grows(window):
         assert panel.verdict.height() >= panel.verdict.heightForWidth(panel.verdict.width())
         assert panel.busiest.geometry().bottom() <= panel.height()
         assert panel.geometry().bottom() < window.conversation.y()
+
+
+# ---------------------------------------------------------------- warnings
+
+def watch(statuses, every=20.0, start=0.0):
+    from deskpilot.core.system_alerts import Watchman
+
+    man = Watchman()
+    return [f.kind if (f := man.check(s, start + i * every)) else None for i, s in enumerate(statuses)]
+
+
+FULL = replace(CALM, memory_used=30 * GIB)
+
+
+def test_a_short_peak_is_not_worth_a_warning():
+    assert watch([CALM, FULL, FULL, CALM, FULL, FULL, CALM]) == [None] * 7
+    assert watch([replace(CALM, cpu=100, cpu_heat=94)] * 20) == [None] * 20
+
+
+def test_a_lasting_strain_warns_once():
+    assert watch([FULL] * 200) == [None, None, "memory"] + [None] * 197
+
+
+def test_it_warns_again_only_after_it_was_calm_for_long():
+    soon = watch([FULL] * 3 + [CALM] * 10 + [FULL] * 10)
+    later = watch([FULL] * 3 + [CALM] * 100 + [FULL] * 10)
+    assert soon.count("memory") == 1 and later.count("memory") == 2
+
+
+def test_disk_and_battery_warn_at_once_and_each_disk_counts():
+    full = tuple(Disk(name, 890 * GIB, 900 * GIB) for name in ("/", "/data"))
+    assert watch([replace(CALM, disks=full)] * 4) == ["disk", "disk", None, None]
+    assert watch([replace(CALM, battery=9)])[0] == "battery" and watch([replace(CALM, battery=15)]) == [None]
+
+
+async def test_the_background_look_leaves_the_graphics_card_alone(machine, monkeypatch):
+    async def never(_self):
+        raise AssertionError("the card was read")
+
+    monkeypatch.setattr(LinuxSystemMonitor, "_read_gpu", never)
+    assert (await machine[0].read(with_gpu=False)).gpu is None
+
+
+class FakeWindow:
+    def __init__(self, visible):
+        self.visible, self.gauges = visible, 0
+
+    def isVisible(self):  # noqa: N802 - Qt name
+        return self.visible
+
+    def show_computer(self):
+        self.gauges += 1
+
+
+@pytest.mark.parametrize("visible,pressed,sent,gauges", [(True, True, 0, 0), (False, True, 1, 1), (False, False, 1, 0)])
+async def test_a_notification_only_when_the_window_is_hidden(monkeypatch, visible, pressed, sent, gauges):
+    from deskpilot.app import DeskPilotApp
+    from deskpilot.config import Config
+    from deskpilot.events import ComputerAlert
+
+    shown = []
+
+    async def notify(*words):
+        shown.append(words)
+        return pressed
+
+    monkeypatch.setattr("deskpilot.platform.notify.notify", notify)
+    app = DeskPilotApp.__new__(DeskPilotApp)
+    app.cfg, app.bus, app.popup = Config(), EventBus(), FakeWindow(visible)
+    app.cfg.ui.language = "ar"
+    app.toggle = lambda: setattr(app.popup, "visible", True)
+    heard = []
+    app.bus.subscribe(heard.append)
+    [finding] = findings(replace(CALM, memory_used=30 * GIB))
+    await app._warn(finding)
+    assert heard == [ComputerAlert(finding)] and len(shown) == sent and app.popup.gauges == gauges
+    if shown:
+        assert "الذاكرة ممتلئة بنسبة" in shown[0][1] and "94" in shown[0][1]
+
+
+def test_the_open_window_shows_the_warning_with_advice(window):
+    from deskpilot.events import ComputerAlert
+
+    [finding] = findings(replace(CALM, disks=(Disk("/", 880 * GIB, 900 * GIB),)))
+    size = window.size()
+    publish(window, ComputerAlert(finding))
+    text = window.conversation.toPlainText()
+    assert "The disk / is 98% full. Free some space" in text and window.size() == size
+
+
+def test_every_warning_has_words_and_advice():
+    from deskpilot.core.system_alerts import _WARN_FROM
+    from deskpilot.ui.strings import _WORDS
+
+    for kind in (*_WARN_FROM, "battery"):
+        assert f"strain_{kind}" in _WORDS and f"advice_{kind}" in _WORDS

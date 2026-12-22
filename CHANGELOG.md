@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   He tells his story in seven written chapters, in Arabic or English, answers questions about it in
   character, notices how you feel, and shows his own feelings. He speaks through the local voice
   model, never sees the screen, and keeps only two counts (feathers and chapter), never what is said.
+- Early warnings: Suhail tells you once, before it hurts, when memory or a disk is nearly full, the battery
+  is almost empty or the computer is very hot; as a desktop notification while the window is hidden.
+  `[computer] alerts = false` turns them off.
 - Computer mode: live dials for processor, memory, graphics card, video memory and disk, with heat, the
   busiest programs and what is under strain. Ask "why is my computer slow?" there or from anywhere; the
   answer comes from the readings, not the screen. Command lines are never read into answers, a graphics

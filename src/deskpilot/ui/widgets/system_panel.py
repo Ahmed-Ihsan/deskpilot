@@ -16,6 +16,12 @@ _WIDTH = 486
 _START, _SWEEP = 225, 270  # degrees; the gap is at the bottom
 
 
+def phrase(finding: Finding, translate: Translate) -> str:
+    """One finding in the user's language, with the program behind it if there is one."""
+    by = translate("mostly", name=finding.cause) if finding.cause else ""
+    return translate(f"strain_{finding.kind}", n=f"{finding.value:.0f}", where=finding.detail) + by
+
+
 class Dial(QWidget):
     """One gauge. ``value`` is None when there is nothing to measure."""
 
@@ -127,8 +133,7 @@ class SystemPanel(QWidget):
 
         if strain:
             worst = strain[0]
-            by = self._t("mostly", name=worst.cause) if worst.cause else ""
-            self.verdict.setText(self._t(f"strain_{worst.kind}", n=f"{worst.value:.0f}", where=worst.detail) + by)
+            self.verdict.setText(phrase(worst, self._t))
             self.verdict.setStyleSheet(f"color: {_LEVEL_COLOR[worst.level]};")
         else:
             self.verdict.setText(self._t("calm"))

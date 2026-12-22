@@ -40,6 +40,7 @@ from deskpilot.events import (
     ApprovalIntent,
     AudioIntent,
     ChatCleared,
+    ComputerAlert,
     ErrorEvent,
     EventBus,
     ForgetIntent,
@@ -86,6 +87,7 @@ from deskpilot.ui.widgets import (
     ScreenStrip,
     SystemPanel,
     describe_action,
+    phrase,
 )
 from deskpilot.ui.widgets.conversation import (
     ERROR_COLOR,
@@ -402,6 +404,9 @@ class Popup(QWidget):
             self._send_intent(WatchComputerIntent(True))
         self._fit_height()
         self.input.setFocus()
+
+    def show_computer(self) -> None:
+        self._ask_about_computer(True)
 
     def _leave_computer(self) -> None:
         if not self._with_computer:
@@ -754,6 +759,12 @@ class Popup(QWidget):
                 self._felt = True
                 if self.companion is not None and feeling in _FEELING:
                     self.companion.play(_FEELING[feeling])
+            case ComputerAlert(finding=finding):
+                # No new height here: it could spoil a screen that is being prepared.
+                self.conversation.add_line(f"{phrase(finding, self._t)}. {self._t(f'advice_{finding.kind}')}", WARN_COLOR)
+                if self.companion is not None and self._state is AgentState.IDLE:
+                    self.companion.mind.notice()
+                    self.companion.play(Act.SAD)
             case SystemReading(status=status):
                 self._show_reading(status)
             case AgentStatus(text=text):

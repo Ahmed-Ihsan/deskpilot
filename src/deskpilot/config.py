@@ -94,6 +94,13 @@ class AgentsConfig:
 
 
 @dataclass
+class ComputerConfig:
+    """Warnings about this computer, given without being asked."""
+
+    alerts: bool = True
+
+
+@dataclass
 class MemoryConfig:
     """Notes about earlier chats, per window (questions and answers only, never the screen)."""
 
@@ -107,6 +114,7 @@ class MemoryConfig:
 class Config:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
+    computer: ComputerConfig = field(default_factory=ComputerConfig)
     agents: AgentsConfig = field(default_factory=AgentsConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
@@ -116,6 +124,7 @@ class Config:
 
 
 SECTION_TYPES: dict[str, type[Any]] = {
+    "computer": ComputerConfig,
     "agents": AgentsConfig,
     "voice": VoiceConfig,
     "memory": MemoryConfig,

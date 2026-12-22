@@ -49,11 +49,12 @@ class LinuxSystemMonitor:
         self._before: _Counters | None = None
         self._names: dict[tuple[int, int], str] = {}
 
-    async def read(self) -> SystemStatus:
+    async def read(self, with_gpu: bool = True) -> SystemStatus:
+        """``with_gpu`` False leaves the graphics card alone, so it can power down."""
         if self._before is None or time.monotonic() - self._before.at > _STALE_S:
             self._before = await asyncio.to_thread(self._count)
             await asyncio.sleep(_FIRST_LOOK_S)
-        gpu, vram = await self._read_gpu()
+        gpu, vram = await self._read_gpu() if with_gpu else (None, {})
         return await asyncio.to_thread(self._measure, gpu, vram)
 
     # ------------------------------------------------------------ counters

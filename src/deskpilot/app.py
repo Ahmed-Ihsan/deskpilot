@@ -109,6 +109,8 @@ class DeskPilotApp:
         await self._check_model(ErrorEvent)
         self._spawn(self._start_platform(ErrorEvent))
         self.toggle()
+        if self.cfg.computer.alerts:
+            self._spawn(self._watch_computer(LinuxSystemMonitor()))
         try:
             await self._quit.wait()
         finally:
@@ -121,6 +123,44 @@ class DeskPilotApp:
             await self.conn.close()
             await self.gateway.aclose()
         return 0
+
+    # ------------------------------------------------------------ warnings
+
+    #: Seconds between looks at the computer in the background.
+    WATCH_SECONDS = 20.0
+
+    async def _watch_computer(self, monitor) -> None:
+        """Warn once, early, when memory or disk fill up, the battery runs out or it gets too hot."""
+        from deskpilot.core.system_alerts import Watchman
+
+        watchman = Watchman()
+        while True:
+            await asyncio.sleep(self.WATCH_SECONDS)
+            try:
+                found = watchman.check(await monitor.read(with_gpu=False), time.monotonic())
+            except Exception:  # noqa: BLE001 - a bad reading must not end the watch
+                log.exception("could not check the computer")
+                continue
+            if found is not None:
+                self._spawn(self._warn(found))
+
+    async def _warn(self, finding) -> None:
+        """In the window if the user has it open, else as a desktop notification."""
+        from deskpilot.events import ComputerAlert
+        from deskpilot.platform.notify import notify
+        from deskpilot.ui.strings import detect_language, translator
+        from deskpilot.ui.widgets import phrase
+
+        assert self.popup is not None
+        log.info("warning about %s: %.0f", finding.kind, finding.value)
+        self.bus.publish(ComputerAlert(finding))
+        if self.popup.isVisible():
+            return
+        t = translator(detect_language(self.cfg.ui.language))
+        if await notify(t("alert_title"), f"{phrase(finding, t)}. {t(f'advice_{finding.kind}')}", t("alert_open")):
+            if not self.popup.isVisible():
+                self.toggle()
+            self.popup.show_computer()
 
     # ------------------------------------------------------------ actions
 

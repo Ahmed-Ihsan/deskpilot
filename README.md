@@ -30,6 +30,8 @@ Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memo
 
 The gauge button shows live dials for processor, memory, graphics and disk. Ask about them ("لماذا جهازي بطيء؟", "what uses my memory?"). It only looks: it never closes or changes anything. NVIDIA cards are read through `nvidia-smi`; other cards are not shown.
 
+While DeskPilot runs, it also warns you once when memory or a disk is nearly full, the battery is almost empty or the computer is very hot. `[computer] alerts = false` in the config turns that off.
+
 ### Suhail
 
 The falcon chick on the window has a story. Click him, or write "يا سهيل" / "Hey Suhail", then ask for it ("احكِ لي قصتك", "tell me your story"), or about his goggles, his scarf and his friends. Every answered question gives him a feather. `[ui] companion = false` hides him.

@@ -32,6 +32,15 @@ _WORDS: dict[str, tuple[str, str]] = {
         "قل له «احكِ لي قصتك»، أو اسأله عن نظارته أو وشاحه، أو لماذا يخاف صقرٌ المرتفعات.",
     ),
     "back": ("Back to your screen.", "عدنا إلى شاشتك."),
+    # warnings
+    "alert_title": ("Suhail noticed something", "لاحظ سهيل شيئاً"),
+    "alert_open": ("Show the gauges", "اعرض العدّادات"),
+    "advice_memory": ("Save your work and close what you don't need.", "احفظ عملك، وأغلق ما لا تحتاجه."),
+    "advice_swap": ("Save your work and close what you don't need.", "احفظ عملك، وأغلق ما لا تحتاجه."),
+    "advice_disk": ("Free some space before it runs out.", "حرّر بعض المساحة قبل أن تنفد."),
+    "advice_cpu_heat": ("Let it breathe: check that the vents are clear.", "دعه يتنفس: تأكد أن فتحات التهوية غير مسدودة."),
+    "advice_gpu_heat": ("Let it breathe: check that the vents are clear.", "دعه يتنفس: تأكد أن فتحات التهوية غير مسدودة."),
+    "advice_battery": ("Plug it in soon.", "اوصله بالكهرباء قريباً."),
     # this computer
     "computer": ("This computer's gauges", "عدّادات الجهاز"),
     "computer_ask": ("Ask about this computer", "اسأل عن جهازك"),
