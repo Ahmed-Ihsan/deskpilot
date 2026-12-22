@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from deskpilot.agents import CliAgents
 from deskpilot.audit import AuditLog
 from deskpilot.config import Config, state_dir
 from deskpilot.core.coords import frame_to_png_b64, image_to_logical, prepare_frame
@@ -23,6 +24,7 @@ from deskpilot.core.ports import ModelError
 from deskpilot.core.prompts import build_agent_messages, describe_action
 from deskpilot.core.window_memory import MemoryStore, WindowMemory
 from deskpilot.events import (
+    AgentTarget,
     AnswerChunk, AnswerDone, AudioIntent, ErrorEvent, EventBus, TaskFinished, TextIntent, TranscriptReady,
 )
 from deskpilot.models.gateway import OllamaGateway
@@ -54,6 +56,18 @@ def make_limits(cfg: Config) -> LoopLimits:
     return LoopLimits(max_steps=a.max_steps, max_seconds=a.max_seconds, max_failures=a.max_failures,
                       history_steps=a.history_steps, verify_retries=a.verify_retries,
                       settle_ms=c.settle_ms, max_side=c.max_side)
+
+
+def make_agents(cfg: Config) -> CliAgents:
+    return CliAgents(timeout_s=cfg.agents.timeout_s)
+
+
+def agent_targets(cfg: Config) -> list[AgentTarget]:
+    """The outside agents to offer: those installed here, by configured model."""
+    runner = make_agents(cfg)
+    models = {"claude": cfg.agents.claude_models, "opencode": cfg.agents.opencode_models}
+    return [AgentTarget(kind, model) for kind, names in models.items() if runner.available(kind)
+            for model in names]
 
 
 def make_memory(cfg: Config, clock: Callable[[], float] = time.time) -> WindowMemory | None:

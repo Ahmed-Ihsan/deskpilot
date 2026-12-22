@@ -24,7 +24,13 @@ ollama pull gemma4:e4b                # hears and answers spoken questions
 | `deskpilot plan "goal" --image F` | One agent planning step + policy verdict, nothing executed |
 | `deskpilot doctor` | Environment checks |
 
-Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memory]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
+Config: `~/.config/deskpilot/config.toml` (sections `[model]`, `[voice]`, `[memory]`, `[agents]`, `[capture]`, `[agent]`, `[hotkeys]`, `[ui]`). Audit log: `~/.local/state/deskpilot/audit.jsonl` (no images or audio).
+
+### Claude Code and OpenCode
+
+The button under the input picks who answers: the local models (default), Claude Code or OpenCode, each by model. They run as your own installed tools with your own login (`claude`, then `/login`; `opencode auth login`) and billing. Change the lists with `claude_models` and `opencode_models` in `[agents]`.
+
+**What they get leaves your computer**, so a card lists it and waits for your approval: the question, the window's text, earlier messages, and the screenshot only if you tick it. Follow-ups on the same content do not ask again. Password managers and settings are never sent. The agents get read-only file tools, no shell and no web; they see no files unless you choose a folder, and may change files only if you allow it, confirmed every time.
 
 Ollama keeps a copy of every screen it has read in RAM, up to 8 GB. To limit it, start it with `LLAMA_ARG_CACHE_RAM=1000 ollama serve`.
 

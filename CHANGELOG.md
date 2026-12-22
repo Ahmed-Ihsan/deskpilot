@@ -14,6 +14,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Ask mode remembers up to three screens per chat, so follow-up questions still work after switching
   windows. The popup shows which screens an answer can use, and "New chat" forgets them. They stay
   in memory only and expire after 10 minutes without a question.
+- Claude Code and OpenCode can answer instead of the local models, by the model you pick (`haiku`,
+  `sonnet`, `glm-5.3-flash`, ...). Nothing is sent before you approve the list of what goes out. They run
+  with read-only file tools, no shell, no web and no MCP servers; editing files is opt-in per folder.
 - Voice works again next to the qwen default: `[voice] model` (`gemma4:e4b`) hears and answers spoken
   questions. It is told the names on the screen, and recordings without speech are rejected instead of
   being turned into an invented sentence. The Up key brings back a misheard question for editing.

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 from deskpilot.core.schemas import Step
@@ -64,6 +66,40 @@ class HeadStart(Protocol):
 
     async def preload_voice(self) -> None:
         """Load the model that hears and answers spoken questions."""
+
+
+class AgentError(Exception):
+    """An outside agent could not answer; the message is shown to the user."""
+
+
+@dataclass(frozen=True)
+class AgentRequest:
+    kind: str
+    model: str
+    prompt: str
+    image_b64: str | None = field(default=None, repr=False)
+    #: the only folder whose files the agent may read (None: none)
+    folder: Path | None = None
+    allow_edits: bool = False
+
+
+@dataclass(frozen=True)
+class AgentText:
+    text: str
+
+
+@dataclass(frozen=True)
+class AgentActivity:
+    """Something the agent did on the way, such as reading a file."""
+
+    text: str
+
+
+class AgentRunner(Protocol):
+    """Outside agents (Claude Code, OpenCode) that can answer a question."""
+
+    def run(self, request: AgentRequest) -> AsyncIterator[AgentText | AgentActivity]:
+        """Stream the answer. Raises AgentError."""
 
 
 class TargetReader(Protocol):

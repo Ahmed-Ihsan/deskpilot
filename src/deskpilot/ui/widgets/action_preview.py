@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from deskpilot.core.schemas import Step
 from deskpilot.events import Decision
@@ -62,6 +62,10 @@ class ActionPreview(QFrame):
         self.decision_label.setObjectName("previewDecision")
         for label in (self.thought_label, self.action_label, self.decision_label):
             label.setWordWrap(True)
+        for label in (self.action_label, self.decision_label):
+            label.setTextFormat(Qt.TextFormat.PlainText)  # window titles are untrusted
+        self.attach_box = QCheckBox("Screenshot too / مع لقطة الشاشة")
+        self.attach_box.hide()
 
         self.approve_button = QPushButton("✓ موافقة")
         self.approve_button.setObjectName("approve")
@@ -80,6 +84,7 @@ class ActionPreview(QFrame):
         layout.addWidget(self.action_label)
         layout.addWidget(self.preview_image, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(self.decision_label)
+        layout.addWidget(self.attach_box)
         layout.addLayout(buttons)
         self.hide()
 
@@ -100,6 +105,17 @@ class ActionPreview(QFrame):
         self.decision_label.setText(text)
         self.decision_label.setLayoutDirection(text_direction(reason))
         self._set_image(preview_png)
+        self.attach_box.hide()
+        self.show()
+
+    def show_share(self, target: str, items: tuple[str, ...], can_attach: bool, attach: bool) -> None:
+        """Ask before anything from the screen goes to an outside agent."""
+        self.thought_label.setText("هذا يخرج من جهازك / This leaves your computer")
+        self.action_label.setText(f"→ {target}")
+        self.decision_label.setText("\n".join(f"• {item}" for item in items))
+        self._set_image(None)
+        self.attach_box.setVisible(can_attach)
+        self.attach_box.setChecked(attach)
         self.show()
 
     def _set_image(self, png: bytes | None) -> None:

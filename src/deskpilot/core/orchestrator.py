@@ -16,8 +16,9 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from deskpilot.core.coords import (
@@ -29,6 +30,10 @@ from deskpilot.core.coords import (
 )
 from deskpilot.core.policy import SafetyPolicy, Verdict
 from deskpilot.core.ports import (
+    AgentActivity,
+    AgentError,
+    AgentRequest,
+    AgentRunner,
     AuditSink,
     InvalidModelOutput,
     Message,
@@ -41,19 +46,22 @@ from deskpilot.core.prompts import (
     TRANSCRIBE_PROMPT,
     StepRecord,
     build_agent_messages,
+    build_agent_prompt,
     build_ask_messages,
     build_session_messages,
     format_memory,
 )
-from deskpilot.core.screen_session import ScreenSession, ScreenView
+from deskpilot.core.screen_session import Exchange, ScreenSession, ScreenView
 from deskpilot.core.speech import is_prompt_echo, screen_names, trim_to_speech
-from deskpilot.core.window_memory import Recall, WindowMemory, content_hash
+from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_private
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
 from deskpilot.events import (
     ActionExecuted,
     ActionProposed,
     AgentState,
+    AgentStatus,
+    AgentTarget,
     AnswerChunk,
     AnswerDone,
     ApprovalIntent,
@@ -68,6 +76,7 @@ from deskpilot.events import (
     PauseMemoryIntent,
     PrepareIntent,
     ScreenContext,
+    ShareProposed,
     StateChanged,
     StopIntent,
     TaskFinished,
@@ -153,6 +162,10 @@ class _Capture:
         return (now.at - self.at <= limit
                 and (self.app, self.title, self.text) == (now.app, now.title, now.text)
                 and not frames_differ(self.frame, now.frame))
+
+
+def _exchange_key(exchange: Exchange) -> str:
+    return f"turn:{content_hash(exchange.question + chr(0) + exchange.answer)}"
 
 
 @dataclass
@@ -243,6 +256,7 @@ class Orchestrator:
         windows: WindowSource | None = None,
         ui_tree: UiTree | None = None,
         memory: WindowMemory | None = None,
+        agents: AgentRunner | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -271,6 +285,10 @@ class Orchestrator:
         self._approval: asyncio.Future[bool] | None = None
         self._session = ScreenSession()
         self._memory = memory
+        self._agents = agents
+        # What the user already agreed to send in this chat: (agent kind, item) -> with screenshot.
+        self._shared: dict[tuple[str, str], bool] = {}
+        self._attach_screen = False
         # (app, title) of the window last asked about, for "forget this window"
         self._last_window = ("", "")
         # The app that was in front before the popup took focus (see set_window_hint).
@@ -291,6 +309,7 @@ class Orchestrator:
         elif isinstance(intent, NewChatIntent):
             await self.stop()
             self._session.clear()
+            self._shared.clear()
             self._publish(ChatCleared())
         elif isinstance(intent, PrepareIntent):
             self._start_preparing(intent)
@@ -300,6 +319,7 @@ class Orchestrator:
             if self._memory is not None:
                 self._memory.paused = intent.paused
         elif isinstance(intent, ApprovalIntent):
+            self._attach_screen = intent.attach_screen
             self._resolve_approval(intent.approved)
         elif isinstance(intent, (TextIntent, AudioIntent)):
             self._start_task(intent)
@@ -381,8 +401,13 @@ class Orchestrator:
             try:
                 known = prepared if prepared is not None or isinstance(intent, TextIntent) else await looking
                 text = await self._resolve_text(intent, known.text if known is not None else "")
-                if text is not None:
-                    await self._run_ask(text, await looking, spoken=isinstance(intent, AudioIntent))
+                spoken = isinstance(intent, AudioIntent)
+                if text is None:
+                    return
+                if intent.agent is not None:
+                    await self._run_outside(text, await looking, intent.agent, spoken)
+                else:
+                    await self._run_ask(text, await looking, spoken=spoken)
             finally:
                 looking.cancel()
         except asyncio.CancelledError:
@@ -395,7 +420,7 @@ class Orchestrator:
             self._set_state(AgentState.IDLE)
 
     def _report_failure(self, exc: Exception) -> None:
-        if not isinstance(exc, (ModelError, PlatformError)):
+        if not isinstance(exc, (ModelError, PlatformError, AgentError)):
             log.exception("unexpected error in task")
         self._publish(error_event_for(exc))
         self._finish("error", str(exc) or type(exc).__name__)
@@ -499,6 +524,101 @@ class Orchestrator:
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
         self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+
+    # ---------------------------------------------------- outside agents
+
+    async def _run_outside(
+        self, text: str, capture: _Capture | None, target: AgentTarget, spoken: bool
+    ) -> None:
+        """Let Claude Code or OpenCode answer, after the user agreed to what is sent."""
+        self._set_state(AgentState.THINKING)
+        if self._agents is None:
+            raise AgentError("outside agents are not available here")
+        if capture is not None and is_private(capture.app):
+            raise AgentError(f"nothing from {capture.app} is ever sent to an outside agent")
+        screen = None
+        if capture is not None:
+            screen = self._session.observe(
+                capture.frame, capture.text, capture.app, capture.title, self._clock())
+            self._last_window = (screen.app, screen.title)
+            self._publish(ScreenContext(screen.label))
+        history = self._session.history[-self._limits.history_steps:] if self._limits.history_steps > 0 else []
+        with_screen = await self._agree_to_share(target, screen, history)
+        if with_screen is None:
+            self._finish("rejected", "Nothing was sent / لم يُرسل شيء")
+            return
+
+        self._set_state(AgentState.THINKING)
+        request = AgentRequest(
+            kind=target.kind,
+            model=target.model,
+            prompt=build_agent_prompt(
+                text, screen.text if screen is not None else "", history,
+                has_folder=bool(target.folder), allow_edits=target.allow_edits, spoken=spoken),
+            image_b64=frame_to_png_b64(screen.frame) if screen is not None and with_screen else None,
+            folder=Path(target.folder) if target.folder else None,
+            allow_edits=target.allow_edits,
+        )
+        self._write({
+            "event": "shared", "agent": target.kind, "model": target.model, "app": screen.app if screen else "",
+            "characters": len(request.prompt), "screenshot": request.image_b64 is not None,
+            "folder": target.folder, "edits": target.allow_edits,
+        })
+        answer = await self._stream_outside(request)
+        self._publish(AnswerDone(answer))
+        note = None
+        if self._memory is not None and screen is not None:
+            note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
+        self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+        self._shared[target.kind, _exchange_key(self._session.history[-1])] = False  # it wrote this one
+
+    async def _stream_outside(self, request: AgentRequest) -> str:
+        assert self._agents is not None
+        parts: list[str] = []
+        async with contextlib.aclosing(self._agents.run(request)) as updates:
+            async for update in updates:
+                if isinstance(update, AgentActivity):
+                    self._publish(AgentStatus(update.text))
+                    continue
+                if not parts:
+                    self._set_state(AgentState.ANSWERING)
+                parts.append(update.text)
+                self._publish(AnswerChunk(update.text))
+        answer = "".join(parts).strip()
+        if not answer:
+            raise AgentError("the agent finished without an answer")
+        return answer
+
+    async def _agree_to_share(
+        self, target: AgentTarget, screen: ScreenView | None, history: Sequence[Exchange]
+    ) -> bool | None:
+        """Ask about whatever this agent has not been given in this chat yet.
+
+        Returns whether the screenshot goes along, or None when the user refused. Edits are asked
+        about every time.
+        """
+        window_key = f"window:{content_hash(screen.text) or f'image:{id(screen.frame)}'}" if screen else "no window"
+        keys = [window_key, f"folder:{target.folder}", *map(_exchange_key, history)]
+        if not target.allow_edits and all((target.kind, key) in self._shared for key in keys):
+            return self._shared[target.kind, window_key]
+
+        items = ["your question"]
+        if screen is not None and screen.text:
+            items.append(f"text of {screen.title or screen.app} ({len(screen.text)} characters)")
+        if history:
+            items.append(f"{len(history)} earlier question(s) and answers from this chat")
+        if target.folder:
+            access = "read AND CHANGE" if target.allow_edits else "read"
+            items.append(f"it may {access} the files in {target.folder}")
+        # Without text, as in a browser, the screenshot is all the agent could go by.
+        suggest = screen is not None and not screen.text
+        self._publish(ShareProposed(
+            target.label, tuple(items), can_attach_screen=screen is not None, attach_screen=suggest))
+        if not await self._await_approval():
+            return None
+        attach = self._attach_screen and screen is not None
+        self._shared.update({(target.kind, key): attach for key in keys})
+        return attach
 
     def _recall(self, question: str, screen: ScreenView, session: ScreenSession | None = None) -> Recall:
         """Notes from earlier chats about this window that are not in the current chat."""

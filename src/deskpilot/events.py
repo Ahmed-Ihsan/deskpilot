@@ -40,6 +40,22 @@ class Decision(str, Enum):
 Mode = Literal["ask", "agent"]
 
 
+@dataclass(frozen=True)
+class AgentTarget:
+    """The outside agent the user chose to answer, instead of the local models."""
+
+    kind: Literal["claude", "opencode"]
+    model: str
+    #: folder whose files it may read ("": none)
+    folder: str = ""
+    allow_edits: bool = False
+
+    @property
+    def label(self) -> str:
+        name = {"claude": "Claude Code", "opencode": "OpenCode"}[self.kind]
+        return f"{name} · {self.model.rsplit('/', 1)[-1]}"
+
+
 # ---------------------------------------------------------------- core → UI
 
 @dataclass(frozen=True)
@@ -112,12 +128,32 @@ class NotesForgotten:
 
 
 @dataclass(frozen=True)
+class ShareProposed:
+    """Something from this computer is about to go to an outside agent; the user decides."""
+
+    target: str
+    #: what is sent, one item per line
+    items: tuple[str, ...]
+    #: whether a screenshot can go along, and whether that is suggested
+    can_attach_screen: bool = False
+    attach_screen: bool = False
+
+
+@dataclass(frozen=True)
+class AgentStatus:
+    """What the outside agent is doing, such as reading a file."""
+
+    text: str
+
+
+@dataclass(frozen=True)
 class ChatCleared:
     """A new chat started: nothing before this event belongs to it."""
 
 
 AgentEvent = Union[
-    StateChanged, ScreenContext, ChatCleared, NotesForgotten, TranscriptReady, AnswerChunk, AnswerDone,
+    StateChanged, ScreenContext, ChatCleared, NotesForgotten,
+    ShareProposed, AgentStatus, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -128,17 +164,22 @@ AgentEvent = Union[
 class TextIntent:
     text: str
     mode: Mode = "ask"
+    #: who answers in ask mode (None: the local models)
+    agent: AgentTarget | None = None
 
 
 @dataclass(frozen=True)
 class AudioIntent:
     wav: bytes = field(repr=False)
     mode: Mode = "ask"
+    agent: AgentTarget | None = None
 
 
 @dataclass(frozen=True)
 class ApprovalIntent:
     approved: bool
+    #: for ShareProposed: send the screenshot too
+    attach_screen: bool = False
 
 
 @dataclass(frozen=True)

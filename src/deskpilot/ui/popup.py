@@ -8,12 +8,14 @@ emits a Qt signal; widgets are touched exclusively in ``_on_event`` on the GUI t
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QGuiApplication, QKeyEvent
+from PySide6.QtGui import QActionGroup, QGuiApplication, QKeyEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -29,6 +31,8 @@ from deskpilot.events import (
     ActionProposed,
     AgentEvent,
     AgentState,
+    AgentStatus,
+    AgentTarget,
     AnswerChunk,
     AnswerDone,
     ApprovalIntent,
@@ -43,6 +47,7 @@ from deskpilot.events import (
     PauseMemoryIntent,
     PrepareIntent,
     ScreenContext,
+    ShareProposed,
     StateChanged,
     StopIntent,
     TaskFinished,
@@ -63,6 +68,7 @@ from deskpilot.ui.widgets.conversation import (
 log = logging.getLogger(__name__)
 
 POPUP_WIDTH = 520
+_LOCAL_LABEL = "Local / محلي"
 POPUP_HEIGHT = 420
 TOP_MARGIN = 40
 
@@ -91,6 +97,7 @@ QPushButton {
 QPushButton:hover:enabled { background: #404246; }
 QPushButton:disabled { color: #6f7378; background: #2a2b2e; }
 QPushButton:checked { background: #3b5a8c; border-color: #8ab4f8; }
+QCheckBox { color: #e8eaed; }
 QPushButton#approve:enabled { background: #1e6b3a; border-color: #81c995; }
 QPushButton#reject:enabled { background: #7a2b2b; border-color: #f28b82; }
 QPushButton#stop { color: #f28b82; }
@@ -122,9 +129,13 @@ class Popup(QWidget):
         send_intent: Callable[[UserIntent], None],
         recorder: RecorderLike | None = None,
         parent: QWidget | None = None,
+        agents: Sequence[AgentTarget] = (),
     ) -> None:
         super().__init__(parent)
         self._send_intent = send_intent
+        self._agent: AgentTarget | None = None
+        self._folder = ""
+        self._sharing = False
         self._recorder = recorder
         self._recording = False
         self._chunks_seen = False
@@ -142,7 +153,7 @@ class Popup(QWidget):
         self._hidden_for_action = False
         self.setStyleSheet(_STYLE)
 
-        self._build_ui()
+        self._build_ui(agents)
         self._wire_signals()
         self._init_mic()
         self._apply_state(AgentState.IDLE)
@@ -156,7 +167,7 @@ class Popup(QWidget):
 
     # ------------------------------------------------------------ construction
 
-    def _build_ui(self) -> None:
+    def _build_ui(self, agents: Sequence[AgentTarget]) -> None:
         card = QFrame(self)
         card.setObjectName("card")
         self._card = card
@@ -213,6 +224,64 @@ class Popup(QWidget):
         input_row.addWidget(self.mic_button)
         layout.addLayout(input_row)
 
+        self.agent_button = QPushButton(_LOCAL_LABEL)
+        self.agent_button.setToolTip("من يجيب / Who answers")
+        self.agent_button.setMenu(self._build_agent_menu(agents))
+        self.folder_button = QPushButton()
+        self.folder_button.setToolTip("المجلد الذي يمكنه قراءته / The folder it may read")
+        self.edits_box = QCheckBox("May edit / يعدّل الملفات")
+        agent_row = QHBoxLayout()
+        agent_row.addWidget(self.agent_button)
+        agent_row.addWidget(self.folder_button)
+        agent_row.addWidget(self.edits_box)
+        agent_row.addStretch(1)
+        layout.addLayout(agent_row)
+        self.agent_button.setVisible(bool(agents))
+        self._choose_agent(None)
+
+    def _build_agent_menu(self, agents: Sequence[AgentTarget]) -> QMenu:
+        menu = QMenu(self)
+        group = QActionGroup(menu)
+        self.agent_actions = {}
+        for target in (None, *agents):
+            action = menu.addAction(target.label if target is not None else _LOCAL_LABEL)
+            action.setCheckable(True)
+            action.setChecked(target is None)
+            action.triggered.connect(lambda _checked, chosen=target: self._choose_agent(chosen))
+            group.addAction(action)
+            self.agent_actions[action.text()] = action
+        return menu
+
+    def _choose_agent(self, target: AgentTarget | None) -> None:
+        """Who answers from now on. The local models are the only ones that keep it all here."""
+        self._agent = target
+        outside = target is not None
+        self.agent_button.setText(target.label if target is not None else _LOCAL_LABEL)
+        if outside:
+            self.mode_button.setChecked(False)  # desktop control stays local
+        self.mode_button.setEnabled(not outside)
+        self.folder_button.setVisible(outside)
+        self._set_folder(self._folder)
+
+    def _set_folder(self, folder: str) -> None:
+        self._folder = folder
+        name = folder.rstrip("/").rsplit("/", 1)[-1]
+        self.folder_button.setText(f"📁 {name[:24]}" if folder else "📁 No folder / بلا مجلد")
+        self.edits_box.setVisible(self._agent is not None and bool(folder))
+        if not folder:
+            self.edits_box.setChecked(False)
+
+    def _pick_folder(self) -> None:
+        """Choose a folder; cancelling the dialog goes back to none."""
+        self._set_folder(QFileDialog.getExistingDirectory(self, "Folder the agent may read", self._folder))
+
+    @property
+    def agent(self) -> AgentTarget | None:
+        """The chosen outside agent with its current permissions."""
+        if self._agent is None:
+            return None
+        return AgentTarget(self._agent.kind, self._agent.model, self._folder, self.edits_box.isChecked())
+
     def _build_memory_menu(self) -> QMenu:
         menu = QMenu(self)
         menu.addAction("انسَ هذه النافذة / Forget this window").triggered.connect(
@@ -234,7 +303,8 @@ class Popup(QWidget):
         self.input.textEdited.connect(self._typing)
         self.stop_button.clicked.connect(self._send_stop)
         self.new_chat_button.clicked.connect(self._new_chat)
-        self.approve_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(True)))
+        self.folder_button.clicked.connect(self._pick_folder)
+        self.approve_button.clicked.connect(self._approve)
         self.reject_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(False)))
         self.mic_button.pressed.connect(self._mic_pressed)
         self.mic_button.released.connect(self._mic_released)
@@ -316,11 +386,15 @@ class Popup(QWidget):
 
     # ------------------------------------------------------------ user input
 
+    def _approve(self) -> None:
+        box = self.preview.attach_box
+        self._send_intent(ApprovalIntent(True, attach_screen=not box.isHidden() and box.isChecked()))
+
     def _typing(self, text: str) -> None:
         """On the first character, let the core look at the screen while the user types on."""
         started = bool(text) and not self._typed
         self._typed = bool(text)
-        if started and self.mode == "ask":
+        if started and self.mode == "ask" and self._agent is None:
             self._send_intent(PrepareIntent())
 
     def _submit_text(self) -> None:
@@ -331,7 +405,7 @@ class Popup(QWidget):
         self.input.clear()
         self._last_question = text
         self.conversation.add_line(text, USER_COLOR)
-        self._send_intent(TextIntent(text, self.mode))
+        self._send_intent(TextIntent(text, self.mode, self.agent))
 
     def _new_chat(self) -> None:
         # The view is cleared by ChatCleared, after a running answer has really stopped.
@@ -393,7 +467,7 @@ class Popup(QWidget):
             self._disable_mic(f"Microphone unavailable: {exc}")
             return
         self._recording = True
-        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask"))
+        self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._agent is None))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
@@ -406,7 +480,7 @@ class Popup(QWidget):
             self.conversation.add_line(f"⚠ Recording failed: {exc}", ERROR_COLOR)
             return
         if wav:
-            self._send_intent(AudioIntent(wav, self.mode))
+            self._send_intent(AudioIntent(wav, self.mode, self.agent))
 
     def _cancel_recording(self) -> None:
         if self._recorder is None or not self._recording:
@@ -427,6 +501,12 @@ class Popup(QWidget):
                 self.conversation.clear_all()
                 self._chunks_seen = False
                 self.screen_label.hide()
+            case ShareProposed(target=target, items=items, can_attach_screen=can, attach_screen=attach):
+                self._sharing = True
+                self.preview.show_share(target, items, can, attach)
+                self._fit_height()
+            case AgentStatus(text=text):
+                self.conversation.add_line(f"… {text}", MUTED_COLOR)
             case NotesForgotten(count=count):
                 self.conversation.add_line(f"🗒 Forgot {count} / تم نسيان {count}", MUTED_COLOR)
             case ScreenContext(current=current, earlier=earlier, notes=notes):
@@ -466,3 +546,7 @@ class Popup(QWidget):
         self.status_label.setText(f"● {text}")
         self.status_label.setStyleSheet(f"color: {color}; font-weight: 600;")
         self.preview.set_approval_enabled(state is AgentState.AWAITING_APPROVAL)
+        if self._sharing and state is not AgentState.AWAITING_APPROVAL:
+            self._sharing = False
+            self.preview.hide()
+            self._fit_height()

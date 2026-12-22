@@ -510,3 +510,43 @@ def test_up_brings_back_a_misheard_question_for_editing(h):
     h.publish(TranscriptReady("why did engine x fail"))
     QTest.keyClick(h.popup.input, Qt.Key.Key_Up)
     assert h.popup.input.text() == "why did engine x fail"
+
+
+# ---------------------------------------------------------------- outside agents
+
+def test_choosing_an_agent_and_model_applies_to_the_next_question():
+    from deskpilot.events import AgentTarget
+
+    bus, sent = EventBus(), []
+    haiku, glm = AgentTarget("claude", "haiku"), AgentTarget("opencode", "z/glm")
+    popup = Popup(bus, sent.append, None, agents=[haiku, glm])
+    assert list(popup.agent_actions) == ["Local / محلي", "Claude Code · haiku", "OpenCode · glm"]
+    popup.mode_button.setChecked(True)
+    popup.agent_actions["Claude Code · haiku"].trigger()
+    assert popup.mode == "ask" and not popup.mode_button.isEnabled()
+    QTest.keyClicks(popup.input, "hi")  # no local head start for an outside answer
+    QTest.keyClick(popup.input, Qt.Key.Key_Return)
+    assert sent == [TextIntent("hi", "ask", haiku)]
+
+    popup._set_folder("/home/dev/stock")
+    popup.edits_box.setChecked(True)
+    assert popup.agent == AgentTarget("claude", "haiku", "/home/dev/stock", True)
+    popup._set_folder("")
+    assert popup.agent == haiku  # no edits without a folder
+    popup.agent_actions["Local / محلي"].trigger()
+    assert popup.agent is None and popup.mode_button.isEnabled()
+    popup.close()
+
+
+def test_share_card_shows_titles_as_text_and_sends_the_choice(h):
+    from deskpilot.events import AgentState, ShareProposed
+
+    h.publish(ShareProposed("Claude Code · haiku", ("text of <b>x</b>",), can_attach_screen=True, attach_screen=False),
+              StateChanged(AgentState.AWAITING_APPROVAL))
+    preview = h.popup.preview
+    assert not preview.isHidden() and preview.decision_label.textFormat() == Qt.TextFormat.PlainText
+    preview.attach_box.setChecked(True)
+    QTest.mouseClick(h.popup.approve_button, Qt.MouseButton.LeftButton)
+    assert h.sent == [ApprovalIntent(True, attach_screen=True)]
+    h.publish(StateChanged(AgentState.THINKING))
+    assert preview.isHidden()

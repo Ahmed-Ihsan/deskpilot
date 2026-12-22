@@ -77,6 +77,17 @@ class VoiceConfig:
 
 
 @dataclass
+class AgentsConfig:
+    """Outside agents offered in the popup, by model. They use their own login and billing."""
+
+    claude_models: list[str] = field(default_factory=lambda: ["haiku", "sonnet", "opus", "fable"])
+    #: Most OpenCode models are billed per token, so only the flat-rate one is listed. Add others by
+    #: the names that `opencode models` prints.
+    opencode_models: list[str] = field(default_factory=lambda: ["zai-coding-plan/glm-5.3-flash"])
+    timeout_s: float = 300.0
+
+
+@dataclass
 class MemoryConfig:
     """Notes about earlier chats, per window (questions and answers only, never the screen)."""
 
@@ -90,6 +101,7 @@ class MemoryConfig:
 class Config:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
+    agents: AgentsConfig = field(default_factory=AgentsConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
@@ -98,6 +110,7 @@ class Config:
 
 
 SECTION_TYPES: dict[str, type[Any]] = {
+    "agents": AgentsConfig,
     "voice": VoiceConfig,
     "memory": MemoryConfig,
     "model": ModelConfig,
@@ -152,6 +165,8 @@ def _coerce(section: str, key: str, value: Any, default: Any) -> Any:
         raise ConfigError(
             f"{name}: expected {expected.__name__}, got {type(value).__name__}"
         )
+    if expected is list and not all(isinstance(item, str) for item in value):
+        raise ConfigError(f"{name}: expected a list of strings")
     return value
 
 
