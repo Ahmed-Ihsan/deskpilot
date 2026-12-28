@@ -2,6 +2,7 @@
 
 import json
 import stat
+import tracemalloc
 import zipfile
 from pathlib import Path
 
@@ -302,3 +303,28 @@ def test_sources_are_listed_under_the_answer(window):
     publish(window, AnswerSources((("B", "policy.pdf", 4), ("A", "notes.md", None))))
     text = window.conversation.toPlainText()
     assert "[B] policy.pdf, page 4" in text and "notes.md" in text
+
+
+# ---------------------------------------------------------------- hostile and broken files
+
+def workbook(path, cells, shared=""):
+    m = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/workbook.xml", f'<workbook {m}><sheets><sheet name="a"/></sheets></workbook>')
+        z.writestr("xl/sharedStrings.xml", f"<sst {m}><si><t>{shared}</t></si></sst>")
+        z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {m}><sheetData>{cells}</sheetData></worksheet>")
+    return path
+
+
+def test_a_small_workbook_cannot_fill_the_memory(tmp_path):
+    repeated = "".join(f'<row><c r="A{i}" t="s"><v>0</v></c></row>' for i in range(1, 2001))
+    wide = '<row><c r="ALL1"><v>1</v></c></row>' + '<row><c r="A1"><v>1</v></c></row>' * 11_000
+    for cells in (repeated, wide):
+        path = workbook(tmp_path / "b.xlsx", cells, shared="a" * 100_000)
+        tracemalloc.start()
+        try:
+            with pytest.raises(DocumentError, match="too much text"):
+                read_document(path)
+            assert tracemalloc.get_traced_memory()[1] < 100 * 1024**2
+        finally:
+            tracemalloc.stop()

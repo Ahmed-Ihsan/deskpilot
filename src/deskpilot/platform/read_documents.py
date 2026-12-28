@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 
 MAX_BYTES = 60 * 1024 * 1024
 _MAX_CHARS = 3_000_000
+#: Cells of a sheet once every row is as wide as the widest one.
+_MAX_CELLS = 10_000_000
 _PDF_TIMEOUT_S = 90
 #: A page with fewer characters than this is taken for a picture of a page.
 _SCAN_CHARS = 25
@@ -63,11 +65,15 @@ def read_document(path: Path) -> Document:
     except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, csv.Error, ValueError):
         raise DocumentError(f"{path.name}: damaged or of another kind than its name says / تالف أو من نوع آخر غير اسمه") from None
     if sum(map(len, pages)) > _MAX_CHARS:
-        raise DocumentError(f"{path.name}: too much text / نصه طويل جداً")
+        raise _too_much_text(path)
     document = make_document(path, pages, has_pages, scans)
     if document.characters < 3 and not scans:
         raise DocumentError(f"{path.name}: it is empty / إنه فارغ")
     return document
+
+
+def _too_much_text(path: Path) -> DocumentError:
+    return DocumentError(f"{path.name}: too much text / نصه طويل جداً")
 
 
 def _delimiter(text: str) -> str:
@@ -176,7 +182,7 @@ def picture_of_page(path: Path, page: int) -> bytes:
 def _part(archive: zipfile.ZipFile, name: str) -> ElementTree.Element:
     info = archive.getinfo(name)
     if info.file_size > MAX_BYTES:
-        raise DocumentError(f"{Path(archive.filename or name).name}: too much text / نصه طويل جداً")
+        raise _too_much_text(Path(archive.filename or name))
     return ElementTree.fromstring(archive.read(info))
 
 
@@ -230,13 +236,14 @@ def _pptx(path: Path) -> list[str]:
 def _xlsx(path: Path) -> list[str]:
     m = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     sheets = []
+    characters = 0  # counted on the way: a small file can name one long text thousands of times
     with zipfile.ZipFile(path) as archive:
         shared = []
         if "xl/sharedStrings.xml" in archive.namelist():
             shared = ["".join(t.text or "" for t in item.iter(f"{m}t")) for item in _part(archive, "xl/sharedStrings.xml").findall(f"{m}si")]
         names = [sheet.get("name", "") for sheet in _part(archive, "xl/workbook.xml").iter(f"{m}sheet")]
         for number, part in enumerate(_numbered(archive, r"xl/worksheets/sheet(\d+)\.xml")):
-            rows = []
+            rows, widest = [], 0
             for row in _part(archive, part).iter(f"{m}row"):
                 cells: dict[int, str] = {}
                 for cell in row.findall(f"{m}c"):
@@ -248,8 +255,14 @@ def _xlsx(path: Path) -> list[str]:
                     if cell.get("t") == "s" and value.isdigit():
                         value = shared[int(value)]
                     cells[(column or len(cells) + 1) - 1] = value
+                    characters += len(value)
+                    if characters > _MAX_CHARS:
+                        raise _too_much_text(path)
                 if cells and max(cells) < 1000:
                     rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
+                    widest = max(widest, len(rows[-1]))
+                    if widest * len(rows) > _MAX_CELLS:
+                        raise _too_much_text(path)
             title = names[number] if number < len(names) else ""
             sheets.append(f"# {title}\n\n{table_text(rows)}" if title else table_text(rows))
     return sheets
