@@ -1,11 +1,12 @@
 """Unit tests for the GNOME/Wayland platform layer.
 
-No real D-Bus, portal, or subprocess is touched: the portal session is a fake that
+No real D-Bus or portal is touched, and only the kill switch tests start a (harmless) process: the portal session is a fake that
 records ``notify`` calls, and external binaries are replaced by monkeypatching.
 """
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -14,9 +15,10 @@ import pytest
 from dbus_fast import Variant
 from PIL import Image
 
-from deskpilot.platform.base import PlatformError
+from deskpilot.platform.base import PlatformError, UiElement
 from deskpilot.platform.gnome_wayland import capture as capture_module
 from deskpilot.platform.gnome_wayland import input as input_module
+from deskpilot.platform.gnome_wayland.atspi_tree import AtspiUiTree
 from deskpilot.platform.gnome_wayland.capture import FileScreenSource, pipeline_args
 from deskpilot.platform.gnome_wayland.input import (
     PortalInputSink,
@@ -28,6 +30,7 @@ from deskpilot.platform.gnome_wayland.input import (
 from deskpilot.platform.gnome_wayland.portal import unpack
 from deskpilot.platform.gnome_wayland.portal_session import StreamInfo, _parse_stream
 from deskpilot.platform.gnome_wayland.shortcuts import to_portal_trigger
+from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
 
 CTRL, SHIFT, ALT = 0xFFE3, 0xFFE1, 0xFFE9
 F4 = 0xFFC1
@@ -447,3 +450,31 @@ async def test_window_source_returns_none_when_helper_cannot_run() -> None:
 
     assert await AtspiWindowSource(python="/nonexistent/python3").active_window() is None
     assert await AtspiWindowSource(python="/bin/false").active_window() is None
+
+
+# ---------------------------------------------------------------- the kill switch
+
+async def test_stopping_during_a_click_releases_the_button() -> None:
+    session = FakeSession()
+    task = asyncio.create_task(PortalInputSink(session).click(10, 20))
+    while not _buttons(session.events):
+        await asyncio.sleep(0.001)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert _buttons(session.events) == [(BTN_LEFT, PRESSED), (BTN_LEFT, RELEASED)]
+
+
+async def test_stopping_ends_the_helper_before_it_acts(tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text(f"#!/bin/sh\ntouch {tmp_path}/started\nsleep 0.4\ntouch {tmp_path}/acted\n")
+    helper.chmod(0o755)
+    element = UiElement(1, "button", "Delete", "files", 1, (0,))
+    for work in (AtspiUiTree(python=str(helper)).press(element), AtspiWindowSource(python=str(helper)).active_window()):
+        (tmp_path / "started").unlink(missing_ok=True)
+        task = asyncio.create_task(work)
+        while not (tmp_path / "started").exists():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await asyncio.sleep(0.6)
+        assert not (tmp_path / "acted").exists()

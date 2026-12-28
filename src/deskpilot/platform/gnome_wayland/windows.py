@@ -15,6 +15,7 @@ import subprocess
 from collections.abc import Callable, Sequence
 
 from deskpilot.platform.base import WindowInfo, WindowSource
+from deskpilot.platform.process import end_process
 
 log = logging.getLogger(__name__)
 
@@ -120,9 +121,7 @@ class FrontWindowWatcher:
             while line := await proc.stdout.readline():
                 self._on_change(parse_helper_output(line))
         finally:
-            if proc.returncode is None:
-                proc.kill()
-            await proc.wait()
+            await end_process(proc)
 
 
 class AtspiWindowSource(WindowSource):
@@ -161,10 +160,10 @@ class AtspiWindowSource(WindowSource):
         try:
             stdout, _ = await asyncio.wait_for(proc.communicate(), self._timeout)
         except asyncio.TimeoutError:
-            proc.kill()
-            await proc.wait()
             log.debug("AT-SPI helper timed out")
             return None
+        finally:
+            await end_process(proc)
         if proc.returncode != 0:
             return None
         return parse_helper_output(stdout)

@@ -80,9 +80,11 @@ class PortalInputSink(InputSink):
         await self._move(x, y)
         await asyncio.sleep(0.03)
         for _ in range(count):
-            await self.session.notify("NotifyPointerButton", "iu", code, PRESSED)
-            await asyncio.sleep(0.02)
-            await self.session.notify("NotifyPointerButton", "iu", code, RELEASED)
+            try:
+                await self.session.notify("NotifyPointerButton", "iu", code, PRESSED)
+                await asyncio.sleep(0.02)
+            finally:  # the kill switch can stop this at any point; the button must not stay down
+                await self.session.notify("NotifyPointerButton", "iu", code, RELEASED)
             await asyncio.sleep(0.06)
 
     async def scroll(self, direction: Literal["up", "down"], x: float | None = None, y: float | None = None) -> None:
@@ -108,8 +110,10 @@ class PortalInputSink(InputSink):
         if can_type_directly(text):
             for ch in text:
                 sym = char_keysym(ch)
-                await self._keysym(sym, PRESSED)
-                await self._keysym(sym, RELEASED)
+                try:
+                    await self._keysym(sym, PRESSED)
+                finally:
+                    await self._keysym(sym, RELEASED)
                 await asyncio.sleep(self.key_delay_s)
             return
         await copy_to_clipboard(text)
