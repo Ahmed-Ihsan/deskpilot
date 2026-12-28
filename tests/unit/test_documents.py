@@ -350,3 +350,12 @@ async def test_a_damaged_file_is_told_and_the_next_one_is_still_added(tmp_path):
         await asyncio.gather(*h.orch._adding)
         assert [e.message.split(":")[0] for e in h.errors()] == ["bad.xlsx"]
         assert [d.name for d in h.of(LibraryChanged)[-1].documents] == ["good.txt"]
+
+
+def test_only_ssh_keys_are_refused_not_every_name_that_starts_with_id(tmp_path):
+    for name in ("id_rsa", "id_ed25519", "id_ed25519.pub", "id_work"):
+        (tmp_path / name).write_text("some text")
+        with pytest.raises(DocumentError, match="secrets"):
+            read_document(tmp_path / name)
+    (tmp_path / "id_card.txt").write_text("some text")
+    assert read_document(tmp_path / "id_card.txt").pages == ("some text",)

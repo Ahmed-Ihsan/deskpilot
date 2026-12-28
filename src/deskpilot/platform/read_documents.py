@@ -35,6 +35,8 @@ _PDF_TIMEOUT_S = 90
 #: A page with fewer characters than this is taken for a picture of a page.
 _SCAN_CHARS = 25
 _SECRETS = (".env", ".pem", ".key", ".kdbx")
+#: Private SSH keys: the usual names, and any "id_something" without an ending.
+_SSH_KEY = re.compile(r"id_(rsa|dsa|ecdsa|ed25519|xmss)|id_[^.]*$")
 
 
 def read_document(path: Path) -> Document:
@@ -42,7 +44,7 @@ def read_document(path: Path) -> Document:
     path = path.expanduser().resolve()
     if not path.is_file():
         raise DocumentError(f"{path.name}: not a file / ليس ملفاً")
-    if path.suffix.lower() in _SECRETS or path.name.startswith(".env") or path.name.startswith("id_"):
+    if path.suffix.lower() in _SECRETS or path.name.startswith(".env") or _SSH_KEY.match(path.name):
         raise DocumentError(f"{path.name}: this kind of file holds secrets / هذا النوع من الملفات يحوي أسراراً")
     if path.stat().st_size > MAX_BYTES:
         raise DocumentError(f"{path.name}: larger than 60 MB / أكبر من 60 ميغابايت")
