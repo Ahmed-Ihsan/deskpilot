@@ -306,6 +306,23 @@ def test_sources_are_listed_under_the_answer(window):
     assert "[B] policy.pdf, page 4" in text and "notes.md" in text
 
 
+async def test_vectors_of_text_that_is_gone_are_deleted_from_the_disk(tmp_path):
+    from deskpilot.core.vectors import VectorStore
+
+    path = tmp_path / "a.txt"
+    database = tmp_path / "library" / "vectors.db"
+    h = make(model=FakeModel())
+    h.model.embedder = lambda text: [1.0, 0.0]
+    h.orch._read_document = read_document
+    h.orch._library = Library(tmp_path / "library", VectorStore(database))
+    for text in ("The old secret text.", "The new text."):
+        path.write_text(text)
+        await h.orch.handle(AddDocumentsIntent((str(path),)))
+        await asyncio.gather(*h.orch._adding)
+        await h.orch._studying
+    assert len(VectorStore(database)) == 1
+
+
 # ---------------------------------------------------------------- hostile and broken files
 
 def workbook(path, cells, shared=""):

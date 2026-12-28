@@ -650,7 +650,9 @@ class Orchestrator:
             except Exception:  # noqa: BLE001 - one file must not stop the others
                 log.exception("reading %s failed", path)
                 self._publish(ErrorEvent("other", f"{Path(path).name}: could not be read / تعذرت قراءته"))
-        await asyncio.to_thread(self._library.tidy)
+        # Splitting the documents is slow, so it gets a thread. The database only works in this one.
+        await asyncio.to_thread(lambda: self._library.index)
+        self._library.tidy()
         self.publish_library()
         self.study_documents()
 
