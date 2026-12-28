@@ -100,6 +100,10 @@ class InputSink(abc.ABC):
     @abc.abstractmethod
     async def open_app(self, app: str) -> None: ...
 
+    def app_id(self, app: str) -> str | None:
+        """The id of the application ``open_app`` would start; None if unknown."""
+        return None
+
 
 Callback = Callable[[], Awaitable[None] | None]
 
@@ -110,6 +114,10 @@ class WindowInfo:
 
     app: str
     title: str
+
+
+#: DeskPilot's popup and the frame Mutter draws around it, as AT-SPI application names.
+OWN_WINDOW_APPS: frozenset[str] = frozenset({"deskpilot", "mutter-x11-frames"})
 
 
 class WindowSource(abc.ABC):

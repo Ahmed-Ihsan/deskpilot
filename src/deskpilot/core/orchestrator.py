@@ -119,6 +119,7 @@ from deskpilot.events import (
     WatchComputerIntent,
 )
 from deskpilot.platform.base import (
+    OWN_WINDOW_APPS,
     Frame,
     InputSink,
     PermissionDenied,
@@ -1126,6 +1127,7 @@ class Orchestrator:
             window_title=window.title if window else None,
             window_app=window.app if window else None,
             element=element,
+            app_id=self._app_id(step),
         )
         screen_xy = self._screen_xy(frame, step)
         target = _describe_target(step, element)
@@ -1137,11 +1139,20 @@ class Orchestrator:
         )
         return verdict
 
+    def _app_id(self, step: Step) -> str | None:
+        if step.action.type != "open_app" or self._input is None:
+            return None
+        return self._input.app_id(step.action.app or "")
+
     async def _active_window(self) -> WindowInfo | None:
+        """The window an action would reach. The popup hides first, so then it is the one behind it."""
         if self._windows is None:
             return None
         try:
-            return await self._windows.active_window()
+            window = await self._windows.active_window()
+            if window is not None and window.app.lower() in OWN_WINDOW_APPS and self._window_hint:
+                return WindowInfo(self._window_hint, self._window_title_hint or "")
+            return window
         except Exception:  # noqa: BLE001 - unknown window, the other rules still apply
             log.exception("could not read the active window")
             return None

@@ -1110,3 +1110,33 @@ async def test_ask_sends_front_window_text_with_the_screenshot():
     await h.run(TextIntent("what is this?"))
     assert "exact words" in h.model.chat_messages[0][-1]["content"]
     assert tree.hints == ["editor"]
+
+
+# ------------------------------------------------------------------ what a step would really reach
+
+async def proposed(step: Step, **kw: Any) -> ActionProposed:
+    h = make(model=FakeModel(steps=[step]), **kw)
+    h.orch.set_window_hint("gnome-control-center", "Users")
+    await h.orch.handle(TextIntent("go", mode="agent"))
+    while not h.of(ActionProposed):
+        await asyncio.sleep(0)
+    await h.orch.stop()
+    return h.of(ActionProposed)[0]
+
+
+async def test_while_the_popup_has_focus_the_window_behind_it_is_judged():
+    step = Step(thought="t", action=Action(type="key", keys="Return"))
+    for own in ("mutter-x11-frames", "DeskPilot"):
+        event = await proposed(step, windows=FakeWindowSource(WindowInfo(own, "")))
+        assert event.decision is Decision.DENY and "gnome-control-center" in event.reason
+    event = await proposed(step, windows=FakeWindowSource(WindowInfo("gedit", "a.txt")))
+    assert event.decision is Decision.CONFIRM
+
+
+async def test_open_app_is_judged_by_the_resolved_application():
+    class Localized(FakeInputSink):
+        def app_id(self, app: str) -> str | None:
+            return {"الإعدادات": "org.gnome.Settings"}.get(app)
+
+    step = Step(thought="t", action=Action(type="open_app", app="الإعدادات"))
+    assert (await proposed(step, sink=Localized())).decision is Decision.DENY

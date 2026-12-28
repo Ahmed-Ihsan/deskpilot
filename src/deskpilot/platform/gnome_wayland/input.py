@@ -116,6 +116,9 @@ class PortalInputSink(InputSink):
         await asyncio.sleep(0.05)
         await self.key("ctrl+v")
 
+    def app_id(self, app: str) -> str | None:
+        return resolve_desktop_id(app)
+
     async def open_app(self, app: str) -> None:
         desktop_id = resolve_desktop_id(app)
         if desktop_id is None:
