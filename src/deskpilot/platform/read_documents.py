@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import zlib
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -62,7 +63,8 @@ def read_document(path: Path) -> Document:
             pages, has_pages = [text], False
     except OSError as exc:
         raise DocumentError(f"{path.name}: could not be read / تعذرت قراءته ({exc.strerror})") from exc
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, csv.Error, ValueError):
+    except (zipfile.BadZipFile, zlib.error, LookupError, ElementTree.ParseError, csv.Error, ValueError, EOFError,
+            RuntimeError):  # RuntimeError: locked with a password, or packed in an unknown way
         raise DocumentError(f"{path.name}: damaged or of another kind than its name says / تالف أو من نوع آخر غير اسمه") from None
     if sum(map(len, pages)) > _MAX_CHARS:
         raise _too_much_text(path)

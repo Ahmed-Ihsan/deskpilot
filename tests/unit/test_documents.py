@@ -1,5 +1,6 @@
 """The user's documents: reading files, finding passages, answering with sources, and the window."""
 
+import asyncio
 import json
 import stat
 import tracemalloc
@@ -328,3 +329,24 @@ def test_a_small_workbook_cannot_fill_the_memory(tmp_path):
             assert tracemalloc.get_traced_memory()[1] < 100 * 1024**2
         finally:
             tracemalloc.stop()
+
+
+async def test_a_damaged_file_is_told_and_the_next_one_is_still_added(tmp_path):
+    damaged = workbook(tmp_path / "bad.xlsx", '<row><c r="A1" t="s"><v>7</v></c></row>')  # there is no text 7
+    good = tmp_path / "good.txt"
+    good.write_text("The office opens at nine.")
+    with pytest.raises(DocumentError, match="damaged"):
+        read_document(damaged)
+
+    def reader(path):
+        if path == damaged:
+            raise RecursionError
+        return read_document(path)
+
+    for read in (read_document, reader):
+        h = make(model=FakeModel())
+        h.orch._read_document = read
+        await h.orch.handle(AddDocumentsIntent((str(damaged), str(good))))
+        await asyncio.gather(*h.orch._adding)
+        assert [e.message.split(":")[0] for e in h.errors()] == ["bad.xlsx"]
+        assert [d.name for d in h.of(LibraryChanged)[-1].documents] == ["good.txt"]
