@@ -31,6 +31,9 @@ _RECENT, _MATCHING, _FROM_APP = 2, 3, 2
 PRIVATE_APPS: tuple[str, ...] = (
     "seahorse", "keepass", "bitwarden", "1password", "secrets", "keyring", "passwords", "authenticator",
     "polkit", "gnome-control-center",
+    # names and ids on macOS and Windows
+    "onepassword", "lastpass", "dashlane", "enpass", "protonpass", "proton pass", "nordpass", "keychain",
+    "systempreferences", "systemsettings",
 )
 #: Unsaved and unread markers that come and go in a title: "• a.py", "* a.py", "(3) Inbox".
 _TITLE_MARKER = re.compile(r"^(?:[•●*✳]\s*|\(\d+\)\s*)+")

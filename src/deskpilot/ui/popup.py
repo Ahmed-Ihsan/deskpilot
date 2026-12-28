@@ -67,7 +67,7 @@ from deskpilot.events import (
 )
 from deskpilot.platform.base import Rect
 from deskpilot.ui.place import WindowPlace, keep_inside
-from deskpilot.ui.strings import Language, one_language, translator
+from deskpilot.ui.strings import Language, error_words, one_language, translator
 from deskpilot.ui.theme import (
     AMBER,
     CYAN,
@@ -90,6 +90,7 @@ from deskpilot.ui.widgets import (
     DocumentsPanel,
     DragHeader,
     Mood,
+    PermissionBar,
     ScreenStrip,
     SkyCard,
     StartView,
@@ -157,6 +158,8 @@ class Popup(QWidget):
     _event_received = Signal(object)
     #: the hide button; whoever shows the popup also hides it
     hide_requested = Signal()
+    #: the user allows a look at the screen
+    screen_allowed = Signal()
 
     def __init__(
         self,
@@ -169,9 +172,12 @@ class Popup(QWidget):
         opacity: float = 0.82,
         place: WindowPlace | None = None,
         companion: bool = False,
+        can_control: bool = True,
     ) -> None:
         super().__init__(parent)
         self._language = language
+        self._can_control = can_control
+        self._told = ""  # the last error, which the end of the task repeats
         self._t = translator(language)
         self._place = place or WindowPlace()
         self._send_intent = send_intent
@@ -200,6 +206,8 @@ class Popup(QWidget):
             | Qt.WindowType.FramelessWindowHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        # macOS hides tool windows of a program that is not in front; this one has to stay.
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
         self.setFixedWidth(POPUP_WIDTH)
         self.setMinimumHeight(self._minimum_height)
         self.resize(POPUP_WIDTH, self._minimum_height)
@@ -241,6 +249,9 @@ class Popup(QWidget):
         layout.setSpacing(10)
         self._build_header(layout)
 
+        self.permission = PermissionBar(self._t)
+        self.permission.allowed.connect(self.screen_allowed)
+        layout.addWidget(self.permission)
         self.screens = ScreenStrip(self._t)
         layout.addWidget(self.screens)
         self.gauges = SystemPanel(self._t)
@@ -498,6 +509,18 @@ class Popup(QWidget):
         self._fit_height()
         self.input.setFocus()
 
+    def ask_for_screen(self, ask: bool, waiting: bool = False) -> None:
+        """Show or remove the question for permission to see the screen."""
+        if waiting:
+            self.permission.show_waiting()
+        self.permission.setVisible(ask)
+        self._fit_height()
+
+    def say_screen_is_ready(self) -> None:
+        self.ask_for_screen(False)
+        self.conversation.add_line(self._t("see_ready"), OK_COLOR)
+        self._fit_height()
+
     def show_computer(self) -> None:
         self._ask_about_computer(True)
 
@@ -558,7 +581,7 @@ class Popup(QWidget):
         self._restyle(self.agent_button, "outside", outside)
         if outside:
             self.mode_button.setChecked(False)  # desktop control stays local
-        self.mode_button.setVisible(not outside)
+        self.mode_button.setVisible(not outside and self._can_control)
         self.folder_button.setVisible(outside)
         self._set_folder(self._folder)
 
@@ -917,13 +940,15 @@ class Popup(QWidget):
                     self.conversation.add_line(f"✗ {desc}{suffix}", ERROR_COLOR)
             case TaskFinished(reason=reason, summary=summary):
                 color = MUTED_COLOR if reason == "done" else WARN_COLOR
-                if summary:
+                if summary and summary != self._told:
                     self.conversation.add_line(one_language(summary, self._language), color)
+                self._told = ""
                 self.preview.hide()
                 self._fit_height()
-            case ErrorEvent(message=message):
+            case ErrorEvent(kind=kind, message=message):
                 self._react(Act.SAD)
-                self.conversation.add_line(one_language(message, self._language), ERROR_COLOR)
+                self._told = message
+                self.conversation.add_line(error_words(kind, message, self._language), ERROR_COLOR)
                 self._fit_height()
 
     def _apply_state(self, state: AgentState) -> None:

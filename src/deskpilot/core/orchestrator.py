@@ -141,11 +141,11 @@ _SCREEN_CHANGING_ACTIONS: frozenset[str] = frozenset(
     {"click", "double_click", "right_click", "type", "key", "open_app"}
 )
 
-_MSG_BUSY = "busy: a task is already running; stop it first"
+_MSG_BUSY = "busy: a task is already running; stop it first / ما زلت أعمل على طلب سابق، أوقفه أولاً"
 _MSG_NO_SPEECH = "no speech heard / لم أسمع كلاماً"
-_MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission"
-_MSG_BAD_AUDIO = "could not understand the audio"
-_MSG_BAD_STEP = "The model did not return a valid step"
+_MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission / التحكم بالجهاز يحتاج إذن رؤية الشاشة والتحكم بها"
+_MSG_BAD_AUDIO = "could not understand the audio / لم أفهم التسجيل"
+_MSG_BAD_STEP = "The model did not return a valid step / لم يقترح الموديل خطوة صالحة"
 
 Sleep = Callable[[float], Awaitable[None]]
 
@@ -783,7 +783,7 @@ class Orchestrator:
         """Answer from the hardware readings. Nothing on the screen is used."""
         self._set_state(AgentState.THINKING)
         if self._system is None:
-            raise PlatformError("this computer's readings are not available")
+            raise PlatformError("this computer's readings are not available / قراءات هذا الجهاز غير متاحة")
         status = await self._system.read()
         self._publish(SystemReading(status))
         messages = build_system_messages(text, status, self._checkups[-_CHECKUPS_KEPT:])

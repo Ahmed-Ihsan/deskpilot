@@ -209,8 +209,24 @@ def test_task_finished_hides_preview_and_summarises(h):
 
 
 def test_error_event_shown(h):
-    h.publish(ErrorEvent("ollama_down", "cannot connect"))
+    h.publish(ErrorEvent("other", "cannot connect"))
     assert "cannot connect" in h.text()
+
+
+def test_errors_are_words_for_people_and_told_once():
+    bus = EventBus()
+    popup = Popup(bus, [].append, FakeRecorder(), language="ar")
+    raw = "Ollama is not running at http://127.0.0.1:11434"
+    both = "Agent mode needs permission / يحتاج إذناً"
+    for event in (ErrorEvent("ollama_down", raw), TaskFinished("error", raw),
+                  ErrorEvent("model_missing", "Model 'x' not found. Run: ollama pull x"),
+                  ErrorEvent("portal_denied", both), TaskFinished("error", both),
+                  TaskFinished("error", "too many failed steps")):
+        bus.publish(event)
+    lines = popup.conversation.toPlainText().splitlines()
+    assert len(lines) == 4 and "11434" not in lines[0] and "ollama serve" in lines[0]
+    assert "ollama pull x" in lines[1] and lines[2] == "يحتاج إذناً" and lines[3] == "too many failed steps"
+    popup.close()
 
 
 def test_html_in_model_text_is_escaped(h):

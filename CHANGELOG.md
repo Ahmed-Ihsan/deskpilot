@@ -8,6 +8,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- macOS and Windows: DeskPilot asks for permission to see the screen, then answers about it. The gauges read the computer
+  there too, and an icon in the menu bar or tray shows, hides and quits it. Controlling the desktop, exact window text
+  and global shortcuts stay on GNOME.
 - The window shows Suhail's sky: his wind tower and star over the dunes, with the horizon in the colour of the state. An empty
   chat offers what to ask about, questions and code have panels, the strained gauge is the largest, files have a tile
   with their kind, and approval cards are amber. The reasons on the card are in the window's language.
@@ -62,6 +65,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- Errors in the window are sentences for people, in its language, and are told once. Technical details go to the log.
 - Damaged Office files are reported and no longer stop the files after them.
 - Files such as `id_card.pdf` can be added; only private SSH keys are refused.
 - Vectors of text that is gone are deleted from the disk too.

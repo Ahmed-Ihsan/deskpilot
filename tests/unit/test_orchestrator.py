@@ -367,7 +367,7 @@ async def test_voice_empty_transcript_is_an_error():
     await h.run(AudioIntent(b"RIFFfake"))
 
     assert h.model.calls == ["transcribe"]
-    assert h.errors() == [ErrorEvent("other", "could not understand the audio")]
+    assert h.errors() == [ErrorEvent("other", "could not understand the audio / لم أفهم التسجيل")]
     assert [f.reason for f in h.finished()] == ["error"]
     assert h.of(TranscriptReady) == []
     assert h.orch.state is S.IDLE
@@ -493,7 +493,7 @@ async def test_agent_invalid_model_output():
     h = make(model=FakeModel(steps=[InvalidModelOutput("bad json")]))
     await h.run(agent())
     assert h.errors() == [ErrorEvent("model_output", "bad json")]
-    assert h.finished() == [TaskFinished("ask_user", "The model did not return a valid step")]
+    assert h.finished() == [TaskFinished("ask_user", "The model did not return a valid step / لم يقترح الموديل خطوة صالحة")]
     assert h.orch.state is S.IDLE
 
 
@@ -720,7 +720,7 @@ async def test_unexpected_exception_still_ends_idle():
 async def test_agent_without_input_sink_is_portal_denied():
     h = make(sink=None)
     await h.run(agent())
-    assert h.errors() == [ErrorEvent("portal_denied", "Agent mode needs screen capture and input permission")]
+    assert h.errors() == [ErrorEvent("portal_denied", "Agent mode needs screen capture and input permission / التحكم بالجهاز يحتاج إذن رؤية الشاشة والتحكم بها")]
     assert [f.reason for f in h.finished()] == ["error"]
     assert h.model.calls == []
 

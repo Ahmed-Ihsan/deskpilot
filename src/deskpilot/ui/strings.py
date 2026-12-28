@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import sys
 from collections.abc import Callable
 from typing import Literal
 
@@ -105,6 +106,21 @@ _WORDS: dict[str, tuple[str, str]] = {
     "start_screen": ("My screen", "شاشتي"),
     "start_documents": ("My documents", "مستنداتي"),
     "start_computer": ("This computer", "جهازي"),
+    # permission to see the screen
+    "see_ask": ("May I look at your screen? Only while you write or talk to me, and it stays on this computer.",
+                "هل تسمح لي برؤية شاشتك؟ فقط حين تكتب لي أو تكلمني، وتبقى على جهازك."),
+    "see_allow": ("Allow", "السماح"),
+    "see_restart": ("Turn DeskPilot (or Terminal) on in the settings that opened, then close DeskPilot and start it again.",
+                    "فعّل DeskPilot (أو Terminal) في الإعدادات التي فُتحت، ثم أغلق DeskPilot وشغّله من جديد."),
+    "see_open": ("Open settings", "فتح الإعدادات"),
+    "see_ready": ("I can see your screen now. Ask about it.", "صرت أرى شاشتك. اسأل عنها."),
+    # menu bar and tray
+    "tray_show": ("Show or hide", "إظهار أو إخفاء"),
+    "tray_quit": ("Quit DeskPilot", "إغلاق DeskPilot"),
+    # what went wrong, by kind of error
+    "error_ollama_down": ("Ollama is not running. Start it with: ollama serve", "Ollama غير مشغّل. شغّله بالأمر: ollama serve"),
+    "error_model_missing": ("The model is not installed yet. Run: {command}", "الموديل غير منصّب بعد. نفّذ: {command}"),
+    "error_model_output": ("I did not understand the model's reply. Try again.", "لم أفهم رد الموديل. حاول مرة أخرى."),
     # screens
     "screen": ("Screen {n}", "الشاشة {n}"),
     "earlier": ("Also remembers: {name}", "يتذكر أيضاً: {name}"),
@@ -197,6 +213,15 @@ def decision_words(decision: str, reason: str, language: Language) -> str:
     return f"{decision}: {reason}" if reason else decision
 
 
+def error_words(kind: str, message: str, language: Language) -> str:
+    """An error for people. Kinds without words of their own bring a message in both languages."""
+    if kind == "model_missing" and (found := re.search(r"ollama pull \S+", message)):
+        return translator(language)("error_model_missing", command=found[0])
+    if kind in ("ollama_down", "model_output"):
+        return translator(language)(f"error_{kind}")
+    return one_language(message, language)
+
+
 def detect_language(setting: str = "auto") -> Language:
     """``setting`` if it names a language, else Arabic for users with an Arabic locale or keyboard."""
     if setting in ("en", "ar"):
@@ -208,6 +233,15 @@ def detect_language(setting: str = "auto") -> Language:
 
 def _keyboard_layouts() -> str:
     """The layouts set in GNOME and for the whole system (GNOME uses those when it has none)."""
+    if sys.platform == "win32":
+        return _windows_layouts()
+    if sys.platform == "darwin":
+        try:
+            found = subprocess.run(["defaults", "read", "com.apple.HIToolbox", "AppleEnabledInputSources"],
+                                   capture_output=True, text=True, timeout=2).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return "ara" if "Arabic" in found else ""
     found = []
     for argv in (["gsettings", "get", "org.gnome.desktop.input-sources", "sources"], ["localectl", "status"]):
         try:
@@ -216,3 +250,13 @@ def _keyboard_layouts() -> str:
             continue
     layouts = [line for text in found for line in text.splitlines() if "xkb" in line or "Layout" in line]
     return "\n".join(layouts)
+
+
+def _windows_layouts() -> str:
+    import ctypes
+
+    user = ctypes.WinDLL("user32")  # type: ignore[attr-defined]
+    layouts = (ctypes.c_void_p * 32)()
+    count = user.GetKeyboardLayoutList(32, layouts)
+    # The low ten bits are the language; 1 is Arabic in all its countries.
+    return "ara" if any((layouts[i] or 0) & 0x3FF == 1 for i in range(min(count, 32))) else ""

@@ -9,6 +9,8 @@ import logging
 import os
 import shutil
 import signal
+import subprocess
+import sys
 import tempfile
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -126,6 +128,10 @@ async def _watch_errors(cli: AgentCli, stderr: asyncio.StreamReader) -> str:
 
 def _kill_group(proc: asyncio.subprocess.Process) -> None:
     """End the agent and everything it started."""
+    if sys.platform == "win32":  # no process groups there
+        if proc.returncode is None:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
+        return
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(proc.pid, signal.SIGKILL)
 

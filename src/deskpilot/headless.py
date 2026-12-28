@@ -28,9 +28,9 @@ from deskpilot.events import (
     AnswerChunk, AnswerDone, AudioIntent, ErrorEvent, EventBus, TaskFinished, TextIntent, TranscriptReady,
 )
 from deskpilot.models.gateway import OllamaGateway
-from deskpilot.platform.base import PlatformError
-from deskpilot.platform.gnome_wayland.capture import FileScreenSource
-from deskpilot.platform.gnome_wayland.portal import APP_ID
+from deskpilot.platform import SYSTEM
+from deskpilot.platform.base import APP_ID, PlatformError
+from deskpilot.platform.files import FileScreenSource
 
 DESKTOP_FILE = """[Desktop Entry]
 Type=Application
@@ -176,17 +176,15 @@ async def doctor(cfg: Config) -> int:
             line(True, "audio capability" if "audio" in caps else "no audio (voice needs STT, deferred)")
         except ModelError as exc:
             line(False, "Ollama", str(exc))
+    if SYSTEM != "linux":
+        _doctor_desktop(line)
+        return 0 if ok else 1
     gst = Path("/usr/bin/gst-inspect-1.0")
     has_pw = gst.exists() and subprocess.run([str(gst), "pipewiresrc"], capture_output=True).returncode == 0
     line(has_pw, "GStreamer pipewiresrc", str(gst))
     line(shutil.which("wl-copy") is not None, "wl-copy (clipboard typing)")
     line(shutil.which("gtk-launch") is not None, "gtk-launch (open_app)")
-    try:
-        from deskpilot.audio.capture import mic_available
-
-        line(mic_available(), "microphone")
-    except Exception as exc:  # noqa: BLE001
-        line(False, "microphone", str(exc))
+    _doctor_microphone(line)
     try:
         from deskpilot.platform.gnome_wayland.portal import PortalConnection
 
@@ -207,7 +205,30 @@ async def doctor(cfg: Config) -> int:
     return 0 if ok else 1
 
 
+def _doctor_microphone(line: Callable[..., None]) -> None:
+    try:
+        from deskpilot.audio.capture import mic_available
+
+        line(mic_available(), "microphone")
+    except Exception as exc:  # noqa: BLE001
+        line(False, "microphone", str(exc))
+
+
+def _doctor_desktop(line: Callable[..., None]) -> None:
+    from deskpilot.platform.desktop import screen_access
+
+    _doctor_microphone(line)
+    try:
+        seen = screen_access(state_dir()).granted()
+        line(seen, "permission to see the screen", "" if seen else "start DeskPilot and press Allow")
+    except Exception as exc:  # noqa: BLE001
+        line(False, "permission to see the screen", str(exc))
+
+
 def install_desktop() -> int:
+    if SYSTEM != "linux":
+        print("only needed on Linux", file=sys.stderr)
+        return 0
     target = Path.home() / ".local/share/applications" / f"{APP_ID}.desktop"
     target.parent.mkdir(parents=True, exist_ok=True)
     # GLib ignores a .desktop file whose Exec is not found, and the portal then rejects

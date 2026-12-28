@@ -16,6 +16,8 @@ from PIL import Image
 
 Button = Literal["left", "right"]
 
+APP_ID = "io.github.deskpilot"
+
 
 class PlatformError(RuntimeError):
     """A platform service failed (portal denied, PipeWire error, ...)."""
