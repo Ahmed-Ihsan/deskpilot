@@ -28,7 +28,7 @@ from deskpilot.platform.gnome_wayland.input import (
     resolve_desktop_id,
 )
 from deskpilot.platform.gnome_wayland.portal import unpack
-from deskpilot.platform.gnome_wayland.portal_session import StreamInfo, _parse_stream
+from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession, StreamInfo, _parse_stream
 from deskpilot.platform.gnome_wayland.shortcuts import to_portal_trigger
 from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
 
@@ -478,3 +478,31 @@ async def test_stopping_ends_the_helper_before_it_acts(tmp_path: Path) -> None:
         await asyncio.gather(task, return_exceptions=True)
         await asyncio.sleep(0.6)
         assert not (tmp_path / "acted").exists()
+
+
+async def test_a_session_without_a_stream_is_closed_and_can_be_started_again() -> None:
+    class Portal:
+        bus = None
+        streams: list = []
+        closed: list[str] = []
+
+        async def connect(self) -> SimpleNamespace:
+            async def call(message: Any) -> None:
+                self.closed.append(message.path)
+
+            return SimpleNamespace(call=call)
+
+        def new_token(self, prefix: str) -> str:
+            return prefix
+
+        async def request(self, interface: str, member: str, *args: Any) -> dict[str, Any]:
+            return {"CreateSession": {"session_handle": "/session"}, "Start": {"streams": self.streams}}.get(member, {})
+
+    portal = Portal()
+    session = RemoteDesktopSession(portal)  # type: ignore[arg-type]
+    with pytest.raises(PlatformError, match="no screen stream"):
+        await session.start()
+    assert not session.started and portal.closed == ["/session"]
+    portal.streams = [(7, {"size": (100, 50)})]
+    await session.start()
+    assert session.started and session.stream().node_id == 7
