@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from collections.abc import Callable
@@ -410,3 +411,22 @@ async def test_read_target_parses_text_and_password_flag():
     body = fake.bodies("/api/chat")[0]
     assert body["format"]["required"] == ["text", "password_field"]
     assert body["options"]["temperature"] == 0.0 and body["messages"][0]["images"]
+
+
+async def test_a_proxy_from_the_environment_never_sees_the_requests(monkeypatch):
+    seen: list[bytes] = []
+
+    async def proxy(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        seen.append(await reader.read(100))
+        writer.close()
+
+    server = await asyncio.start_server(proxy, "127.0.0.1", 0)
+    address = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(name, address)
+    async with server, OllamaGateway(host="http://127.0.0.1:9") as gateway:  # nothing listens there
+        with pytest.raises(OllamaUnavailable):
+            await gateway.preload()
+    assert seen == []
