@@ -76,6 +76,7 @@ from deskpilot.core.suhail import (
     care_for,
     chapter_for,
     is_called,
+    name_for,
 )
 from deskpilot.core.system_status import SystemMonitor, asks_about_computer, build_system_messages
 from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_private
@@ -141,7 +142,7 @@ _SCREEN_CHANGING_ACTIONS: frozenset[str] = frozenset(
     {"click", "double_click", "right_click", "type", "key", "open_app"}
 )
 
-_MSG_BUSY = "busy: a task is already running; stop it first / ما زلت أعمل على طلب سابق، أوقفه أولاً"
+_MSG_BUSY = "busy: a task is already running; stop it first / ما زلت أعمل على طلب سابق، أوقفيه أولاً"
 _MSG_NO_SPEECH = "no speech heard / لم أسمع كلاماً"
 _MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission / التحكم بالجهاز يحتاج إذن رؤية الشاشة والتحكم بها"
 _MSG_BAD_AUDIO = "could not understand the audio / لم أفهم التسجيل"
@@ -728,12 +729,12 @@ class Orchestrator:
         """Answer from the user's documents, with sources. The screen is not used."""
         self._set_state(AgentState.THINKING)
         if not self._library.documents:
-            raise DocumentError("add a document first / أضف مستنداً أولاً")
+            raise DocumentError("add a document first / أضيفي مستنداً أولاً")
         await self._refresh_documents()
         passages = self._library.everything()
         if not passages and self._library.next_scan() is not None:
             raise DocumentError("the scanned pages are still being read, ask again in a moment / "
-                                "ما زلت أقرأ الصفحات المصوّرة، اسألني بعد قليل")
+                                "ما زلت أقرأ الصفحات المصوّرة، اسأليني بعد قليل")
         if passages is None and (vectors := await self._question_vectors(text)):
             passages = self._library.find_by_meaning(text, vectors)
         if passages is None:
@@ -814,6 +815,8 @@ class Orchestrator:
         self._set_state(AgentState.THINKING)
         if (care := care_for(text)) is not None:
             answer = await self._recite(care, Feeling.SAD, pause=0.0)
+        elif (meaning := name_for(text)) is not None:
+            answer = await self._recite(meaning, Feeling.PROUD, pause=_TELLING_PAUSE)
         elif (told := chapter_for(text, self._diary.diary)) is not None:
             feeling, chapter = told
             answer = await self._recite(chapter, feeling, pause=_TELLING_PAUSE)
@@ -846,7 +849,7 @@ class Orchestrator:
             self._say_as_suhail(rest, reader, parts, first=True)
         answer = "".join(parts).strip()
         if not answer:
-            raise InvalidModelOutput("Suhail could not find his words; ask him again")
+            raise InvalidModelOutput("Luna could not find her words; ask her again / لم تجد لونا كلماتها، اسأليها مرة أخرى")
         return answer
 
     def _say_as_suhail(self, said: str, reader: FeelingReader, parts: list[str], first: bool) -> None:

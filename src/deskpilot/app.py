@@ -87,7 +87,7 @@ class DeskPilotApp:
             windows=self.windows,
             memory=make_memory(self.cfg),
             agents=make_agents(self.cfg),
-            diary=DiaryStore(state_dir() / "suhail.json"),
+            diary=DiaryStore(state_dir() / "luna.json"),
             system=monitor(),
             library=Library(state_dir() / "library",
                             VectorStore(state_dir() / "library" / "vectors.db", self.cfg.documents.embed_model)),

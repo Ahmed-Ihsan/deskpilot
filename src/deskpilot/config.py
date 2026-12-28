@@ -67,7 +67,7 @@ class UIConfig:
     opacity: float = 0.88
     #: "en", "ar", or "auto": Arabic with an Arabic locale or keyboard layout
     language: str = "auto"
-    #: the falcon chick on top of the window
+    #: the owl chick on top of the window
     companion: bool = True
 
 

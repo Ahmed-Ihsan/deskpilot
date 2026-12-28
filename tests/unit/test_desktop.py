@@ -7,7 +7,7 @@ import sys
 
 import pytest
 from PIL import Image
-from test_agents import HAIKU, FakeAgents, ask
+from test_agents import FakeAgents, ask
 from test_orchestrator import FakeModel, make
 
 import deskpilot.app as app_module

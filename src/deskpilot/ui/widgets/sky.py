@@ -1,7 +1,7 @@
-"""The window's background: Suhail's sky, with the wind tower he comes from.
+"""The window's background: Luna's sky, with the wind tower she comes from.
 
 Night above, dusk at the horizon, and sand under the question field. The light at the horizon and the
-star take the colour of the state, like his scarf. GNOME cannot blur what is behind a window, so
+moon take the colour of the state, like her scarf. GNOME cannot blur what is behind a window, so
 nothing here pretends to be frosted glass. The scene is painted once per size and colour.
 """
 
@@ -99,7 +99,7 @@ class SkyCard(QFrame):
         self._paint_dunes(p, w, h, horizon, x)
         p.setOpacity(0.4 if self._quiet else 1.0)
         self._paint_tower(p, x, horizon + 3)
-        self._paint_suhail(p, QPointF(x + (24 if left else 14), horizon - 96))
+        self._paint_moon(p, QPointF(x + (24 if left else 14), horizon - 96))
 
         p.setOpacity(1.0)
         p.setClipping(False)
@@ -169,20 +169,17 @@ class SkyCard(QFrame):
             p.fillPath(opening, light)
         p.restore()
 
-    def _paint_suhail(self, p: QPainter, at: QPointF) -> None:
-        """The star that the bird is named after."""
-        halo = QRadialGradient(at, 17)
-        near, far = QColor(self._light), QColor(self._light)
-        near.setAlphaF(0.55)
-        far.setAlphaF(0.0)
-        halo.setColorAt(0, near)
-        halo.setColorAt(1, far)
+    def _paint_moon(self, p: QPainter, at: QPointF) -> None:
+        """The moon that Luna is named after."""
+        halo = QRadialGradient(at, 30)
+        for stop, alpha in ((0.0, 0.50), (0.45, 0.22), (1.0, 0.0)):
+            shade = QColor(self._light)
+            shade.setAlphaF(alpha)
+            halo.setColorAt(stop, shade)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(halo)
-        p.drawEllipse(at, 17, 17)
-        star = QPainterPath(at + QPointF(0, -8))
-        for i in range(1, 9):
-            reach = 8 if i % 2 == 0 else 1.7
-            turn = math.pi / 4 * i
-            star.lineTo(at + QPointF(math.sin(turn) * reach, -math.cos(turn) * reach))
-        p.fillPath(star, QColor("#ffffff"))
+        p.drawEllipse(at, 30, 30)
+        full, shadow = QPainterPath(), QPainterPath()
+        full.addEllipse(at, 12, 12)
+        shadow.addEllipse(at + QPointF(6, -4), 10.5, 10.5)
+        p.fillPath(full.subtracted(shadow), QColor("#fff6e6"))

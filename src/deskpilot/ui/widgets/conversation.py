@@ -27,7 +27,7 @@ MUTED_COLOR = MUTED
 _LINE_HEIGHT = 112  # percent; Arabic marks need the room
 #: ``userState`` of a block that holds a question; ``richtext`` marks code the same way.
 _QUESTION = 2
-_BUBBLE = QColor(143, 220, 240, 40)
+_BUBBLE = QColor(247, 168, 216, 46)
 _CODE_PANEL = QColor(13, 14, 40, 215)
 
 

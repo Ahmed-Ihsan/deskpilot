@@ -1,4 +1,4 @@
-"""A falcon chick with flying goggles that keeps the user company.
+"""Luna, an owl chick with flying goggles and a pink bow, who keeps the user company.
 
 It perches on the line under the header. Its scarf has the colour of the current state, it leans in
 and moves with the user's voice, opens its beak with the words of the answer, and does small things
@@ -34,7 +34,8 @@ DOWN_SHADE = "#dcc7a6"
 HOOD = "#7a5640"
 HOOD_LIGHT = "#94694d"
 INK = "#241a16"
-BLUSH = "#f0a58f"
+BLUSH = "#f26d86"
+BOW, BOW_SHADE = "#f58fc4", "#d9649f"
 
 _SIZE = QSize(118, 118)
 #: The drawing space: 100 wide, feet at y = 96.
@@ -166,6 +167,7 @@ class Companion(DragHeader):
         self._draw_wing(p, pose.right_wing, mirrored=True)
         self._draw_scarf_band(p)
         self._draw_hood(p)
+        self._draw_bow(p)
         self._draw_face(p, pose)
         p.restore()
         self._draw_signs(p, pose)
@@ -195,7 +197,7 @@ class Companion(DragHeader):
         light.setColorAt(0.65, QColor(DOWN))
         light.setColorAt(1, QColor(DOWN_SHADE))
         p.fillPath(body, light)
-        # A falcon's speckled breast.
+        # An owl's speckled breast.
         p.setPen(QPen(QColor(HOOD_LIGHT), 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         for x, y in ((43, 78), (50, 81), (57, 78), (46.5, 85), (53.5, 85)):
             p.drawLine(QPointF(x - 1.5, y), QPointF(x, y + 1.7))
@@ -268,15 +270,40 @@ class Companion(DragHeader):
             p.drawEllipse(QPointF(x, 27.5), 6.6, 5.8)
         p.setPen(Qt.PenStyle.NoPen)
 
+    def _draw_bow(self, p: QPainter) -> None:
+        """Layla's bow, tied to the feathers on her head. It flutters a little with the scarf."""
+        p.save()
+        p.translate(70, 18.5)
+        p.rotate(28 + 3 * math.sin(self.mind.time * 2.2) * self._pose.scarf)
+        for side in (-1, 1):
+            tail = QPainterPath(QPointF(0, 1))
+            tail.cubicTo(side * 3, 5, side * 4, 8, side * 7.5, 11)
+            tail.lineTo(side * 3.2, 11.6)
+            tail.cubicTo(side * 1.5, 8, side * 0.5, 5, 0, 1)
+            p.fillPath(tail, QColor(BOW_SHADE))
+            loop = QPainterPath(QPointF(0, 0))
+            loop.cubicTo(side * 4, -8, side * 13, -9.5, side * 13.5, -3)
+            loop.cubicTo(side * 14, 4.5, side * 6, 6, 0, 0)
+            shade = QLinearGradient(0, 0, side * 13, 0)
+            shade.setColorAt(0, QColor(BOW_SHADE))
+            shade.setColorAt(0.45, QColor(BOW))
+            shade.setColorAt(1, QColor("#ffb9dd"))
+            p.fillPath(loop, shade)
+        p.setBrush(QColor(BOW))
+        p.setPen(QPen(QColor(BOW_SHADE), 0.8))
+        p.drawEllipse(QPointF(0, 0), 3.2, 3.6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.restore()
+
     def _draw_face(self, p: QPainter, pose: Pose) -> None:
         # The head turns: everything on the face moves a little with the look.
         p.translate(pose.look_x * 2.6, pose.look_y * 1.8)
         for side in (-1, 1):
             x = 50 + side * 12.5
             blush = QColor(BLUSH)
-            blush.setAlphaF(min(1.0, 0.35 + 0.4 * max(pose.smile, 0.0) + 0.5 * max(pose.blush, 0.0)))
+            blush.setAlphaF(min(1.0, 0.62 + 0.4 * max(pose.smile, 0.0) + 0.5 * max(pose.blush, 0.0)))
             p.setBrush(blush)
-            wide = 1 + 0.35 * pose.blush
+            wide = 1.12 + 0.35 * pose.blush
             p.drawEllipse(QPointF(50 + side * 20, 55), 4.4 * wide, 2.8 * wide)
             self._draw_eye(p, x, 46.5, pose)
             if pose.frown > 0.05:

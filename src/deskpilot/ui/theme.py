@@ -25,10 +25,11 @@ SLATE = SKY
 INK = "#1c1530"
 TEXT = "#f4f2fb"
 MUTED = "#c3c4de"
-CYAN = "#8fdcf0"
+#: Luna's pink; the name is kept so that changes of the shared project still fit.
+CYAN = "#f7a8d8"
 GREEN = "#86dfab"
 AMBER = "#f6c263"
-RED = "#ff9a8f"
+RED = "#ff8b78"
 
 FONT_FAMILIES = ["IBM Plex Sans Arabic", "Adwaita Sans", "Noto Sans Arabic UI", "Noto Sans Arabic", "Cantarell", "sans-serif"]
 MONO_FAMILIES = ["Adwaita Mono", "Noto Sans Mono", "monospace"]
@@ -93,7 +94,7 @@ QPushButton[choice="true"]:hover {{ background: {_rgba("#ffffff", 0.20)}; }}
 QPushButton[choice="true"]:focus {{ border-color: {CYAN}; }}
 QPushButton[outside="true"] {{ color: {AMBER}; }}
 QPushButton#send {{ background: {CYAN}; border-radius: 16px; }}
-QPushButton#send:hover {{ background: #b3e9f7; }}
+QPushButton#send:hover {{ background: #fcc9e6; }}
 QPushButton#stop {{ background: {_rgba(RED, 0.24)}; border-radius: 16px; }}
 QPushButton#mic:pressed, QPushButton#mic[live="true"] {{ background: {GREEN}; border-radius: 16px; }}
 
