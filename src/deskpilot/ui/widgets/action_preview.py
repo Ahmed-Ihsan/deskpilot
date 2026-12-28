@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from deskpilot.core.schemas import Step
 from deskpilot.events import Decision, ShareProposed
@@ -14,10 +16,18 @@ from .bidi import text_direction
 
 _MAX_TEXT = 80
 PREVIEW_MAX_SIZE = QSize(320, 200)
+_FULL_TEXT_HEIGHT = 110
+#: Characters that hide or reorder what stands around them.
+_INVISIBLE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 
 
 def _clip(text: str) -> str:
     return text if len(text) <= _MAX_TEXT else text[: _MAX_TEXT - 1] + "…"
+
+
+def _visible(text: str) -> str:
+    """``text`` with characters that could disguise it written as their code."""
+    return _INVISIBLE.sub(lambda found: f"<U+{ord(found[0]):04X}>", text)
 
 
 def describe_action(step: Step) -> str:
@@ -56,6 +66,12 @@ class ActionPreview(QFrame):
         self.setObjectName("preview")
         self.thought_label = QLabel()
         self.action_label = QLabel()
+        #: the whole text of a type/set_text step, when the line above only shows its start
+        self.full_text = QPlainTextEdit()
+        self.full_text.setObjectName("previewText")
+        self.full_text.setReadOnly(True)
+        self.full_text.setFixedHeight(_FULL_TEXT_HEIGHT)
+        self.full_text.hide()
         self.decision_label = QLabel()
         self.preview_image = QLabel()
         self.preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -64,8 +80,7 @@ class ActionPreview(QFrame):
         self.decision_label.setObjectName("previewDecision")
         for label in (self.thought_label, self.action_label, self.decision_label):
             label.setWordWrap(True)
-        for label in (self.action_label, self.decision_label):
-            label.setTextFormat(Qt.TextFormat.PlainText)  # window titles are untrusted
+            label.setTextFormat(Qt.TextFormat.PlainText)  # window titles and the model's words are untrusted
         self.attach_box = QCheckBox(translate("attach"))
         self.attach_box.hide()
 
@@ -86,6 +101,7 @@ class ActionPreview(QFrame):
         layout.setSpacing(6)
         layout.addWidget(self.thought_label)
         layout.addWidget(self.action_label)
+        layout.addWidget(self.full_text)
         layout.addWidget(self.preview_image, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(self.decision_label)
         layout.addWidget(self.attach_box)
@@ -103,7 +119,8 @@ class ActionPreview(QFrame):
         """``target`` names the UI element of a press/set_text step (it has no crop)."""
         self.thought_label.setText(step.thought)
         self.thought_label.setLayoutDirection(text_direction(step.thought))
-        action = describe_action(step)
+        action = _visible(describe_action(step))
+        self._show_full_text(step)
         self.action_label.setText(f"{action} → {target}" if target else action)
         text = f"{decision.value}: {reason}" if reason else decision.value
         self.decision_label.setText(text)
@@ -126,12 +143,20 @@ class ActionPreview(QFrame):
         self.thought_label.setText(self._t("leaves"))
         self.action_label.setText(self._t("to", name=share.target))
         self.decision_label.setText("\n".join(items))
+        self.full_text.hide()
         self._set_image(None)
         self.attach_box.setVisible(share.can_attach_screen)
         self.attach_box.setChecked(share.attach_screen)
         self.approve_button.setText(self._t("share"))
         self.reject_button.setText(self._t("share_not"))
         self.show()
+
+    def _show_full_text(self, step: Step) -> None:
+        """Nothing may be typed that the user could not read before approving it."""
+        text = step.action.text or ""
+        cut = step.action.type in ("type", "set_text") and (len(text) > _MAX_TEXT or "\n" in text)
+        self.full_text.setPlainText(_visible(text) if cut else "")
+        self.full_text.setVisible(cut)
 
     def _set_image(self, png: bytes | None) -> None:
         """Show the click-target crop scaled to fit; hide the label if absent or corrupt."""

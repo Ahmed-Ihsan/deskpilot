@@ -725,3 +725,22 @@ def test_asides_lose_their_stars_but_sums_keep_them(h, text, shown):
 def test_a_source_mark_on_its_own_line_joins_the_sentence(h):
     h.publish(AnswerChunk("سبع سنوات.\n\n[B]\n\nثم **تُحذف**.\n[A] [C]"))
     assert h.text() == "سبع سنوات. [B]\nثم تُحذف. [A] [C]"
+
+
+def test_the_card_shows_all_of_a_long_text_before_it_is_typed(h):
+    text = "echo hello " + "x" * 200 + "\nlast line"
+    for kind in ({"type": "type"}, {"type": "set_text", "element": 1}):
+        h.publish(ActionProposed(make_step(text=text, **kind), Decision.CONFIRM, "long"))
+        assert not h.popup.preview.full_text.isHidden()
+        assert h.popup.preview.full_text.toPlainText() == text
+    h.publish(ActionProposed(make_step(type="type", text="hi"), Decision.CONFIRM, "short"))
+    assert h.popup.preview.full_text.isHidden()
+
+
+def test_the_card_never_renders_markup_and_shows_characters_that_disguise_text(h):
+    step = Step(thought="<b>Safe</b>", action=Action(type="type", text="a\u202eb"))
+    h.publish(ActionProposed(step, Decision.CONFIRM, ""))
+    preview = h.popup.preview
+    assert preview.thought_label.textFormat() is Qt.TextFormat.PlainText
+    assert preview.thought_label.text() == "<b>Safe</b>"
+    assert "a<U+202E>b" in preview.action_label.text()
