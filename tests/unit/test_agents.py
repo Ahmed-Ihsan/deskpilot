@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from test_orchestrator import FakeModel, make
 
 from deskpilot.agents import CliAgents
@@ -28,7 +29,7 @@ from deskpilot.events import (
     TaskFinished,
     TextIntent,
 )
-from deskpilot.platform.base import FakeUiTree, WindowNode, WindowText
+from deskpilot.platform.base import FakeScreenSource, FakeUiTree, WindowNode, WindowText
 
 HAIKU = AgentTarget("claude", "haiku")
 GLM = AgentTarget("opencode", "zai-coding-plan/glm-5.3-flash")
@@ -288,13 +289,31 @@ async def test_edits_are_confirmed_every_time():
 
 
 async def test_screenshot_goes_only_when_ticked_and_is_suggested_without_text():
-    h, agents, _ = desk(text="")
+    h, agents, ui = desk(text="")
+    ui.window_text = WindowText("firefox", "a page", ())
     await ask(h, "why?", attach=True)
     assert h.of(ShareProposed)[0].attach_screen and agents.requests[0].image_b64
     h, agents, _ = desk()
     await ask(h, "why?", attach=True)
     assert agents.requests[0].image_b64
     assert "code here" not in str(h.audit.records) and "shared" in str(h.audit.records)
+
+
+async def test_the_screenshot_of_an_unknown_window_is_offered_but_not_suggested():
+    h, _, _ = desk(text="")
+    await ask(h, "why?")
+    assert h.of(ShareProposed)[0].can_attach_screen and not h.of(ShareProposed)[0].attach_screen
+
+
+async def test_consent_is_for_one_picture_even_if_python_reuses_its_id(monkeypatch):
+    import deskpilot.core.orchestrator as orchestrator
+
+    monkeypatch.setattr(orchestrator, "id", lambda _: 1, raising=False)
+    h, _, _ = desk(text="")
+    for color in ("red", "blue"):
+        h.orch.attach_platform(FakeScreenSource([Image.new("RGB", (64, 40), color)]), None)
+        assert await ask(h, "what is this?") == 1
+    assert await ask(h, "and this?") == 0  # the same picture as before
 
 
 async def test_password_managers_are_never_shared():

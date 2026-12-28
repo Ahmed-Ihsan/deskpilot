@@ -25,6 +25,7 @@ from typing import Any
 from deskpilot.core.coords import (
     frame_to_png_b64,
     frames_differ,
+    image_hash,
     image_to_logical,
     point_preview,
     prepare_frame,
@@ -929,7 +930,7 @@ class Orchestrator:
         Returns whether the screenshot goes along, or None when the user refused. Edits are asked
         about every time.
         """
-        window_key = f"window:{content_hash(screen.text) or f'image:{id(screen.frame)}'}" if screen else "no window"
+        window_key = f"window:{content_hash(screen.text) or image_hash(screen.frame)}" if screen else "no window"
         keys = [window_key, f"folder:{target.folder}", *map(_exchange_key, history)]
         if not target.allow_edits and all((target.kind, key) in self._shared for key in keys):
             return self._shared[target.kind, window_key]
@@ -943,8 +944,9 @@ class Orchestrator:
             folder=target.folder,
             edits=target.allow_edits,
             can_attach_screen=screen is not None,
-            # Without text, as in a browser, the screenshot is all the agent could go by.
-            attach_screen=screen is not None and not has_text,
+            # Without text the screenshot is all the agent could go by. It is not suggested for an
+            # unknown window: that can be a password manager that does not say its name.
+            attach_screen=screen is not None and not has_text and bool(screen.app),
         ))
         if not await self._await_approval():
             return None
