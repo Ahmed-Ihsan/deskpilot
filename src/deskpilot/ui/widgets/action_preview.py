@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPlainText
 
 from deskpilot.core.schemas import Step
 from deskpilot.events import Decision, ShareProposed
-from deskpilot.ui.strings import Translate, translator
+from deskpilot.ui.strings import Language, Translate, decision_words, translator
 
 from .bidi import text_direction
 
@@ -62,8 +62,10 @@ def describe_action(step: Step) -> str:
 class ActionPreview(QFrame):
     """Shows thought / action / decision. Hidden until an action is proposed."""
 
-    def __init__(self, translate: Translate = translator("en"), parent: QWidget | None = None) -> None:
+    def __init__(self, translate: Translate = translator("en"), parent: QWidget | None = None,
+                 language: Language = "en") -> None:
         super().__init__(parent)
+        self._language = language
         self._t = translate
         self.setObjectName("preview")
         self.thought_label = QLabel()
@@ -125,9 +127,9 @@ class ActionPreview(QFrame):
             step = step.model_copy(update={"action": step.action.model_copy(update={"text": ""})})
         action = _visible(describe_action(step)).removesuffix(' ""')
         self.action_label.setText(f"{action} → {target}" if target else action)
-        text = f"{decision.value}: {reason}" if reason else decision.value
+        text = decision_words(decision.value, reason, self._language)
         self.decision_label.setText(text)
-        self.decision_label.setLayoutDirection(text_direction(reason))
+        self.decision_label.setLayoutDirection(text_direction(text))
         self._set_image(preview_png)
         self.attach_box.hide()
         self.approve_button.setText(self._t("approve"))
@@ -146,6 +148,7 @@ class ActionPreview(QFrame):
         self.thought_label.setText(self._t("leaves"))
         self.action_label.setText(self._t("to", name=share.target))
         self.decision_label.setText("\n".join(items))
+        self.decision_label.setLayoutDirection(self.layoutDirection())
         self.full_text.hide()
         self._set_image(None)
         self.attach_box.setVisible(share.can_attach_screen)

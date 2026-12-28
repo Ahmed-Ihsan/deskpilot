@@ -9,11 +9,14 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollA
 
 from deskpilot.events import DocumentInfo
 from deskpilot.ui.strings import Translate
-from deskpilot.ui.theme import MUTED, icon
+from deskpilot.ui.theme import INK, MUTED, icon
 
 _ROW = 30
 _ROWS_SHOWN = 4
-_NAME_WIDTH = 300
+_NAME_WIDTH = 270
+_MARGIN = 10
+#: Colour of the small tile with the kind of a file; the usual ones of each program, made softer.
+_KINDS = {"pdf": "#ff9a8f", "docx": "#8fb8ff", "xlsx": "#86dfab", "csv": "#86dfab", "tsv": "#86dfab", "pptx": "#f6c263"}
 
 
 class DocumentsPanel(QWidget):
@@ -23,7 +26,10 @@ class DocumentsPanel(QWidget):
     def __init__(self, translate: Translate) -> None:
         super().__init__()
         self._t = translate
+        self.setObjectName("panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.summary = QLabel()
+        self.summary.setObjectName("verdict")
         self.add_button = QPushButton(translate("documents_add"))
         self.add_button.setProperty("chip", "true")
         self.add_button.setIcon(icon("new", MUTED, 16))
@@ -45,7 +51,7 @@ class DocumentsPanel(QWidget):
         self._scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
         self._scroll.setWidget(holder)
         column = QVBoxLayout(self)
-        column.setContentsMargins(0, 0, 0, 0)
+        column.setContentsMargins(_MARGIN + 2, 4, _MARGIN, 6)
         column.setSpacing(4)
         column.addLayout(head)
         column.addWidget(self._scroll)
@@ -62,7 +68,7 @@ class DocumentsPanel(QWidget):
         self.summary.setText(self._t("documents_count", n=len(documents)) if documents else self._t("documents_none"))
         self._scroll.setVisible(bool(documents))
         self._scroll.setFixedHeight(_ROW * min(_ROWS_SHOWN, len(documents)))
-        self.setFixedHeight(34 + (_ROW * min(_ROWS_SHOWN, len(documents)) + 4 if documents else 0))
+        self.setFixedHeight(44 + (_ROW * min(_ROWS_SHOWN, len(documents)) + 4 if documents else 0))
 
     def _row(self, document: DocumentInfo) -> QWidget:
         row = QWidget()
@@ -87,8 +93,20 @@ class DocumentsPanel(QWidget):
         remove.clicked.connect(lambda: self.remove_clicked.emit(document.id))
         line = QHBoxLayout(row)
         line.setContentsMargins(4, 0, 0, 0)
-        for widget in (name, amount):
+        line.setSpacing(8)
+        for widget in (_kind_tile(document.name), name, amount):
             line.addWidget(widget)
         line.addStretch(1)
         line.addWidget(remove)
         return row
+
+
+def _kind_tile(name: str) -> QLabel:
+    kind = name.rpartition(".")[2].lower() if "." in name else ""
+    kind = "".join(c for c in kind if c.isascii() and c.isalnum())[:4]
+    tile = QLabel(kind.upper() or "TXT")
+    tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    tile.setFixedSize(38, 20)
+    tile.setStyleSheet(f"background: {_KINDS.get(kind, MUTED)}; color: {INK}; border-radius: 5px; "
+                       "font-size: 10px; font-weight: 600;")
+    return tile

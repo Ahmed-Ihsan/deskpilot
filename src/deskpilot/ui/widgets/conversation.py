@@ -8,7 +8,7 @@ correctly.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
@@ -32,6 +32,9 @@ _CODE_PANEL = QColor(13, 14, 40, 215)
 
 
 class ConversationView(QTextBrowser):
+    #: True with the first message, False when the chat is cleared
+    filled = Signal(bool)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setReadOnly(True)
@@ -132,6 +135,7 @@ class ConversationView(QTextBrowser):
     def clear_all(self) -> None:
         self.clear()
         self._has_content = False
+        self.filled.emit(False)
         self._assistant_open = False
         if self._start is not None:
             self._start.show()
@@ -155,6 +159,7 @@ class ConversationView(QTextBrowser):
         else:
             cursor.setBlockFormat(block)
             self._has_content = True
+            self.filled.emit(True)
             if self._start is not None:
                 self._start.hide()
         return cursor

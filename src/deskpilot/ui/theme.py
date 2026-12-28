@@ -66,7 +66,9 @@ def stylesheet() -> str:
 QLabel {{ background: transparent; }}
 QLabel#status {{ font-family: "{DISPLAY_FAMILY}"; font-size: 17px; font-weight: 600; }}
 QLabel#startTitle {{ font-family: "{DISPLAY_FAMILY}"; font-size: 23px; font-weight: 500; }}
-QLabel#screenTitle {{ color: {MUTED}; }}
+QWidget#panel {{ background: {_rgba("#0d0e28", 0.42)}; border: 1px solid {_rgba("#ffffff", 0.09)}; border-radius: 14px; }}
+QLabel#verdict {{ font-size: 14px; font-weight: 600; }}
+QLabel#screenTitle {{ color: {TEXT}; font-weight: 600; }}
 QLabel#screenNote {{ color: {MUTED}; font-size: 12px; }}
 
 QTextBrowser {{ background: transparent; border: none; font-size: 15px; selection-background-color: #4a5aa8; }}

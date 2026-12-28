@@ -255,9 +255,10 @@ class Popup(QWidget):
         self.start = StartView(self._t)
         self.start.chosen.connect(self._start_with)
         self.conversation.set_start(self.start)
+        self.conversation.filled.connect(card.set_quiet)
         layout.addWidget(self.conversation, 1)
 
-        self.preview = ActionPreview(self._t)
+        self.preview = ActionPreview(self._t, language=self._language)
         self.approve_button = self.preview.approve_button
         self.reject_button = self.preview.reject_button
         layout.addWidget(self.preview)
@@ -469,9 +470,11 @@ class Popup(QWidget):
     def _show_sources(self, sources) -> None:
         """Under the answer, so every letter in it can be looked up."""
         names = []
+        mark = "\u200f" if self._language == "ar" else ""
         for label, name, page in sources:
             where = self._t("source_page", name=name, n=page) if page else f"\u2068{name}\u2069"
-            names.append(f"[{label}] {where}")
+            # Without the mark, the Latin letter turns an Arabic entry around.
+            names.append(f"{mark}[{label}] {where}")
         self.conversation.add_line(self._t("sources", list="\u2069 | \u2068".join(names)), MUTED_COLOR)
         self._fit_height()
 
@@ -801,15 +804,19 @@ class Popup(QWidget):
             self._disable_mic(str(exc))
             return
         self._recording = True
-        self._restyle(self.mic_button, "live", True)
+        self._show_live(True)
         self._apply_state(AgentState.LISTENING)
         self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._about_screen))
+
+    def _show_live(self, on: bool) -> None:
+        self._restyle(self.mic_button, "live", on)
+        self.mic_button.setIcon(icon("mic", INK if on else TEXT))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
             return
         self._recording = False
-        self._restyle(self.mic_button, "live", False)
+        self._show_live(False)
         self._apply_state(self._state)
         try:
             wav = self._recorder.stop()
@@ -825,7 +832,7 @@ class Popup(QWidget):
         if self._recorder is None or not self._recording:
             return
         self._recording = False
-        self._restyle(self.mic_button, "live", False)
+        self._show_live(False)
         self._apply_state(self._state)
         try:
             self._recorder.cancel()

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QRectF, Qt, QVariantAnimation
+import math
+
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -13,6 +15,7 @@ from deskpilot.ui.theme import AMBER, CYAN, MUTED, RED, TEXT
 _LEVEL_COLOR = {"warn": AMBER, "bad": RED}
 #: Inner width of the window, for before the panel is laid out.
 _WIDTH = 486
+_RING, _LEAD_RING = 60.0, 74.0
 _START, _SWEEP = 225, 270  # degrees; the gap is at the bottom
 
 
@@ -27,7 +30,8 @@ class Dial(QWidget):
 
     def __init__(self, label: str) -> None:
         super().__init__()
-        self.setFixedHeight(92)
+        self.setFixedHeight(114)
+        self.ring = _RING
         self.label = label
         self.value: float | None = None
         self.note = ""
@@ -58,30 +62,39 @@ class Dial(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        side = 60.0
-        ring = QRectF((self.width() - side) / 2, 4, side, side)
+        side, foot = self.ring, 79.0  # all dials stand on one line, the large one rises above it
+        ring = QRectF((self.width() - side) / 2, foot - side + 4, side, side)
+        thick = side / 9
         track = QColor("#ffffff")
-        track.setAlpha(34)
-        p.setPen(QPen(track, 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        track.setAlpha(38)
+        p.setPen(QPen(track, thick, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         p.drawArc(ring, _START * 16, -_SWEEP * 16)
         if self.value is not None:
-            p.setPen(QPen(QColor(self.color), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            p.drawArc(ring, _START * 16, -round(_SWEEP * 16 * min(100.0, max(0.5, self._shown)) / 100))
+            share = min(100.0, max(0.5, self._shown)) / 100
+            p.setPen(QPen(QColor(self.color), thick, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            p.drawArc(ring, _START * 16, -round(_SWEEP * 16 * share))
+            # A point of light at the end of the arc, like the star over the tower.
+            turn = math.radians(_START - _SWEEP * share)
+            tip = ring.center() + QPointF(math.cos(turn), -math.sin(turn)) * (side / 2)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor("#ffffff"))
+            p.drawEllipse(tip, thick * 0.27, thick * 0.27)
+            p.setBrush(Qt.BrushStyle.NoBrush)
         font = QFont(self.font())
-        font.setPixelSize(17)
-        font.setBold(True)
+        font.setPixelSize(round(side * 0.30))
+        font.setWeight(QFont.Weight.DemiBold)
         p.setFont(font)
         p.setPen(QColor(TEXT if self.value is not None else MUTED))
         p.drawText(ring, Qt.AlignmentFlag.AlignCenter, "–" if self.value is None else f"{self._shown:.0f}")
         font.setPixelSize(11)
-        font.setBold(False)
+        font.setWeight(QFont.Weight.Normal)
         p.setFont(font)
         p.setPen(QColor(MUTED))
-        p.drawText(QRectF(0, 54, self.width(), 14), Qt.AlignmentFlag.AlignCenter, self.note)
+        p.drawText(QRectF(0, foot - 4, self.width(), 16), Qt.AlignmentFlag.AlignCenter, self.note)
         font.setPixelSize(12)
         p.setFont(font)
         p.setPen(QColor(TEXT))
-        p.drawText(QRectF(0, 72, self.width(), 18), Qt.AlignmentFlag.AlignCenter, self.label)
+        p.drawText(QRectF(0, foot + 14, self.width(), 20), Qt.AlignmentFlag.AlignCenter, self.label)
 
 
 class SystemPanel(QWidget):
@@ -93,14 +106,18 @@ class SystemPanel(QWidget):
         row.setSpacing(4)
         for dial in self.dials.values():
             row.addWidget(dial, 1)
+        self._row = row
+        self.setObjectName("panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.verdict = QLabel()
+        self.verdict.setObjectName("verdict")
         self.busiest = QLabel()
         self.busiest.setObjectName("screenNote")
         for label in (self.verdict, self.busiest):
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)  # program names are untrusted
         column = QVBoxLayout(self)
-        column.setContentsMargins(0, 0, 0, 0)
+        column.setContentsMargins(10, 10, 10, 12)
         column.setSpacing(4)
         column.addLayout(row)
         column.addWidget(self.verdict)
@@ -131,6 +148,10 @@ class SystemPanel(QWidget):
                                       size(fullest.total - fullest.used) if fullest else "", color("disk"))
         self.dials["disk"].setToolTip(self._t("disk_free", n=size(fullest.total - fullest.used)) if fullest else "")
 
+        lead = next((dial for dial, kinds in levels.items() if strain and strain[0].kind in kinds), "")
+        for i, (name, dial) in enumerate(self.dials.items()):
+            dial.ring = _LEAD_RING if name == lead else _RING  # what needs attention is the largest
+            self._row.setStretch(i, 6 if name == lead else 5)
         if strain:
             worst = strain[0]
             self.verdict.setText(phrase(worst, self._t))

@@ -28,6 +28,7 @@ class SkyCard(QFrame):
         self._opacity = clamp_opacity(opacity)
         self._light = QColor(CYAN)
         self._scene: QPixmap | None = None
+        self._quiet = False
         self._turn = QVariantAnimation(self)
         self._turn.setDuration(600)
         self._turn.valueChanged.connect(self._shine)
@@ -50,6 +51,13 @@ class SkyCard(QFrame):
             self._turn.start()
         else:
             self._shine(wanted)
+
+    def set_quiet(self, quiet: bool) -> None:
+        """Let the tower and the star step back while there is text in front of them."""
+        if quiet is not self._quiet:
+            self._quiet = quiet
+            self._scene = None
+            self.update()
 
     def _shine(self, color: QColor) -> None:
         self._light = QColor(color)
@@ -89,9 +97,11 @@ class SkyCard(QFrame):
         self._paint_stars(p, w, horizon)
         self._paint_glow(p, QPointF(x, horizon), w)
         self._paint_dunes(p, w, h, horizon, x)
+        p.setOpacity(0.4 if self._quiet else 1.0)
         self._paint_tower(p, x, horizon + 3)
         self._paint_suhail(p, QPointF(x + (24 if left else 14), horizon - 96))
 
+        p.setOpacity(1.0)
         p.setClipping(False)
         p.setPen(QPen(QColor(255, 255, 255, 40), 1))
         p.drawPath(card)

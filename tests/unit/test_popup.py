@@ -790,3 +790,44 @@ def test_questions_and_code_get_their_panels(h):
     type_and_enter(h.popup, "why?")
     h.publish(AnswerChunk("Do this:\n```\na\nb\n```\nDone."))
     assert len(h.popup.conversation._panels()) == 2  # the question, and one for both lines of code
+
+
+def test_the_policy_speaks_the_language_of_the_window():
+    from deskpilot.core.policy import SafetyPolicy
+    from deskpilot.platform.base import UiElement
+    from deskpilot.ui.strings import decision_words
+
+    policy = SafetyPolicy(False)
+    field = UiElement(1, "text", "Name", "files", 1, (0,), editable=True, text="old")
+    verdicts = [
+        policy.evaluate(make_step(type="wait")),
+        policy.evaluate(make_step(type="click", x=1, y=1)),
+        policy.evaluate(make_step(type="click", x=1, y=1), target_text="Send"),
+        policy.evaluate(make_step(type="click", x=1, y=1), window_app="gnome-control-center"),
+        policy.evaluate(make_step(type="click")),
+        policy.evaluate(make_step(type="type", text="a\nb")),
+        policy.evaluate(make_step(type="type", text="sudo ls")),
+        policy.evaluate(make_step(type="type", text="x"), window_title="Password"),
+        policy.evaluate(make_step(type="key", keys="ctrl+w")),
+        policy.evaluate(make_step(type="key", keys="Return"), last_action=Action(type="type", text="x")),
+        policy.evaluate(make_step(type="open_app", app="settings")),
+        policy.evaluate(make_step(type="press", element=9)),
+        policy.evaluate(make_step(type="set_text", element=1, text="x"), element=field),
+        SafetyPolicy().evaluate(make_step(type="click", x=1, y=1)),
+    ]
+    assert len({v.reason for v in verdicts}) == len(verdicts)
+    for verdict in verdicts:
+        words = decision_words(verdict.decision.value, verdict.reason, "ar")
+        assert is_rtl_text(words) and verdict.reason not in words, verdict.reason
+        assert decision_words(verdict.decision.value, verdict.reason, "en") == f"{verdict.decision.value}: {verdict.reason}"
+
+
+def test_the_strained_dial_is_the_largest(h):
+    from deskpilot.core.system_status import GIB, SystemStatus
+
+    calm = SystemStatus(10, "x", 8, 4 * GIB, 32 * GIB)
+    rings = lambda: {name: dial.ring for name, dial in h.popup.gauges.dials.items()}  # noqa: E731
+    h.popup.gauges.show_status(calm)
+    assert len(set(rings().values())) == 1
+    h.popup.gauges.show_status(SystemStatus(10, "x", 8, 31 * GIB, 32 * GIB))
+    assert max(rings(), key=rings().get) == "memory" and len(set(rings().values())) == 2

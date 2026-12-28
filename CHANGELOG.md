@@ -8,6 +8,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- The window shows Suhail's sky: his wind tower and star over the dunes, with the horizon in the colour of the state. An empty
+  chat offers what to ask about, questions and code have panels, the strained gauge is the largest, files have a tile
+  with their kind, and approval cards are amber. The reasons on the card are in the window's language.
+  El Messiri and IBM Plex Sans Arabic come with the app (SIL Open Font License, `src/deskpilot/ui/fonts`).
 - New popup design: a semi-transparent window that can be dragged by its header and stays where it was
   left (double-click moves it back). It starts small and grows with the answer, shows a picture of the
   screens an answer uses, formats bold, code and lists, and speaks one language, English or Arabic
