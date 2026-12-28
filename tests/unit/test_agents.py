@@ -303,6 +303,19 @@ async def test_password_managers_are_never_shared():
     assert agents.requests == [] and "is ever sent" in h.errors()[0].message
 
 
+async def test_answers_about_a_password_manager_stay_out_of_the_history():
+    h, agents, ui = desk(app="org.keepassxc.KeePassXC")
+    h.model.chunks = ["the password is hunter2"]
+    await h.run(TextIntent("what is it?"))  # answered locally
+    ui.window_text = WindowText("editor", "a.py", (WindowNode("text", text="code here"),))
+    await h.run(TextIntent("say it again"))  # the local model still knows it
+    assert await ask(h, "why?") == 1
+    assert "hunter2" not in agents.requests[0].prompt and h.of(ShareProposed)[0].earlier == 0
+    # What the agent answered itself came from nothing private, so a follow-up keeps it.
+    await ask(h, "and then?")
+    assert "Assistant: the answer" in agents.requests[1].prompt and "hunter2" not in agents.requests[1].prompt
+
+
 async def test_agent_failures_and_stop():
     h, _, _ = desk(agents=FakeAgents([AgentError("not logged in")]))
     await ask(h, "why?")

@@ -627,7 +627,8 @@ class Orchestrator:
         note = None
         if self._memory is not None and screen is not None:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
-        self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+        self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note,
+                               private=self._session.holds_private)
 
     # ---------------------------------------------------- documents
 
@@ -871,7 +872,8 @@ class Orchestrator:
                 capture.frame, capture.text, capture.app, capture.title, self._clock())
             self._last_window = (screen.app, screen.title)
             self._publish(ScreenContext(_screen_ref(screen)))
-        history = self._session.history[-self._limits.history_steps:] if self._limits.history_steps > 0 else []
+        recent = self._session.history[-self._limits.history_steps:] if self._limits.history_steps > 0 else []
+        history = [exchange for exchange in recent if not exchange.private]
         with_screen = await self._agree_to_share(target, screen, history)
         if with_screen is None:
             self._finish("rejected", "Nothing was sent / لم يُرسل شيء")

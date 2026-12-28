@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from deskpilot.core.coords import changed_share
-from deskpilot.core.window_memory import Note
+from deskpilot.core.window_memory import Note, is_private
 from deskpilot.platform.base import Frame
 
 #: Screens kept, the current one included: enough for "terminal, editor, browser".
@@ -43,6 +43,8 @@ class Exchange:
     screen: int | None = None
     #: the same exchange in the window memory, so it is not sent twice
     note: Note | None = None
+    #: the answer may repeat something from a private window, such as a password manager
+    private: bool = False
 
 
 class ScreenSession:
@@ -61,6 +63,11 @@ class ScreenSession:
         """The kept screens the user has left, oldest first."""
         return self._screens[:-1]
 
+    @property
+    def holds_private(self) -> bool:
+        """A local answer given now could repeat something from a private window."""
+        return any(is_private(s.app) for s in self._screens) or any(e.private for e in self.history)
+
     def observe(self, frame: Frame, text: str, app: str, title: str, now: float) -> ScreenView:
         """Record what is on the desktop for the next question and make it current."""
         if now - self._last_seen > IDLE_SECONDS:
@@ -78,8 +85,8 @@ class ScreenSession:
         return view
 
     def remember(self, question: str, answer: str, screen: ScreenView | None, keep: int,
-                 note: Note | None = None) -> None:
-        self.history.append(Exchange(question, answer, screen.number if screen else None, note))
+                 note: Note | None = None, private: bool = False) -> None:
+        self.history.append(Exchange(question, answer, screen.number if screen else None, note, private))
         self.history = self.history[-keep:] if keep > 0 else []
 
     def copy(self) -> ScreenSession:
