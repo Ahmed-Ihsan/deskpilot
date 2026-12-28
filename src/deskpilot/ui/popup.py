@@ -73,11 +73,12 @@ from deskpilot.ui.theme import (
     CYAN,
     FONT_FAMILIES,
     GREEN,
+    INK,
     MUTED,
     RED,
-    SLATE,
     TEXT,
     icon,
+    load_fonts,
     stylesheet,
 )
 from deskpilot.ui.widgets import (
@@ -90,6 +91,8 @@ from deskpilot.ui.widgets import (
     DragHeader,
     Mood,
     ScreenStrip,
+    SkyCard,
+    StartView,
     SystemPanel,
     describe_action,
     phrase,
@@ -106,8 +109,8 @@ log = logging.getLogger(__name__)
 
 POPUP_WIDTH = 520
 #: The window starts small and grows with the answer up to a limit; then the text scrolls.
-POPUP_HEIGHT = 290
-_CONVERSATION_MIN, _CONVERSATION_MAX = 110, 380
+POPUP_HEIGHT = 340
+_CONVERSATION_MIN, _CONVERSATION_MAX = 156, 380
 TOP_MARGIN = 40
 
 #: Colour of the running light in each state (None: nothing is running).
@@ -201,14 +204,15 @@ class Popup(QWidget):
         self.setMinimumHeight(self._minimum_height)
         self.resize(POPUP_WIDTH, self._minimum_height)
         self._hidden_for_action = False
+        load_fonts()
         font = QFont(self.font())
         font.setFamilies(FONT_FAMILIES)
         self.setFont(font)
         self.setLayoutDirection(
             Qt.LayoutDirection.RightToLeft if language == "ar" else Qt.LayoutDirection.LeftToRight)
-        self.setStyleSheet(stylesheet(opacity))
+        self.setStyleSheet(stylesheet())
 
-        self._build_ui(agents)
+        self._build_ui(agents, opacity)
         self._wire_signals()
         self._init_mic()
         self._apply_state(AgentState.IDLE)
@@ -222,8 +226,8 @@ class Popup(QWidget):
 
     # ------------------------------------------------------------ construction
 
-    def _build_ui(self, agents: Sequence[AgentTarget]) -> None:
-        card = QFrame(self)
+    def _build_ui(self, agents: Sequence[AgentTarget], opacity: float) -> None:
+        card = SkyCard(self, opacity)
         card.setObjectName("card")
         self._card = card
         outer = QVBoxLayout(self)
@@ -248,7 +252,9 @@ class Popup(QWidget):
         self.setAcceptDrops(True)
 
         self.conversation = ConversationView()
-        self.conversation.set_hint(self._t("empty"))
+        self.start = StartView(self._t)
+        self.start.chosen.connect(self._start_with)
+        self.conversation.set_start(self.start)
         layout.addWidget(self.conversation, 1)
 
         self.preview = ActionPreview(self._t)
@@ -320,7 +326,7 @@ class Popup(QWidget):
         self.input.installEventFilter(self)
         self.mic_button = self._icon_button("mic", "mic")
         self.mic_button.setObjectName("mic")
-        self.send_button = self._icon_button("send", "send", SLATE)
+        self.send_button = self._icon_button("send", "send", INK)
         self.send_button.setObjectName("send")
         self.stop_button = self._icon_button("stop", "stop", RED)
         self.stop_button.setObjectName("stop")
@@ -401,6 +407,17 @@ class Popup(QWidget):
                 self.documents_action.triggered.connect(lambda: self._ask_documents(True))
                 group.addAction(self.documents_action)
         return menu
+
+    def _start_with(self, what: str) -> None:
+        """One of the choices of an empty chat."""
+        if what == "documents":
+            self._ask_documents(True)
+        elif what == "computer":
+            self._ask_about_computer(True)
+        elif self._with_suhail or self._with_computer or self._with_documents:
+            self._choose_agent(None)
+            self._fit_height()
+        self.input.setFocus()
 
     def _ask_documents(self, on: bool) -> None:
         """Ask the added documents, or go back to the screen."""
@@ -907,6 +924,7 @@ class Popup(QWidget):
         self.status_label.setText(self._t(state.value))
         self.status_label.setStyleSheet(f"color: {color or TEXT};")
         self.activity.show_activity(color)
+        self._card.set_light(color)
         if self.companion is not None:
             self.companion.set_mood(_MOOD[state], color)
             listening = state is AgentState.LISTENING

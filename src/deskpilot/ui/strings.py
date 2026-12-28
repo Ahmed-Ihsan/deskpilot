@@ -102,6 +102,9 @@ _WORDS: dict[str, tuple[str, str]] = {
         "Ask about anything you can see.\nHold the microphone to talk, or press ↑ to edit your last question.",
         "اسأل عن أي شيء تراه أمامك.\nاضغط مطولاً على الميكروفون للتحدث، أو ↑ لتعديل آخر سؤال.",
     ),
+    "start_screen": ("My screen", "شاشتي"),
+    "start_documents": ("My documents", "مستنداتي"),
+    "start_computer": ("This computer", "جهازي"),
     # screens
     "screen": ("Screen {n}", "الشاشة {n}"),
     "earlier": ("Also remembers: {name}", "يتذكر أيضاً: {name}"),

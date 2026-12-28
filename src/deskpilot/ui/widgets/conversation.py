@@ -8,14 +8,15 @@ correctly.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
 from deskpilot.ui.theme import AMBER, CYAN, GREEN, MUTED, RED, TEXT
 
-from .bidi import is_rtl_text, text_direction
-from .richtext import insert_markdown
+from .bidi import text_direction
+from .richtext import CODE, PLAIN, insert_markdown
+from .start_view import StartView
 
 USER_COLOR = CYAN
 ASSISTANT_COLOR = TEXT
@@ -23,7 +24,11 @@ OK_COLOR = GREEN
 WARN_COLOR = AMBER
 ERROR_COLOR = RED
 MUTED_COLOR = MUTED
-_LINE_HEIGHT = 108  # percent; Arabic marks need the room
+_LINE_HEIGHT = 112  # percent; Arabic marks need the room
+#: ``userState`` of a block that holds a question; ``richtext`` marks code the same way.
+_QUESTION = 2
+_BUBBLE = QColor(143, 220, 240, 40)
+_CODE_PANEL = QColor(13, 14, 40, 215)
 
 
 class ConversationView(QTextBrowser):
@@ -31,43 +36,68 @@ class ConversationView(QTextBrowser):
         super().__init__(parent)
         self.setReadOnly(True)
         self.setOpenLinks(False)
+        self.document().setDocumentMargin(8)  # room for the bubble of the first question
         self.setOpenExternalLinks(False)
         self._has_content = False
         self._assistant_open = False
         self._answer = ""
         self._answer_start = 0
-        self._hint = ""
+        self._question_start = 0
+        self._start: StartView | None = None
 
-    def set_hint(self, text: str) -> None:
-        """What to show while nothing was said yet. (Qt's placeholder draws one line only.)"""
-        self._hint = text
-        self.viewport().update()
+    def set_start(self, start: StartView) -> None:
+        """What to show while nothing was said yet."""
+        self._start = start
+        start.setParent(self)
+        start.setGeometry(self.viewport().geometry())
+        start.show()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        if self._start is not None:
+            self._start.setGeometry(self.viewport().geometry())
 
     def content_height(self) -> int:
         """Height that shows the whole conversation without scrolling."""
-        return round(self.document().size().height()) if self._has_content else self._hint_rect().height()
+        return round(self.document().size().height()) if self._has_content else 0
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         """The height the window gives it, instead of Qt's fixed 192 pixels."""
         return QSize(super().sizeHint().width(), self.minimumHeight())
 
-    def _hint_rect(self) -> QRect:
-        area = self.viewport().rect().adjusted(4, 6, -4, 0)
-        return self.fontMetrics().boundingRect(area, self._hint_flags(), self._hint)
-
-    def _hint_flags(self) -> int:
-        right_to_left = is_rtl_text(self._hint)
-        side = Qt.AlignmentFlag.AlignRight if right_to_left else Qt.AlignmentFlag.AlignLeft
-        direction = Qt.TextFlag.TextForceRightToLeft if right_to_left else Qt.TextFlag.TextForceLeftToRight
-        return (int(side | Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignAbsolute)
-                | int(Qt.TextFlag.TextWordWrap) | int(direction))
-
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
+        """Panels behind questions and code; the document's own backgrounds have no round corners."""
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.translate(0, -self.verticalScrollBar().value())
+        for area, color in self._panels():
+            painter.setBrush(color)
+            painter.drawRoundedRect(area, 11, 11)
+        painter.end()
         super().paintEvent(event)
-        if not self._has_content and self._hint:
-            painter = QPainter(self.viewport())
-            painter.setPen(QColor(MUTED))
-            painter.drawText(self.viewport().rect().adjusted(4, 6, -4, 0), self._hint_flags(), self._hint)
+
+    def _panels(self) -> list[tuple[QRectF, QColor]]:
+        found: list[tuple[QRectF, QColor]] = []
+        block, before = self.document().begin(), PLAIN
+        while block.isValid():
+            state = block.userState()
+            if state in (_QUESTION, CODE):
+                lines = block.layout().boundingRect().translated(block.layout().position())
+                if state == CODE:
+                    area = QRectF(2, lines.top() - 6, self.viewport().width() - 4, lines.height() + 12)
+                    if before == CODE:  # one panel for all lines
+                        area = found.pop()[0].united(area)
+                    found.append((area, _CODE_PANEL))
+                else:
+                    shown = [block.layout().lineAt(i).naturalTextRect() for i in range(block.layout().lineCount())]
+                    text = shown[0]
+                    for line in shown[1:]:
+                        text = text.united(line)
+                    text.translate(block.layout().position())
+                    found.append((text.adjusted(-12, -6, 12, 7), _BUBBLE))
+            before, block = state, block.next()
+        return found
 
     # ------------------------------------------------------------ messages
 
@@ -75,7 +105,10 @@ class ConversationView(QTextBrowser):
         """Append a complete message as a new paragraph."""
         self._assistant_open = False
         cursor = self._begin_block(text)
+        self._question_start = cursor.position()
         cursor.insertText(text, self._char_format(color))
+        if color == USER_COLOR:
+            self._mark_question(cursor)
         self._scroll_to_end()
 
     def append_assistant(self, chunk: str) -> None:
@@ -100,6 +133,8 @@ class ConversationView(QTextBrowser):
         self.clear()
         self._has_content = False
         self._assistant_open = False
+        if self._start is not None:
+            self._start.show()
 
     @property
     def assistant_open(self) -> bool:
@@ -120,7 +155,23 @@ class ConversationView(QTextBrowser):
         else:
             cursor.setBlockFormat(block)
             self._has_content = True
+            if self._start is not None:
+                self._start.hide()
         return cursor
+
+    def _mark_question(self, cursor: QTextCursor) -> None:
+        """Room for the bubble that ``paintEvent`` draws around every line of the question."""
+        cursor.setPosition(self._question_start)
+        while True:
+            block = cursor.blockFormat()
+            block.setLeftMargin(12)
+            block.setRightMargin(12)
+            block.setTopMargin(10)
+            block.setBottomMargin(16)
+            cursor.setBlockFormat(block)
+            cursor.block().setUserState(_QUESTION)
+            if not cursor.movePosition(QTextCursor.MoveOperation.NextBlock):
+                return
 
     @staticmethod
     def _block_format(text: str) -> QTextBlockFormat:
@@ -135,6 +186,7 @@ class ConversationView(QTextBrowser):
         fmt = QTextCharFormat()
         fmt.setForeground(QColor(color))
         if color == USER_COLOR:
+            fmt.setForeground(QColor(TEXT))
             fmt.setFontWeight(QFont.Weight.DemiBold)  # a question heads its answer
         return fmt
 

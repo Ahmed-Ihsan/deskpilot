@@ -744,3 +744,49 @@ def test_the_card_never_renders_markup_and_shows_characters_that_disguise_text(h
     assert preview.thought_label.textFormat() is Qt.TextFormat.PlainText
     assert preview.thought_label.text() == "<b>Safe</b>"
     assert "a<U+202E>b" in preview.action_label.text()
+
+
+# ---------------------------------------------------------------- the sky and the empty chat
+
+def test_an_empty_chat_offers_what_to_ask_and_goes_away_with_the_first_question(h):
+    from deskpilot.events import ChatCleared
+
+    h.popup.show()
+    assert h.popup.start.isVisible() and h.text() == ""
+    size = h.popup.size()
+    type_and_enter(h.popup, "why?")
+    assert not h.popup.start.isVisible() and h.popup.size() == size
+    h.publish(ChatCleared())
+    assert h.popup.start.isVisible()
+
+
+def test_the_choices_of_an_empty_chat_are_the_modes_of_the_header(h):
+    h.popup.start.choices["documents"].click()
+    assert h.popup._with_documents and not h.popup._with_computer
+    h.popup.start.choices["computer"].click()
+    assert h.popup._with_computer and not h.popup._with_documents
+    h.popup.start.choices["screen"].click()
+    assert h.popup._about_screen
+
+
+def test_the_horizon_has_the_colour_of_the_state(h):
+    from deskpilot.ui.theme import AMBER, CYAN, GREEN
+
+    for state, color in ((AgentState.LISTENING, GREEN), (AgentState.AWAITING_APPROVAL, AMBER), (AgentState.IDLE, CYAN)):
+        h.publish(StateChanged(state))
+        assert h.popup._card.light.name() == color
+
+
+def test_the_fonts_that_come_with_the_window_are_used(h):
+    from PySide6.QtGui import QFontInfo
+
+    h.popup.show()
+    assert QFontInfo(h.popup.input.font()).family() == "IBM Plex Sans Arabic"
+    assert QFontInfo(h.popup.status_label.font()).family() == "El Messiri"
+
+
+def test_questions_and_code_get_their_panels(h):
+    h.popup.show()
+    type_and_enter(h.popup, "why?")
+    h.publish(AnswerChunk("Do this:\n```\na\nb\n```\nDone."))
+    assert len(h.popup.conversation._panels()) == 2  # the question, and one for both lines of code
