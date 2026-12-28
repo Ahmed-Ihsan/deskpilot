@@ -255,3 +255,10 @@ def test_restore_token_default_path_under_state_dir(
     xdg: Path,
 ) -> None:
     assert RestoreTokenStore().path == xdg / "state" / "deskpilot" / "restore_token"
+
+
+def test_a_config_that_is_not_utf8_is_a_config_error(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_bytes(b'[model]\nname = "\xff"\n')
+    with pytest.raises(ConfigError, match="invalid TOML"):
+        load_config(path)
