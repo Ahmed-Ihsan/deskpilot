@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deskpilot.core.system_status import AppUse, Disk, Gpu, SystemStatus
+from deskpilot.platform.process import end_process
 
 log = logging.getLogger(__name__)
 
@@ -221,9 +222,9 @@ async def _nvidia(query: str) -> list[list[str]]:
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), _NVIDIA_TIMEOUT_S)
     except TimeoutError:
-        proc.kill()
-        await proc.wait()
         return []
+    finally:
+        await end_process(proc)
     if proc.returncode != 0:
         return []
     return [[cell.strip() for cell in line.split(",")] for line in out.decode("utf-8", "replace").splitlines() if line.strip()]

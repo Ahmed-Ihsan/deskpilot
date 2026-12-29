@@ -28,6 +28,7 @@ from deskpilot.events import (
     AnswerChunk, AnswerDone, AudioIntent, ErrorEvent, EventBus, TaskFinished, TextIntent, TranscriptReady,
 )
 from deskpilot.models.gateway import OllamaGateway
+from deskpilot.platform.base import PlatformError
 from deskpilot.platform.gnome_wayland.capture import FileScreenSource
 from deskpilot.platform.gnome_wayland.portal import APP_ID
 
@@ -90,6 +91,14 @@ async def ask(cfg: Config, question: str, image: str | None, audio: str | None) 
     if not question and not audio:
         print("give a question or --audio", file=sys.stderr)
         return 2
+    screen = FileScreenSource(image) if image else None
+    try:
+        if screen:
+            await screen.start()
+        intent = AudioIntent(Path(audio).read_bytes()) if audio else TextIntent(question)
+    except (PlatformError, OSError) as exc:
+        print(f"cannot read the file: {exc}", file=sys.stderr)
+        return 1
     bus = EventBus()
     status = {"code": 0}
 
@@ -107,14 +116,10 @@ async def ask(cfg: Config, question: str, image: str | None, audio: str | None) 
             status["code"] = 1
 
     bus.subscribe(show)
-    screen = FileScreenSource(image) if image else None
-    if screen:
-        await screen.start()
     started = time.monotonic()
     async with make_gateway(cfg) as gateway:
         orch = Orchestrator(bus, gateway, make_policy(cfg), AuditLog(), screen=screen,
                             limits=make_limits(cfg))
-        intent = AudioIntent(Path(audio).read_bytes()) if audio else TextIntent(question)
         await orch.handle(intent)
         await orch.wait_idle()
     print(f"[{time.monotonic() - started:.2f}s]", file=sys.stderr)
@@ -124,8 +129,13 @@ async def ask(cfg: Config, question: str, image: str | None, audio: str | None) 
 async def plan(cfg: Config, goal: str, image: str) -> int:
     """One Observe→Plan step plus the policy verdict. Nothing is executed."""
     source = FileScreenSource(image)
-    await source.start()
-    frame = prepare_frame(await source.grab(), cfg.capture.max_side)
+    try:
+        await source.start()
+        raw = await source.grab()
+    except (PlatformError, OSError) as exc:
+        print(f"cannot read the file: {exc}", file=sys.stderr)
+        return 1
+    frame = prepare_frame(raw, cfg.capture.max_side)
     messages = build_agent_messages(goal, [], frame_to_png_b64(frame), frame.size, cfg.agent.history_steps)
     started = time.monotonic()
     try:

@@ -70,6 +70,7 @@ QPushButton#mic:pressed, QPushButton#mic[live="true"] {{ background: {GREEN}; }}
 
 QFrame#preview {{ background: {_rgba("#37352b", 0.92)}; border: 1px solid {_rgba(AMBER, 0.55)}; border-radius: 14px; }}
 QLabel#previewAction {{ font-weight: 600; font-size: 14px; }}
+QPlainTextEdit#previewText {{ background: {raised}; border: 1px solid {edge}; border-radius: 8px; }}
 QLabel#previewDecision {{ color: {MUTED}; }}
 QPushButton#approve {{ background: {AMBER}; color: {SLATE}; font-weight: 600; padding: 8px 16px; }}
 QPushButton#approve:hover {{ background: #ffd58a; }}

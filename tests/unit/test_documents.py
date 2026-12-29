@@ -1,7 +1,9 @@
 """The user's documents: reading files, finding passages, answering with sources, and the window."""
 
+import asyncio
 import json
 import stat
+import tracemalloc
 import zipfile
 from pathlib import Path
 
@@ -302,3 +304,75 @@ def test_sources_are_listed_under_the_answer(window):
     publish(window, AnswerSources((("B", "policy.pdf", 4), ("A", "notes.md", None))))
     text = window.conversation.toPlainText()
     assert "[B] policy.pdf, page 4" in text and "notes.md" in text
+
+
+async def test_vectors_of_text_that_is_gone_are_deleted_from_the_disk(tmp_path):
+    from deskpilot.core.vectors import VectorStore
+
+    path = tmp_path / "a.txt"
+    database = tmp_path / "library" / "vectors.db"
+    h = make(model=FakeModel())
+    h.model.embedder = lambda text: [1.0, 0.0]
+    h.orch._read_document = read_document
+    h.orch._library = Library(tmp_path / "library", VectorStore(database))
+    for text in ("The old secret text.", "The new text."):
+        path.write_text(text)
+        await h.orch.handle(AddDocumentsIntent((str(path),)))
+        await asyncio.gather(*h.orch._adding)
+        await h.orch._studying
+    assert len(VectorStore(database)) == 1
+
+
+# ---------------------------------------------------------------- hostile and broken files
+
+def workbook(path, cells, shared=""):
+    m = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/workbook.xml", f'<workbook {m}><sheets><sheet name="a"/></sheets></workbook>')
+        z.writestr("xl/sharedStrings.xml", f"<sst {m}><si><t>{shared}</t></si></sst>")
+        z.writestr("xl/worksheets/sheet1.xml", f"<worksheet {m}><sheetData>{cells}</sheetData></worksheet>")
+    return path
+
+
+def test_a_small_workbook_cannot_fill_the_memory(tmp_path):
+    repeated = "".join(f'<row><c r="A{i}" t="s"><v>0</v></c></row>' for i in range(1, 2001))
+    wide = '<row><c r="ALL1"><v>1</v></c></row>' + '<row><c r="A1"><v>1</v></c></row>' * 11_000
+    for cells in (repeated, wide):
+        path = workbook(tmp_path / "b.xlsx", cells, shared="a" * 100_000)
+        tracemalloc.start()
+        try:
+            with pytest.raises(DocumentError, match="too much text"):
+                read_document(path)
+            assert tracemalloc.get_traced_memory()[1] < 100 * 1024**2
+        finally:
+            tracemalloc.stop()
+
+
+async def test_a_damaged_file_is_told_and_the_next_one_is_still_added(tmp_path):
+    damaged = workbook(tmp_path / "bad.xlsx", '<row><c r="A1" t="s"><v>7</v></c></row>')  # there is no text 7
+    good = tmp_path / "good.txt"
+    good.write_text("The office opens at nine.")
+    with pytest.raises(DocumentError, match="damaged"):
+        read_document(damaged)
+
+    def reader(path):
+        if path == damaged:
+            raise RecursionError
+        return read_document(path)
+
+    for read in (read_document, reader):
+        h = make(model=FakeModel())
+        h.orch._read_document = read
+        await h.orch.handle(AddDocumentsIntent((str(damaged), str(good))))
+        await asyncio.gather(*h.orch._adding)
+        assert [e.message.split(":")[0] for e in h.errors()] == ["bad.xlsx"]
+        assert [d.name for d in h.of(LibraryChanged)[-1].documents] == ["good.txt"]
+
+
+def test_only_ssh_keys_are_refused_not_every_name_that_starts_with_id(tmp_path):
+    for name in ("id_rsa", "id_ed25519", "id_ed25519.pub", "id_work"):
+        (tmp_path / name).write_text("some text")
+        with pytest.raises(DocumentError, match="secrets"):
+            read_document(tmp_path / name)
+    (tmp_path / "id_card.txt").write_text("some text")
+    assert read_document(tmp_path / "id_card.txt").pages == ("some text",)

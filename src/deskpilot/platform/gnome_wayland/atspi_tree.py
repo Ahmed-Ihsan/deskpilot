@@ -28,6 +28,7 @@ from deskpilot.platform.base import (
     WindowNode,
     WindowText,
 )
+from deskpilot.platform.process import end_process
 
 log = logging.getLogger(__name__)
 
@@ -386,9 +387,9 @@ class AtspiUiTree(UiTree):
         try:
             stdout, stderr = await asyncio.wait_for(proc.communicate(payload), self._timeout)
         except asyncio.TimeoutError:
-            proc.kill()
-            await proc.wait()
             raise PlatformError("AT-SPI helper timed out") from None
+        finally:
+            await end_process(proc)
         return parse_reply(stdout, stderr, proc.returncode)
 
 

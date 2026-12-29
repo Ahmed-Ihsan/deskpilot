@@ -25,6 +25,7 @@ from typing import Any
 from deskpilot.core.coords import (
     frame_to_png_b64,
     frames_differ,
+    image_hash,
     image_to_logical,
     point_preview,
     prepare_frame,
@@ -118,6 +119,7 @@ from deskpilot.events import (
     WatchComputerIntent,
 )
 from deskpilot.platform.base import (
+    OWN_WINDOW_APPS,
     Frame,
     InputSink,
     PermissionDenied,
@@ -625,9 +627,11 @@ class Orchestrator:
         self._publish(AnswerDone(answer))
         self._gain_feather()
         note = None
-        if self._memory is not None and screen is not None:
+        private = self._session.holds_private
+        if self._memory is not None and screen is not None and not private:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
-        self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note)
+        self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note,
+                               private=private)
 
     # ---------------------------------------------------- documents
 
@@ -644,7 +648,12 @@ class Orchestrator:
                 self._library.add(await asyncio.to_thread(self._read_document, Path(path)))
             except DocumentError as exc:
                 self._publish(ErrorEvent("other", str(exc)))
-        await asyncio.to_thread(self._library.tidy)
+            except Exception:  # noqa: BLE001 - one file must not stop the others
+                log.exception("reading %s failed", path)
+                self._publish(ErrorEvent("other", f"{Path(path).name}: could not be read / تعذرت قراءته"))
+        # Splitting the documents is slow, so it gets a thread. The database only works in this one.
+        await asyncio.to_thread(lambda: self._library.index)
+        self._library.tidy()
         self.publish_library()
         self.study_documents()
 
@@ -871,7 +880,8 @@ class Orchestrator:
                 capture.frame, capture.text, capture.app, capture.title, self._clock())
             self._last_window = (screen.app, screen.title)
             self._publish(ScreenContext(_screen_ref(screen)))
-        history = self._session.history[-self._limits.history_steps:] if self._limits.history_steps > 0 else []
+        recent = self._session.history[-self._limits.history_steps:] if self._limits.history_steps > 0 else []
+        history = [exchange for exchange in recent if not exchange.private]
         with_screen = await self._agree_to_share(target, screen, history)
         if with_screen is None:
             self._finish("rejected", "Nothing was sent / لم يُرسل شيء")
@@ -927,7 +937,7 @@ class Orchestrator:
         Returns whether the screenshot goes along, or None when the user refused. Edits are asked
         about every time.
         """
-        window_key = f"window:{content_hash(screen.text) or f'image:{id(screen.frame)}'}" if screen else "no window"
+        window_key = f"window:{content_hash(screen.text) or image_hash(screen.frame)}" if screen else "no window"
         keys = [window_key, f"folder:{target.folder}", *map(_exchange_key, history)]
         if not target.allow_edits and all((target.kind, key) in self._shared for key in keys):
             return self._shared[target.kind, window_key]
@@ -941,8 +951,9 @@ class Orchestrator:
             folder=target.folder,
             edits=target.allow_edits,
             can_attach_screen=screen is not None,
-            # Without text, as in a browser, the screenshot is all the agent could go by.
-            attach_screen=screen is not None and not has_text,
+            # Without text the screenshot is all the agent could go by. It is not suggested for an
+            # unknown window: that can be a password manager that does not say its name.
+            attach_screen=screen is not None and not has_text and bool(screen.app),
         ))
         if not await self._await_approval():
             return None
@@ -1122,6 +1133,7 @@ class Orchestrator:
             window_title=window.title if window else None,
             window_app=window.app if window else None,
             element=element,
+            app_id=self._app_id(step),
         )
         screen_xy = self._screen_xy(frame, step)
         target = _describe_target(step, element)
@@ -1133,11 +1145,20 @@ class Orchestrator:
         )
         return verdict
 
+    def _app_id(self, step: Step) -> str | None:
+        if step.action.type != "open_app" or self._input is None:
+            return None
+        return self._input.app_id(step.action.app or "")
+
     async def _active_window(self) -> WindowInfo | None:
+        """The window an action would reach. The popup hides first, so then it is the one behind it."""
         if self._windows is None:
             return None
         try:
-            return await self._windows.active_window()
+            window = await self._windows.active_window()
+            if window is not None and window.app.lower() in OWN_WINDOW_APPS and self._window_hint:
+                return WindowInfo(self._window_hint, self._window_title_hint or "")
+            return window
         except Exception:  # noqa: BLE001 - unknown window, the other rules still apply
             log.exception("could not read the active window")
             return None

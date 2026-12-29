@@ -8,6 +8,7 @@ owns the conversion between the two.
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import math
 from collections.abc import Sequence
@@ -69,6 +70,13 @@ def frame_to_png_b64(frame: Frame) -> str:
         frame.image.save(buffer, format="PNG")
         frame.png_b64 = base64.b64encode(buffer.getvalue()).decode("ascii")
     return frame.png_b64
+
+
+def image_hash(frame: Frame) -> str:
+    """Identifies the picture itself. ``id(frame)`` does not: Python uses it again for later frames."""
+    digest = hashlib.sha256(repr(frame.image.size).encode())
+    digest.update(frame.image.tobytes())
+    return f"image:{digest.hexdigest()}"
 
 
 def thumbnail_png(frame: Frame, size: tuple[int, int] = (160, 100)) -> bytes:

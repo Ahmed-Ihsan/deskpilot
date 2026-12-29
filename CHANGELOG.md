@@ -58,9 +58,25 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- Damaged Office files are reported and no longer stop the files after them.
+- Files such as `id_card.pdf` can be added; only private SSH keys are refused.
+- Vectors of text that is gone are deleted from the disk too.
+- A screen session that failed to start can be started again without restarting the app.
+- A missing `--image` or `--audio` file and a config file that is not UTF-8 give a message instead of a traceback.
 - Preloading the model on opening the popup had no effect: the first question loaded it again (~5 s).
 - Switching windows while the popup is open no longer pairs the new screenshot with the text of the
   window the user left.
+
+### Security
+- Requests to Ollama ignore `HTTP_PROXY`, so screenshots cannot leave the computer through a proxy.
+- Answers about password managers and settings are not sent to outside agents as chat history, and are
+  not saved as notes about other windows.
+- Every different screenshot needs its own consent, and it is not pre-ticked for an unknown window.
+- The approval card shows all of a long text, never renders markup, and shows hidden characters as codes.
+- The safety policy looks at the application that really opens and at the window behind the popup, and knows more
+  spellings of dangerous commands. Enter after `set_text` asks for approval.
+- The kill switch ends helpers that are already running and releases the mouse button.
+- A small Excel file can no longer fill the memory. Pillow 13 or newer is required.
 
 ## [0.3.0-alpha.1] - 2026-12-21
 

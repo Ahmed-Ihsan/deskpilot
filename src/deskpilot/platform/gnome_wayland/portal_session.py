@@ -94,13 +94,15 @@ class RemoteDesktopSession:
                 self.tokens.clear()  # token may be stale; next start asks again
             raise
 
-        self.session_handle = handle
         new_token = started.get("restore_token")
         if new_token and self.tokens:
             self.tokens.save(new_token)  # first, so a later failure doesn't cost the approval
-        self.streams = [_parse_stream(node, props) for node, props in started.get("streams", [])]
-        if not self.streams:
+        streams = [_parse_stream(node, props) for node, props in started.get("streams", [])]
+        if not streams:
+            await self._close_handle(handle)
             raise PlatformError("the portal session has no screen stream")
+        # Only now: a session that counts as started is never opened again.
+        self.session_handle, self.streams = handle, streams
         log.info("portal session started: %s", self.streams)
 
     def stream(self, stream_id: int = 0) -> StreamInfo:
@@ -128,16 +130,7 @@ class RemoteDesktopSession:
 
     async def close(self) -> None:
         if self.session_handle:
-            try:
-                bus = await self.conn.connect()
-                from dbus_fast import Message
-
-                await bus.call(Message(
-                    destination="org.freedesktop.portal.Desktop", path=self.session_handle,
-                    interface="org.freedesktop.portal.Session", member="Close",
-                ))
-            except Exception:  # noqa: BLE001
-                log.debug("session close failed", exc_info=True)
+            await self._close_handle(self.session_handle)
             self.session_handle = None
         if self._pw_fd is not None:
             try:
@@ -145,6 +138,18 @@ class RemoteDesktopSession:
             except OSError:
                 pass
             self._pw_fd = None
+
+    async def _close_handle(self, handle: str) -> None:
+        try:
+            bus = await self.conn.connect()
+            from dbus_fast import Message
+
+            await bus.call(Message(
+                destination="org.freedesktop.portal.Desktop", path=handle,
+                interface="org.freedesktop.portal.Session", member="Close",
+            ))
+        except Exception:  # noqa: BLE001
+            log.debug("session close failed", exc_info=True)
 
 
 async def screen_locked(conn: PortalConnection) -> bool:

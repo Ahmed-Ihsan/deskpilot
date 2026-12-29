@@ -17,6 +17,7 @@ from PIL import Image
 
 from deskpilot.platform.base import PlatformError, RawFrame, ScreenSource
 from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
+from deskpilot.platform.process import end_process
 
 log = logging.getLogger(__name__)
 
@@ -65,9 +66,9 @@ class PortalScreenSource(ScreenSource):
         try:
             out, err = await asyncio.wait_for(proc.communicate(), self.timeout_s)
         except TimeoutError as exc:
-            proc.kill()
-            await proc.wait()
             raise PlatformError("screen capture timed out (no frame from PipeWire)") from exc
+        finally:
+            await end_process(proc)
         if proc.returncode != 0 or not out:
             raise PlatformError(f"screen capture failed: {err.decode(errors='replace').strip()[:300]}")
         image = Image.open(io.BytesIO(out))

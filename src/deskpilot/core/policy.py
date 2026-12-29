@@ -42,12 +42,14 @@ def normalize_combo(combo: str) -> str:
 
 _DANGEROUS_SHELL = re.compile(
     r"\bsudo\b"
-    r"|\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r"
+    r"|\b(?:pkexec|doas)\b|\bsu\s+(?:-|root\b)"
+    # rm with both flags, however they are written: -rf, -r -f, --recursive --force
+    r"|\brm\b(?=[^\n;|&]*\s(?:-[a-z]*r|--recursive))(?=[^\n;|&]*\s(?:-[a-z]*f|--force))"
     r"|\bmkfs"
     r"|\bdd\s+if="
     r"|chmod\s+-R\s+777\s+/"
     r"|:\(\)\s*\{"
-    r"|(curl|wget)[^|]*\|\s*(ba|z)?sh"
+    r"|(curl|wget)[^|]*\|\s*(?:(ba|z|da|k|fi)?sh|python[\d.]*|perl|ruby|node)\b"
     r"|>\s*/dev/sd",
     re.IGNORECASE,
 )
@@ -62,6 +64,7 @@ _BLOCKED_APP_TERMS: tuple[str, ...] = (
     "passwords",
     "polkit",
     "gnome-disks",
+    "diskutility",
     "firewall",
 )
 #: Application names (AT-SPI) of settings and security apps: no input while they are focused.
@@ -124,8 +127,12 @@ class SafetyPolicy:
         window_title: str | None = None,
         window_app: str | None = None,
         element: UiElement | None = None,
+        app_id: str | None = None,
     ) -> Verdict:
-        """``element`` is the UI-list element a press/set_text step names (None if unknown)."""
+        """``element`` is the UI-list element a press/set_text step names (None if unknown).
+
+        ``app_id`` is the application an open_app step really starts: its name can be localized.
+        """
         action = step.action
         kind = action.type
 
@@ -134,7 +141,7 @@ class SafetyPolicy:
             return invalid
 
         denied = (
-            self._check_deny(action, target_text, window_title)
+            self._check_deny(action, target_text, window_title, app_id)
             or _check_window(action, window_app)
             or _check_element(action, element, window_title)
         )
@@ -163,7 +170,9 @@ class SafetyPolicy:
     # -- rule groups
 
     @staticmethod
-    def _check_deny(action: Action, target_text: str | None, window_title: str | None) -> Verdict | None:
+    def _check_deny(
+        action: Action, target_text: str | None, window_title: str | None, app_id: str | None
+    ) -> Verdict | None:
         if action.type == "type":
             text = action.text or ""
             if _DANGEROUS_SHELL.search(text):
@@ -172,7 +181,7 @@ class SafetyPolicy:
             if _PASSWORD_CONTEXT.search(context):
                 return Verdict(Decision.DENY, "typing into a password field; the user must enter it themselves")
         if action.type == "open_app":
-            app = (action.app or "").lower()
+            app = f"{action.app or ''} {app_id or ''}".lower()
             if any(term in app for term in _BLOCKED_APP_TERMS):
                 return Verdict(
                     Decision.DENY,
@@ -185,7 +194,7 @@ class SafetyPolicy:
     ) -> Verdict | None:
         if action.type == "key":
             combo = normalize_combo(action.keys or "")
-            if combo in _SUBMIT_KEYS and last_action is not None and last_action.type == "type":
+            if combo in _SUBMIT_KEYS and last_action is not None and last_action.type in ("type", "set_text"):
                 return Verdict(Decision.CONFIRM, "submits typed text")
             if combo in _DESTRUCTIVE_KEYS:
                 return Verdict(Decision.CONFIRM, f"destructive shortcut {combo}")

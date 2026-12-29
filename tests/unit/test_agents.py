@@ -10,12 +10,14 @@ import time
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from test_orchestrator import FakeModel, make
 
 from deskpilot.agents import CliAgents
 from deskpilot.agents.commands import ClaudeCode, OpenCode
 from deskpilot.config import ConfigError, load_config
 from deskpilot.core.ports import AgentActivity, AgentError, AgentRequest, AgentText
+from deskpilot.core.window_memory import WindowMemory
 from deskpilot.events import (
     AgentStatus,
     AgentTarget,
@@ -28,7 +30,7 @@ from deskpilot.events import (
     TaskFinished,
     TextIntent,
 )
-from deskpilot.platform.base import FakeUiTree, WindowNode, WindowText
+from deskpilot.platform.base import FakeScreenSource, FakeUiTree, WindowNode, WindowText
 
 HAIKU = AgentTarget("claude", "haiku")
 GLM = AgentTarget("opencode", "zai-coding-plan/glm-5.3-flash")
@@ -288,7 +290,8 @@ async def test_edits_are_confirmed_every_time():
 
 
 async def test_screenshot_goes_only_when_ticked_and_is_suggested_without_text():
-    h, agents, _ = desk(text="")
+    h, agents, ui = desk(text="")
+    ui.window_text = WindowText("firefox", "a page", ())
     await ask(h, "why?", attach=True)
     assert h.of(ShareProposed)[0].attach_screen and agents.requests[0].image_b64
     h, agents, _ = desk()
@@ -297,10 +300,53 @@ async def test_screenshot_goes_only_when_ticked_and_is_suggested_without_text():
     assert "code here" not in str(h.audit.records) and "shared" in str(h.audit.records)
 
 
+async def test_the_screenshot_of_an_unknown_window_is_offered_but_not_suggested():
+    h, _, _ = desk(text="")
+    await ask(h, "why?")
+    assert h.of(ShareProposed)[0].can_attach_screen and not h.of(ShareProposed)[0].attach_screen
+
+
+async def test_consent_is_for_one_picture_even_if_python_reuses_its_id(monkeypatch):
+    import deskpilot.core.orchestrator as orchestrator
+
+    monkeypatch.setattr(orchestrator, "id", lambda _: 1, raising=False)
+    h, _, _ = desk(text="")
+    for color in ("red", "blue"):
+        h.orch.attach_platform(FakeScreenSource([Image.new("RGB", (64, 40), color)]), None)
+        assert await ask(h, "what is this?") == 1
+    assert await ask(h, "and this?") == 0  # the same picture as before
+
+
 async def test_password_managers_are_never_shared():
     h, agents, _ = desk(app="org.keepassxc.KeePassXC")
     assert await ask(h, "why?") == 0
     assert agents.requests == [] and "is ever sent" in h.errors()[0].message
+
+
+async def test_answers_about_a_password_manager_stay_out_of_the_history():
+    h, agents, ui = desk(app="org.keepassxc.KeePassXC")
+    h.model.chunks = ["the password is hunter2"]
+    await h.run(TextIntent("what is it?"))  # answered locally
+    ui.window_text = WindowText("editor", "a.py", (WindowNode("text", text="code here"),))
+    await h.run(TextIntent("say it again"))  # the local model still knows it
+    assert await ask(h, "why?") == 1
+    assert "hunter2" not in agents.requests[0].prompt and h.of(ShareProposed)[0].earlier == 0
+    # What the agent answered itself came from nothing private, so a follow-up keeps it.
+    await ask(h, "and then?")
+    assert "Assistant: the answer" in agents.requests[1].prompt and "hunter2" not in agents.requests[1].prompt
+
+
+async def test_answers_about_a_password_manager_are_not_kept_as_notes():
+    h, _, ui = desk(app="org.keepassxc.KeePassXC")
+    h.orch._memory = WindowMemory()
+    h.model.chunks = ["the password is hunter2"]
+    await h.run(TextIntent("what is the password?"))
+    ui.window_text = WindowText("editor", "a.py", (WindowNode("text", text="code here"),))
+    await h.run(TextIntent("say the password again"))  # the local model still knows it
+    await h.orch.handle(NewChatIntent())
+    h.model.chunks = ["I do not know"]
+    await h.run(TextIntent("what was the password?"))
+    assert "hunter2" not in str(h.model.chat_messages[-1])
 
 
 async def test_agent_failures_and_stop():

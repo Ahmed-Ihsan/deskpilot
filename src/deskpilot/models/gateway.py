@@ -127,7 +127,8 @@ class OllamaGateway:
         self._voice_model = voice_model
         self._embed_model = embed_model
         self._capabilities: list[str] | None = None
-        self._client = httpx.AsyncClient(base_url=host, timeout=timeout_s, transport=transport)
+        # trust_env=False: with HTTP_PROXY set, screenshots would travel through the proxy (HLD S6).
+        self._client = httpx.AsyncClient(base_url=host, timeout=timeout_s, transport=transport, trust_env=False)
 
     # --- lifecycle -------------------------------------------------------
 

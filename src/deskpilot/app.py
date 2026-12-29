@@ -10,6 +10,7 @@ import sys
 import time
 
 from deskpilot.config import Config, RestoreTokenStore, state_dir
+from deskpilot.platform.base import OWN_WINDOW_APPS
 
 log = logging.getLogger(__name__)
 
@@ -201,7 +202,7 @@ class DeskPilotApp:
             if self.popup is not None and self.popup.isActiveWindow():
                 return  # the popup itself has focus: the user did not go anywhere
             self.orch.set_window_hint(None)
-        elif window.app.lower() not in ("deskpilot", "mutter-x11-frames"):
+        elif window.app.lower() not in OWN_WINDOW_APPS:
             self.orch.set_window_hint(window.app, window.title)
             log.info("window in front: %s", window.app)
 
