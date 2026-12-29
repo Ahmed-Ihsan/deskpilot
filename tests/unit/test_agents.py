@@ -17,6 +17,7 @@ from deskpilot.agents import CliAgents
 from deskpilot.agents.commands import ClaudeCode, OpenCode
 from deskpilot.config import ConfigError, load_config
 from deskpilot.core.ports import AgentActivity, AgentError, AgentRequest, AgentText
+from deskpilot.core.window_memory import WindowMemory
 from deskpilot.events import (
     AgentStatus,
     AgentTarget,
@@ -333,6 +334,19 @@ async def test_answers_about_a_password_manager_stay_out_of_the_history():
     # What the agent answered itself came from nothing private, so a follow-up keeps it.
     await ask(h, "and then?")
     assert "Assistant: the answer" in agents.requests[1].prompt and "hunter2" not in agents.requests[1].prompt
+
+
+async def test_answers_about_a_password_manager_are_not_kept_as_notes():
+    h, _, ui = desk(app="org.keepassxc.KeePassXC")
+    h.orch._memory = WindowMemory()
+    h.model.chunks = ["the password is hunter2"]
+    await h.run(TextIntent("what is the password?"))
+    ui.window_text = WindowText("editor", "a.py", (WindowNode("text", text="code here"),))
+    await h.run(TextIntent("say the password again"))  # the local model still knows it
+    await h.orch.handle(NewChatIntent())
+    h.model.chunks = ["I do not know"]
+    await h.run(TextIntent("what was the password?"))
+    assert "hunter2" not in str(h.model.chat_messages[-1])
 
 
 async def test_agent_failures_and_stop():
