@@ -7,7 +7,10 @@ from .companion import Companion
 from .companion_mind import Act, Mood
 from .conversation import ConversationView
 from .documents_panel import DocumentsPanel
+from .permission import PermissionBar
 from .screen_strip import ScreenStrip
+from .sky import SkyCard
+from .start_view import StartView
 from .system_panel import SystemPanel, phrase
 
 __all__ = [
@@ -19,7 +22,10 @@ __all__ = [
     "DocumentsPanel",
     "DragHeader",
     "Mood",
+    "PermissionBar",
     "ScreenStrip",
+    "SkyCard",
+    "StartView",
     "SystemPanel",
     "describe_action",
     "is_rtl_text",

@@ -10,6 +10,7 @@ import sys
 import time
 
 from deskpilot.config import Config, RestoreTokenStore, state_dir
+from deskpilot.platform import SYSTEM
 from deskpilot.platform.base import OWN_WINDOW_APPS
 
 log = logging.getLogger(__name__)
@@ -66,46 +67,40 @@ class DeskPilotApp:
         from deskpilot.events import ErrorEvent, EventBus
         from deskpilot.headless import agent_targets, make_agents, make_gateway, make_limits, make_memory, make_policy
         from deskpilot.ipc import AlreadyRunning, ControlServer
-        from deskpilot.platform.gnome_wayland.atspi_tree import AtspiUiTree
-        from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
-        from deskpilot.platform.gnome_wayland.portal import PortalConnection
-        from deskpilot.platform.linux_system import LinuxSystemMonitor
         from deskpilot.platform.read_documents import picture_of_page, read_document
-        from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
         from deskpilot.ui.place import WindowPlace
         from deskpilot.ui.popup import Popup
         from deskpilot.ui.strings import detect_language
 
         self.bus = EventBus()
         self.gateway = make_gateway(self.cfg)
-        self.conn = PortalConnection()
-        self.session = RemoteDesktopSession(self.conn, RestoreTokenStore())
         self.popup: Popup | None = None
-        self.windows = AtspiWindowSource() if AtspiWindowSource.available() else None
+        self._portal_lock = asyncio.Lock()
+        ui_tree, monitor = self._make_platform()
         self.orch = Orchestrator(
             self.bus, self.gateway, make_policy(self.cfg), AuditLog(),
             limits=make_limits(self.cfg),
             exclusion=lambda: self.popup.capture_exclusion() if self.popup else [],
             before_act=self._hide_popup,
             after_act=self._restore_popup,
-            ensure_platform=self._open_portal,
+            ensure_platform=self._open_portal if SYSTEM == "linux" else None,
             windows=self.windows,
             memory=make_memory(self.cfg),
             agents=make_agents(self.cfg),
             diary=DiaryStore(state_dir() / "suhail.json"),
-            system=LinuxSystemMonitor(),
+            system=monitor(),
             library=Library(state_dir() / "library",
                             VectorStore(state_dir() / "library" / "vectors.db", self.cfg.documents.embed_model)),
             read_document=read_document,
             picture_of_page=picture_of_page,
-            ui_tree=AtspiUiTree() if AtspiUiTree.available() else None,
+            ui_tree=ui_tree,
         )
-        self._portal_lock = asyncio.Lock()
         self.popup = Popup(self.bus, self._send_intent, PushToTalkRecorder(), agents=agent_targets(self.cfg),
                            language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
                            place=WindowPlace(state_dir() / "window.json"),
-                           companion=self.cfg.ui.companion)
+                           companion=self.cfg.ui.companion, can_control=SYSTEM == "linux")
         self.popup.hide_requested.connect(self.toggle)
+        self.popup.screen_allowed.connect(self._allow_screen)
         self.orch.publish_library()
 
         control = ControlServer({"toggle": self.toggle, "stop": self.stop, "quit": self._quit.set})
@@ -117,10 +112,13 @@ class DeskPilotApp:
 
         await self._check_model(ErrorEvent)
         self.orch.study_documents()  # what an earlier run did not finish
-        self._spawn(self._start_platform(ErrorEvent))
+        if SYSTEM == "linux":
+            self._spawn(self._start_platform(ErrorEvent))
+        else:
+            self._start_desktop()
         self.toggle()
         if self.cfg.computer.alerts:
-            self._spawn(self._watch_computer(LinuxSystemMonitor()))
+            self._spawn(self._watch_computer(monitor()))
         try:
             await self._quit.wait()
         finally:
@@ -130,10 +128,86 @@ class DeskPilotApp:
                 task.cancel()
             await asyncio.gather(*self._tasks, return_exceptions=True)
             await control.close()
-            await self.session.close()
-            await self.conn.close()
+            if SYSTEM == "linux":
+                await self.session.close()
+                await self.conn.close()
             await self.gateway.aclose()
         return 0
+
+    def _make_platform(self):
+        """(source of window text, class that reads the computer's state) for this system."""
+        if SYSTEM == "linux":
+            from deskpilot.platform.gnome_wayland.atspi_tree import AtspiUiTree
+            from deskpilot.platform.gnome_wayland.portal import PortalConnection
+            from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
+            from deskpilot.platform.gnome_wayland.windows import AtspiWindowSource
+            from deskpilot.platform.linux_system import LinuxSystemMonitor
+
+            self.conn = PortalConnection()
+            self.session = RemoteDesktopSession(self.conn, RestoreTokenStore())
+            self.windows = AtspiWindowSource() if AtspiWindowSource.available() else None
+            return AtspiUiTree() if AtspiUiTree.available() else None, LinuxSystemMonitor
+        from deskpilot.platform.desktop import FrontAppText, front_app, screen_access
+        from deskpilot.platform.psutil_system import PsutilSystemMonitor
+
+        self.access = screen_access(state_dir())
+        self.windows = front_app()
+        return FrontAppText(), PsutilSystemMonitor
+
+    # ------------------------------------------------------------ macOS and Windows
+
+    def _start_desktop(self) -> None:
+        """See the screen if that is allowed already, else ask; and a menu, as there is no global shortcut."""
+        self._make_tray()
+        if self.access.granted():
+            self._see_screen()
+        else:
+            assert self.popup is not None
+            self.popup.ask_for_screen(True)
+
+    def _see_screen(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        from deskpilot.platform.desktop import DesktopScreen
+
+        def size() -> tuple[int, int]:
+            screen = QGuiApplication.primaryScreen()
+            return (screen.geometry().width(), screen.geometry().height()) if screen is not None else (0, 0)
+
+        self.orch.attach_platform(DesktopScreen(self.access, size), None)
+
+    def _allow_screen(self) -> None:
+        """The user pressed Allow."""
+        assert self.popup is not None
+        try:
+            self.access.request()
+        except OSError as exc:
+            log.warning("could not ask for the screen: %s", exc)
+        if self.access.granted():
+            self._see_screen()
+            self.popup.say_screen_is_ready()
+        else:
+            self.popup.ask_for_screen(True, waiting=True)
+
+    def _make_tray(self) -> None:
+        from PySide6.QtGui import QIcon
+        from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+
+        from deskpilot.ui.strings import detect_language, translator
+        from deskpilot.ui.theme import icon
+
+        assert self.popup is not None
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        t = translator(detect_language(self.cfg.ui.language))
+        picture = QIcon(self.popup.companion.grab()) if self.popup.companion is not None else icon("screen")
+        menu = QMenu(self.popup)
+        menu.addAction(t("tray_show")).triggered.connect(self.toggle)
+        menu.addAction(t("tray_quit")).triggered.connect(self._quit.set)
+        self._tray = QSystemTrayIcon(picture, self.popup)
+        self._tray.setToolTip("DeskPilot")
+        self._tray.setContextMenu(menu)
+        self._tray.show()
 
     # ------------------------------------------------------------ warnings
 
@@ -204,23 +278,34 @@ class DeskPilotApp:
             self.orch.set_window_hint(None)
         elif window.app.lower() not in OWN_WINDOW_APPS:
             self.orch.set_window_hint(window.app, window.title)
-            log.info("window in front: %s", window.app)
+            if self.popup is not None and self.popup.isVisible():  # not every switch of the day
+                log.info("window in front: %s", window.app)
 
     def _watch_windows(self, visible: bool) -> None:
-        """Follow window switches while the popup is open (and only then)."""
+        """Follow window switches: on GNOME while the popup is open, and only then.
+
+        On macOS and Windows also while it is hidden. It is opened again from its own icon, and at
+        that moment the application the user was in can no longer be told.
+        """
         watcher = getattr(self, "_window_watch", None)
         if watcher is not None:
             watcher.cancel()
             self._window_watch = None
-        if not visible or getattr(self, "windows", None) is None:
+        if (not visible and SYSTEM == "linux") or getattr(self, "windows", None) is None:
             return
+        self._window_watch = asyncio.ensure_future(self._window_watcher().run())
+        self._tasks.add(self._window_watch)
+        self._window_watch.add_done_callback(self._tasks.discard)
+
+    def _window_watcher(self):
+        if SYSTEM != "linux":
+            from deskpilot.platform.desktop import FrontAppWatcher
+
+            return FrontAppWatcher(self.windows, self._front_window_changed)
         from deskpilot.platform.gnome_wayland.atspi_tree import SKIP_APPS
         from deskpilot.platform.gnome_wayland.windows import FrontWindowWatcher
 
-        self._window_watch = asyncio.ensure_future(
-            FrontWindowWatcher(self._front_window_changed, SKIP_APPS).run())
-        self._tasks.add(self._window_watch)
-        self._window_watch.add_done_callback(self._tasks.discard)
+        return FrontWindowWatcher(self._front_window_changed, SKIP_APPS)
 
     #: A press held at least this long is push-to-talk; a shorter tap toggles listening.
     HOLD_SECONDS = 0.4
@@ -334,9 +419,12 @@ class DeskPilotApp:
                 await self.session.start()
             except PermissionDenied:
                 self.bus.publish(ErrorEvent(
-                    "portal_denied", "Screen/input permission refused: ask-only mode without screenshots."))
+                    "portal_denied", "Permission refused, so I answer without seeing the screen / "
+                    "رُفض الإذن، سأجيب من دون رؤية الشاشة"))
                 return
             except PlatformError as exc:
-                self.bus.publish(ErrorEvent("other", f"Screen capture unavailable: {exc}"))
+                log.warning("screen capture unavailable: %s", exc)
+                self.bus.publish(ErrorEvent("other", "I cannot see the screen on this computer, but I can answer other "
+                                                     "questions / لا يمكنني رؤية الشاشة على هذا الجهاز، لكن أجيب عن غيرها"))
                 return
             self.orch.attach_platform(PortalScreenSource(self.session), PortalInputSink(self.session))

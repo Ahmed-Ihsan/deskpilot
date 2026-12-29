@@ -58,7 +58,7 @@ class ScreenStrip(QWidget):
         self.note.setObjectName("screenNote")
         for label in (self.title, self.note):
             label.setTextFormat(Qt.TextFormat.PlainText)  # window titles are untrusted
-        self._earlier = [_Thumbnail(_EARLIER, "#5d7182") for _ in range(slots)]
+        self._earlier = [_Thumbnail(_EARLIER, "#7a78b0") for _ in range(slots)]
 
         words = QVBoxLayout()
         words.setSpacing(2)
@@ -67,8 +67,10 @@ class ScreenStrip(QWidget):
         words.addWidget(self.note)
         words.addStretch(1)
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(8, 7, 10, 7)
         row.setSpacing(10)
+        self.setObjectName("panel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         row.addWidget(self._current)
         row.addLayout(words, 1)
         for thumbnail in self._earlier:

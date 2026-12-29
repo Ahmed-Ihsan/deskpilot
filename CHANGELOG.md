@@ -8,6 +8,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- macOS and Windows: DeskPilot asks for permission to see the screen, then answers about it. The gauges read the computer
+  there too, and an icon in the menu bar or tray shows, hides and quits it. Controlling the desktop, exact window text
+  and global shortcuts stay on GNOME.
+- The window shows Suhail's sky: his wind tower and star over the dunes, with the horizon in the colour of the state. An empty
+  chat offers what to ask about, questions and code have panels, the strained gauge is the largest, files have a tile
+  with their kind, and approval cards are amber. The reasons on the card are in the window's language.
+  El Messiri and IBM Plex Sans Arabic come with the app (SIL Open Font License, `src/deskpilot/ui/fonts`).
 - New popup design: a semi-transparent window that can be dragged by its header and stays where it was
   left (double-click moves it back). It starts small and grows with the answer, shows a picture of the
   screens an answer uses, formats bold, code and lists, and speaks one language, English or Arabic
@@ -58,6 +65,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- Errors in the window are sentences for people, in its language, and are told once. Technical details go to the log.
 - Damaged Office files are reported and no longer stop the files after them.
 - Files such as `id_card.pdf` can be added; only private SSH keys are refused.
 - Vectors of text that is gone are deleted from the disk too.
@@ -71,6 +79,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Requests to Ollama ignore `HTTP_PROXY`, so screenshots cannot leave the computer through a proxy.
 - Answers about password managers and settings are not sent to outside agents as chat history, and are
   not saved as notes about other windows.
+- macOS and Windows: DeskPilot keeps track of the application in front also while its window is hidden, so
+  opening it from its icon does not leave the name of an earlier application in place of a password manager.
+  The name is kept in memory only.
 - Every different screenshot needs its own consent, and it is not pre-ticked for an unknown window.
 - The approval card shows all of a long text, never renders markup, and shows hidden characters as codes.
 - The safety policy looks at the application that really opens and at the window behind the popup, and knows more

@@ -16,6 +16,7 @@ import shutil
 from PIL import Image
 
 from deskpilot.platform.base import PlatformError, RawFrame, ScreenSource
+from deskpilot.platform.files import FileScreenSource  # noqa: F401 - used from here by the benchmark
 from deskpilot.platform.gnome_wayland.portal_session import RemoteDesktopSession
 from deskpilot.platform.process import end_process
 
@@ -78,19 +79,3 @@ class PortalScreenSource(ScreenSource):
 
     async def close(self) -> None:
         await self.session.close()
-
-
-class FileScreenSource(ScreenSource):
-    """A fixed screenshot from disk (headless CLI ``--image``)."""
-
-    def __init__(self, path: str) -> None:
-        self.path = path
-
-    async def start(self) -> None:
-        if not os.path.exists(self.path):
-            raise PlatformError(f"image not found: {self.path}")
-
-    async def grab(self) -> RawFrame:
-        image = Image.open(self.path)
-        image.load()
-        return RawFrame(image=image, logical_size=image.size)

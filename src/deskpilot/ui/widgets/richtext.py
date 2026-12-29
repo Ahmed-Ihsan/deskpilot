@@ -20,6 +20,8 @@ _BULLET = re.compile(r"^(\s*)(?:[-*•]\s+|(\d+)[.)]\s+)(.*)$")
 _HEADING = re.compile(r"^#{1,6}\s+(.*)$")
 #: A source mark like [B] on a line of its own belongs to the sentence before it.
 _LONE_CITATION = re.compile(r"(?<=\S)\s*\n\s*(?=(?:\[[A-Z]\d?\][\s,.،]*)+(?:\n|$))")
+#: ``userState`` of a block: ordinary text, or a line of code (its panel is drawn by the view).
+PLAIN, CODE = -1, 1
 _CODE_BACKGROUND = QColor(255, 255, 255, 28)
 _INDENT = 16
 
@@ -27,26 +29,32 @@ _INDENT = 16
 def insert_markdown(cursor: QTextCursor, text: str, first_block: QTextBlockFormat) -> None:
     """Insert ``text`` at ``cursor``, whose current block takes ``first_block`` for its first line."""
     text = _LONE_CITATION.sub(" ", text)
-    in_code, started = False, False
+    in_code, started, code_before, after_code = False, False, False, False
     for line in text.strip("\n").split("\n"):
         if line.lstrip().startswith("```"):
-            in_code = not in_code
+            in_code, code_before = not in_code, False
+            after_code = not in_code
             continue
         block = QTextBlockFormat(first_block)
         plain = QTextCharFormat()
         plain.setForeground(QColor(TEXT))
         if in_code:
             block.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-            block.setBackground(_CODE_BACKGROUND)
-            block.setTopMargin(0)
+            block.setLeftMargin(12)
+            block.setRightMargin(12)
+            block.setTopMargin(0 if code_before else 10)
             block.setBottomMargin(0)
-            _start(cursor, block, started)
+            _start(cursor, block, started, CODE)
+            code_before = True
             cursor.insertText(line or " ", _code(plain, background=False))
             started = True
             continue
         if not line.strip():
             continue  # paragraphs are kept apart by their margin
         depth = 0
+        if after_code:
+            block.setTopMargin(14)
+            after_code = False
         if heading := _HEADING.match(line):
             line = heading[1].replace("**", "")
             plain.setFontWeight(QFont.Weight.Bold)
@@ -68,11 +76,12 @@ def insert_markdown(cursor: QTextCursor, text: str, first_block: QTextBlockForma
         started = True
 
 
-def _start(cursor: QTextCursor, block: QTextBlockFormat, started: bool) -> None:
+def _start(cursor: QTextCursor, block: QTextBlockFormat, started: bool, state: int = PLAIN) -> None:
     if started:
         cursor.insertBlock(block)
     else:
         cursor.setBlockFormat(block)
+    cursor.block().setUserState(state)
 
 
 def _insert_inline(cursor: QTextCursor, line: str, plain: QTextCharFormat) -> None:

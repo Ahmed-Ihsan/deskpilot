@@ -16,14 +16,13 @@ from typing import Any
 from dbus_fast import BusType, Message, MessageType, Variant
 from dbus_fast.aio import MessageBus
 
-from deskpilot.platform.base import PermissionDenied, PlatformError
+from deskpilot.platform.base import APP_ID, PermissionDenied, PlatformError
 
 log = logging.getLogger(__name__)
 
 PORTAL_BUS = "org.freedesktop.portal.Desktop"
 PORTAL_PATH = "/org/freedesktop/portal/desktop"
 REQUEST_IFACE = "org.freedesktop.portal.Request"
-APP_ID = "io.github.deskpilot"
 
 #: Response codes from org.freedesktop.portal.Request::Response
 _RESPONSE_OK, _RESPONSE_CANCELLED = 0, 1

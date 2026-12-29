@@ -4,6 +4,17 @@ A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voi
 
 **Status:** MVP (HLD phases P1 + P2) built; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) for what is verified. Current version: see [`VERSION`](VERSION).
 
+## Systems
+
+| | Linux (GNOME/Wayland) | macOS | Windows |
+|---|---|---|---|
+| Questions about the screen, after permission | yes | yes, new | yes, new and not tried on a real PC yet |
+| Exact text of the window | yes | no, the picture only | no, the picture only |
+| Voice, documents, Suhail, gauges | yes | yes, without the graphics card | yes, without the graphics card |
+| Agent mode and global shortcuts | yes | no | no |
+
+On macOS the permission is *Screen & System Audio Recording* in System Settings; it counts after a restart of DeskPilot.
+
 ## Quick start
 
 ```bash

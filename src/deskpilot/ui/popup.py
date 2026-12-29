@@ -67,17 +67,18 @@ from deskpilot.events import (
 )
 from deskpilot.platform.base import Rect
 from deskpilot.ui.place import WindowPlace, keep_inside
-from deskpilot.ui.strings import Language, one_language, translator
+from deskpilot.ui.strings import Language, error_words, one_language, translator
 from deskpilot.ui.theme import (
     AMBER,
     CYAN,
     FONT_FAMILIES,
     GREEN,
+    INK,
     MUTED,
     RED,
-    SLATE,
     TEXT,
     icon,
+    load_fonts,
     stylesheet,
 )
 from deskpilot.ui.widgets import (
@@ -89,7 +90,10 @@ from deskpilot.ui.widgets import (
     DocumentsPanel,
     DragHeader,
     Mood,
+    PermissionBar,
     ScreenStrip,
+    SkyCard,
+    StartView,
     SystemPanel,
     describe_action,
     phrase,
@@ -106,8 +110,8 @@ log = logging.getLogger(__name__)
 
 POPUP_WIDTH = 520
 #: The window starts small and grows with the answer up to a limit; then the text scrolls.
-POPUP_HEIGHT = 290
-_CONVERSATION_MIN, _CONVERSATION_MAX = 110, 380
+POPUP_HEIGHT = 340
+_CONVERSATION_MIN, _CONVERSATION_MAX = 156, 380
 TOP_MARGIN = 40
 
 #: Colour of the running light in each state (None: nothing is running).
@@ -154,6 +158,8 @@ class Popup(QWidget):
     _event_received = Signal(object)
     #: the hide button; whoever shows the popup also hides it
     hide_requested = Signal()
+    #: the user allows a look at the screen
+    screen_allowed = Signal()
 
     def __init__(
         self,
@@ -166,9 +172,12 @@ class Popup(QWidget):
         opacity: float = 0.82,
         place: WindowPlace | None = None,
         companion: bool = False,
+        can_control: bool = True,
     ) -> None:
         super().__init__(parent)
         self._language = language
+        self._can_control = can_control
+        self._told = ""  # the last error, which the end of the task repeats
         self._t = translator(language)
         self._place = place or WindowPlace()
         self._send_intent = send_intent
@@ -197,18 +206,21 @@ class Popup(QWidget):
             | Qt.WindowType.FramelessWindowHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        # macOS hides tool windows of a program that is not in front; this one has to stay.
+        self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
         self.setFixedWidth(POPUP_WIDTH)
         self.setMinimumHeight(self._minimum_height)
         self.resize(POPUP_WIDTH, self._minimum_height)
         self._hidden_for_action = False
+        load_fonts()
         font = QFont(self.font())
         font.setFamilies(FONT_FAMILIES)
         self.setFont(font)
         self.setLayoutDirection(
             Qt.LayoutDirection.RightToLeft if language == "ar" else Qt.LayoutDirection.LeftToRight)
-        self.setStyleSheet(stylesheet(opacity))
+        self.setStyleSheet(stylesheet())
 
-        self._build_ui(agents)
+        self._build_ui(agents, opacity)
         self._wire_signals()
         self._init_mic()
         self._apply_state(AgentState.IDLE)
@@ -222,8 +234,8 @@ class Popup(QWidget):
 
     # ------------------------------------------------------------ construction
 
-    def _build_ui(self, agents: Sequence[AgentTarget]) -> None:
-        card = QFrame(self)
+    def _build_ui(self, agents: Sequence[AgentTarget], opacity: float) -> None:
+        card = SkyCard(self, opacity)
         card.setObjectName("card")
         self._card = card
         outer = QVBoxLayout(self)
@@ -237,6 +249,9 @@ class Popup(QWidget):
         layout.setSpacing(10)
         self._build_header(layout)
 
+        self.permission = PermissionBar(self._t)
+        self.permission.allowed.connect(self.screen_allowed)
+        layout.addWidget(self.permission)
         self.screens = ScreenStrip(self._t)
         layout.addWidget(self.screens)
         self.gauges = SystemPanel(self._t)
@@ -248,10 +263,13 @@ class Popup(QWidget):
         self.setAcceptDrops(True)
 
         self.conversation = ConversationView()
-        self.conversation.set_hint(self._t("empty"))
+        self.start = StartView(self._t)
+        self.start.chosen.connect(self._start_with)
+        self.conversation.set_start(self.start)
+        self.conversation.filled.connect(card.set_quiet)
         layout.addWidget(self.conversation, 1)
 
-        self.preview = ActionPreview(self._t)
+        self.preview = ActionPreview(self._t, language=self._language)
         self.approve_button = self.preview.approve_button
         self.reject_button = self.preview.reject_button
         layout.addWidget(self.preview)
@@ -320,7 +338,7 @@ class Popup(QWidget):
         self.input.installEventFilter(self)
         self.mic_button = self._icon_button("mic", "mic")
         self.mic_button.setObjectName("mic")
-        self.send_button = self._icon_button("send", "send", SLATE)
+        self.send_button = self._icon_button("send", "send", INK)
         self.send_button.setObjectName("send")
         self.stop_button = self._icon_button("stop", "stop", RED)
         self.stop_button.setObjectName("stop")
@@ -402,6 +420,17 @@ class Popup(QWidget):
                 group.addAction(self.documents_action)
         return menu
 
+    def _start_with(self, what: str) -> None:
+        """One of the choices of an empty chat."""
+        if what == "documents":
+            self._ask_documents(True)
+        elif what == "computer":
+            self._ask_about_computer(True)
+        elif self._with_suhail or self._with_computer or self._with_documents:
+            self._choose_agent(None)
+            self._fit_height()
+        self.input.setFocus()
+
     def _ask_documents(self, on: bool) -> None:
         """Ask the added documents, or go back to the screen."""
         if on is self._with_documents:
@@ -452,9 +481,11 @@ class Popup(QWidget):
     def _show_sources(self, sources) -> None:
         """Under the answer, so every letter in it can be looked up."""
         names = []
+        mark = "\u200f" if self._language == "ar" else ""
         for label, name, page in sources:
             where = self._t("source_page", name=name, n=page) if page else f"\u2068{name}\u2069"
-            names.append(f"[{label}] {where}")
+            # Without the mark, the Latin letter turns an Arabic entry around.
+            names.append(f"{mark}[{label}] {where}")
         self.conversation.add_line(self._t("sources", list="\u2069 | \u2068".join(names)), MUTED_COLOR)
         self._fit_height()
 
@@ -477,6 +508,18 @@ class Popup(QWidget):
             self._send_intent(WatchComputerIntent(True))
         self._fit_height()
         self.input.setFocus()
+
+    def ask_for_screen(self, ask: bool, waiting: bool = False) -> None:
+        """Show or remove the question for permission to see the screen."""
+        if waiting:
+            self.permission.show_waiting()
+        self.permission.setVisible(ask)
+        self._fit_height()
+
+    def say_screen_is_ready(self) -> None:
+        self.ask_for_screen(False)
+        self.conversation.add_line(self._t("see_ready"), OK_COLOR)
+        self._fit_height()
 
     def show_computer(self) -> None:
         self._ask_about_computer(True)
@@ -538,7 +581,7 @@ class Popup(QWidget):
         self._restyle(self.agent_button, "outside", outside)
         if outside:
             self.mode_button.setChecked(False)  # desktop control stays local
-        self.mode_button.setVisible(not outside)
+        self.mode_button.setVisible(not outside and self._can_control)
         self.folder_button.setVisible(outside)
         self._set_folder(self._folder)
 
@@ -784,15 +827,19 @@ class Popup(QWidget):
             self._disable_mic(str(exc))
             return
         self._recording = True
-        self._restyle(self.mic_button, "live", True)
+        self._show_live(True)
         self._apply_state(AgentState.LISTENING)
         self._send_intent(PrepareIntent(voice=True, screen=self.mode == "ask" and self._about_screen))
+
+    def _show_live(self, on: bool) -> None:
+        self._restyle(self.mic_button, "live", on)
+        self.mic_button.setIcon(icon("mic", INK if on else TEXT))
 
     def _mic_released(self) -> None:
         if self._recorder is None or not self._recording:
             return
         self._recording = False
-        self._restyle(self.mic_button, "live", False)
+        self._show_live(False)
         self._apply_state(self._state)
         try:
             wav = self._recorder.stop()
@@ -808,7 +855,7 @@ class Popup(QWidget):
         if self._recorder is None or not self._recording:
             return
         self._recording = False
-        self._restyle(self.mic_button, "live", False)
+        self._show_live(False)
         self._apply_state(self._state)
         try:
             self._recorder.cancel()
@@ -893,13 +940,15 @@ class Popup(QWidget):
                     self.conversation.add_line(f"✗ {desc}{suffix}", ERROR_COLOR)
             case TaskFinished(reason=reason, summary=summary):
                 color = MUTED_COLOR if reason == "done" else WARN_COLOR
-                if summary:
+                if summary and summary != self._told:
                     self.conversation.add_line(one_language(summary, self._language), color)
+                self._told = ""
                 self.preview.hide()
                 self._fit_height()
-            case ErrorEvent(message=message):
+            case ErrorEvent(kind=kind, message=message):
                 self._react(Act.SAD)
-                self.conversation.add_line(one_language(message, self._language), ERROR_COLOR)
+                self._told = message
+                self.conversation.add_line(error_words(kind, message, self._language), ERROR_COLOR)
                 self._fit_height()
 
     def _apply_state(self, state: AgentState) -> None:
@@ -907,6 +956,7 @@ class Popup(QWidget):
         self.status_label.setText(self._t(state.value))
         self.status_label.setStyleSheet(f"color: {color or TEXT};")
         self.activity.show_activity(color)
+        self._card.set_light(color)
         if self.companion is not None:
             self.companion.set_mood(_MOOD[state], color)
             listening = state is AgentState.LISTENING

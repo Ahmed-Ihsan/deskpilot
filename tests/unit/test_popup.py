@@ -209,8 +209,24 @@ def test_task_finished_hides_preview_and_summarises(h):
 
 
 def test_error_event_shown(h):
-    h.publish(ErrorEvent("ollama_down", "cannot connect"))
+    h.publish(ErrorEvent("other", "cannot connect"))
     assert "cannot connect" in h.text()
+
+
+def test_errors_are_words_for_people_and_told_once():
+    bus = EventBus()
+    popup = Popup(bus, [].append, FakeRecorder(), language="ar")
+    raw = "Ollama is not running at http://127.0.0.1:11434"
+    both = "Agent mode needs permission / يحتاج إذناً"
+    for event in (ErrorEvent("ollama_down", raw), TaskFinished("error", raw),
+                  ErrorEvent("model_missing", "Model 'x' not found. Run: ollama pull x"),
+                  ErrorEvent("portal_denied", both), TaskFinished("error", both),
+                  TaskFinished("error", "too many failed steps")):
+        bus.publish(event)
+    lines = popup.conversation.toPlainText().splitlines()
+    assert len(lines) == 4 and "11434" not in lines[0] and "ollama serve" in lines[0]
+    assert "ollama pull x" in lines[1] and lines[2] == "يحتاج إذناً" and lines[3] == "too many failed steps"
+    popup.close()
 
 
 def test_html_in_model_text_is_escaped(h):
@@ -744,3 +760,90 @@ def test_the_card_never_renders_markup_and_shows_characters_that_disguise_text(h
     assert preview.thought_label.textFormat() is Qt.TextFormat.PlainText
     assert preview.thought_label.text() == "<b>Safe</b>"
     assert "a<U+202E>b" in preview.action_label.text()
+
+
+# ---------------------------------------------------------------- the sky and the empty chat
+
+def test_an_empty_chat_offers_what_to_ask_and_goes_away_with_the_first_question(h):
+    from deskpilot.events import ChatCleared
+
+    h.popup.show()
+    assert h.popup.start.isVisible() and h.text() == ""
+    size = h.popup.size()
+    type_and_enter(h.popup, "why?")
+    assert not h.popup.start.isVisible() and h.popup.size() == size
+    h.publish(ChatCleared())
+    assert h.popup.start.isVisible()
+
+
+def test_the_choices_of_an_empty_chat_are_the_modes_of_the_header(h):
+    h.popup.start.choices["documents"].click()
+    assert h.popup._with_documents and not h.popup._with_computer
+    h.popup.start.choices["computer"].click()
+    assert h.popup._with_computer and not h.popup._with_documents
+    h.popup.start.choices["screen"].click()
+    assert h.popup._about_screen
+
+
+def test_the_horizon_has_the_colour_of_the_state(h):
+    from deskpilot.ui.theme import AMBER, CYAN, GREEN
+
+    for state, color in ((AgentState.LISTENING, GREEN), (AgentState.AWAITING_APPROVAL, AMBER), (AgentState.IDLE, CYAN)):
+        h.publish(StateChanged(state))
+        assert h.popup._card.light.name() == color
+
+
+def test_the_fonts_that_come_with_the_window_are_used(h):
+    from PySide6.QtGui import QFontInfo
+
+    h.popup.show()
+    assert QFontInfo(h.popup.input.font()).family() == "IBM Plex Sans Arabic"
+    assert QFontInfo(h.popup.status_label.font()).family() == "El Messiri"
+
+
+def test_questions_and_code_get_their_panels(h):
+    h.popup.show()
+    type_and_enter(h.popup, "why?")
+    h.publish(AnswerChunk("Do this:\n```\na\nb\n```\nDone."))
+    assert len(h.popup.conversation._panels()) == 2  # the question, and one for both lines of code
+
+
+def test_the_policy_speaks_the_language_of_the_window():
+    from deskpilot.core.policy import SafetyPolicy
+    from deskpilot.platform.base import UiElement
+    from deskpilot.ui.strings import decision_words
+
+    policy = SafetyPolicy(False)
+    field = UiElement(1, "text", "Name", "files", 1, (0,), editable=True, text="old")
+    verdicts = [
+        policy.evaluate(make_step(type="wait")),
+        policy.evaluate(make_step(type="click", x=1, y=1)),
+        policy.evaluate(make_step(type="click", x=1, y=1), target_text="Send"),
+        policy.evaluate(make_step(type="click", x=1, y=1), window_app="gnome-control-center"),
+        policy.evaluate(make_step(type="click")),
+        policy.evaluate(make_step(type="type", text="a\nb")),
+        policy.evaluate(make_step(type="type", text="sudo ls")),
+        policy.evaluate(make_step(type="type", text="x"), window_title="Password"),
+        policy.evaluate(make_step(type="key", keys="ctrl+w")),
+        policy.evaluate(make_step(type="key", keys="Return"), last_action=Action(type="type", text="x")),
+        policy.evaluate(make_step(type="open_app", app="settings")),
+        policy.evaluate(make_step(type="press", element=9)),
+        policy.evaluate(make_step(type="set_text", element=1, text="x"), element=field),
+        SafetyPolicy().evaluate(make_step(type="click", x=1, y=1)),
+    ]
+    assert len({v.reason for v in verdicts}) == len(verdicts)
+    for verdict in verdicts:
+        words = decision_words(verdict.decision.value, verdict.reason, "ar")
+        assert is_rtl_text(words) and verdict.reason not in words, verdict.reason
+        assert decision_words(verdict.decision.value, verdict.reason, "en") == f"{verdict.decision.value}: {verdict.reason}"
+
+
+def test_the_strained_dial_is_the_largest(h):
+    from deskpilot.core.system_status import GIB, SystemStatus
+
+    calm = SystemStatus(10, "x", 8, 4 * GIB, 32 * GIB)
+    rings = lambda: {name: dial.ring for name, dial in h.popup.gauges.dials.items()}  # noqa: E731
+    h.popup.gauges.show_status(calm)
+    assert len(set(rings().values())) == 1
+    h.popup.gauges.show_status(SystemStatus(10, "x", 8, 31 * GIB, 32 * GIB))
+    assert max(rings(), key=rings().get) == "memory" and len(set(rings().values())) == 2
