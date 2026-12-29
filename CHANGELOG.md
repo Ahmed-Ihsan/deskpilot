@@ -77,7 +77,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 - Requests to Ollama ignore `HTTP_PROXY`, so screenshots cannot leave the computer through a proxy.
-- Answers about password managers and settings are not sent to outside agents as chat history.
+- Answers about password managers and settings are not sent to outside agents as chat history, and are
+  not saved as notes about other windows.
 - macOS and Windows: DeskPilot keeps track of the application in front also while its window is hidden, so
   opening it from its icon does not leave the name of an earlier application in place of a password manager.
   The name is kept in memory only.
