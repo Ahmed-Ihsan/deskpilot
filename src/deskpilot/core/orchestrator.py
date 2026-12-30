@@ -154,6 +154,8 @@ _SCREEN_CHANGING_ACTIONS: frozenset[str] = frozenset(
 
 _MSG_BUSY = "busy: a task is already running; stop it first / ما زلت أعمل على طلب سابق، ⟨أوقفيه|أوقفه⟩ أولاً"
 _MSG_NO_SPEECH = "no speech heard / لم أسمع كلاماً"
+_MSG_NOT_LOOKING = ("Looking at the screen is turned off. The eye at the top turns it on / "
+                    "رؤية الشاشة متوقفة، ويمكن تشغيلها بزر العين في الأعلى")
 _MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission / التحكم بالجهاز يحتاج إذن رؤية الشاشة والتحكم بها"
 _MSG_BAD_AUDIO = "could not understand the audio / لم أفهم التسجيل"
 _MSG_BAD_STEP = "The model did not return a valid step / لم يقترح الموديل خطوة صالحة"
@@ -346,6 +348,9 @@ class Orchestrator:
         # Lazily (re-)request the portal permission for agent mode (HLD §8).
         self._ensure_platform = ensure_platform
 
+        self._may_look = True  # the user's own switch, whatever the system allows
+        self._task_looks = False  # the running task controls the desktop or shares with an outside agent
+
         self._state = AgentState.IDLE
         self._task: asyncio.Task[None] | None = None
         # Work started before the question is asked (see _prepare).
@@ -455,9 +460,22 @@ class Orchestrator:
         self._window_title_hint = title or None
 
     def attach_platform(self, screen: ScreenSource | None, input_sink: InputSink | None) -> None:
-        """Attach capture/input once the portal permission is granted (they start as None)."""
-        self._screen = screen
-        self._input = input_sink
+        """Attach capture/input once the portal permission is granted (they start as None).
+
+        Nothing is attached while the user has turned looking at the screen off.
+        """
+        self._screen = screen if self._may_look else None
+        self._input = input_sink if self._may_look else None
+
+    async def allow_looking(self, on: bool) -> None:
+        """The user's switch. Off detaches the screen at once and ends the work that depends on it."""
+        self._may_look = on
+        if on:
+            return
+        self.attach_platform(None, None)
+        self._drop_head_start()
+        if self._task_looks and self._task is not None and not self._task.done():
+            await self.stop()
 
     async def wait_idle(self) -> None:
         task = self._task
@@ -483,6 +501,8 @@ class Orchestrator:
         self._finished = False
         if self._reading_page is not None:
             self._reading_page.cancel()  # the user comes first; the page is read again afterwards
+        self._task_looks = isinstance(intent, (TextIntent, AudioIntent)) and (
+            intent.mode == "agent" or intent.agent is not None)
         self._task = asyncio.create_task(self._run(intent))
 
     def _resolve_approval(self, approved: bool) -> None:
@@ -632,6 +652,8 @@ class Orchestrator:
         frame = await self._try_grab_frame()
         if frame is None:
             return None
+        if not self._may_look:  # turned off meanwhile
+            return None
         window = await self._read_window()
         text = format_window_text(window) if window is not None else ""
         return _Capture(frame, window, text, self._clock())
@@ -648,6 +670,8 @@ class Orchestrator:
 
     async def _run_ask(self, text: str, capture: _Capture | None, spoken: bool = False) -> None:
         self._set_state(AgentState.THINKING)
+        if not self._may_look:  # turned off while the question was still being heard
+            capture = None
         screen = None
         if capture is not None:
             screen = self._session.observe(
@@ -1171,6 +1195,8 @@ class Orchestrator:
             self._lesson = study.Lesson(self._lecture.material)
         elif intent.start or self._lesson is None:
             capture = await self._capture()
+            if not self._may_look:
+                raise PlatformError(_MSG_NOT_LOOKING)
             if capture is None:
                 raise PlatformError("I cannot see the screen, so give me a file with a lecture instead / "
                                     "لا أرى الشاشة، ⟨فاختاري|فاختر⟩ ملف محاضرة بدلاً منها")
@@ -1185,6 +1211,8 @@ class Orchestrator:
     # ------------------------------------------------------------ agent loop
 
     async def _run_agent(self, goal: str) -> None:
+        if not self._may_look:
+            raise PlatformError(_MSG_NOT_LOOKING)
         if (self._screen is None or self._input is None) and self._ensure_platform is not None:
             await self._ensure_platform()
         if self._screen is None or self._input is None:

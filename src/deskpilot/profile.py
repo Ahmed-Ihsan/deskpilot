@@ -35,6 +35,8 @@ class Profile:
     #: models chosen for this computer; empty: those of the configuration
     model: str = ""
     voice_model: str = ""
+    #: DeskPilot may look at the screen
+    see_screen: bool = True
     #: the first start is over
     ready: bool = False
 
@@ -69,7 +71,8 @@ class ProfileStore:
                 address="m" if data.get("address") == "m" else "f",
                 language=data["language"] if data.get("language") in ("ar", "en") else "auto",
                 specialty=str(data.get("specialty", "general")), custom=custom,
-                model=str(data.get("model", "")), voice_model=str(data.get("voice_model", "")), ready=bool(data.get("ready")))
+                model=str(data.get("model", "")), voice_model=str(data.get("voice_model", "")),
+                see_screen=bool(data.get("see_screen", True)), ready=bool(data.get("ready")))
         except FileNotFoundError:
             return Profile()
         except (OSError, ValueError, TypeError, AttributeError, ValidationError) as exc:

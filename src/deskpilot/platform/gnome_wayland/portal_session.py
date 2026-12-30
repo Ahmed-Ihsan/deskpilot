@@ -6,6 +6,7 @@ restore token (persist_mode=2) is saved so later runs don't ask again.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from dataclasses import dataclass
@@ -70,6 +71,18 @@ class RemoteDesktopSession:
         )
         handle = created["session_handle"]
 
+        try:
+            streams = await self._ask_for_screen(handle)
+        except asyncio.CancelledError:
+            # Nobody waits for the answer any more; without this, a late yes would share the screen.
+            await self._close_handle(handle)
+            raise
+        # Only now: a session that counts as started is never opened again.
+        self.session_handle, self.streams = handle, streams
+        log.info("portal session started: %s", self.streams)
+
+    async def _ask_for_screen(self, handle: str) -> list[StreamInfo]:
+        """Choose what the session may do and wait for the user's answer."""
         restore = self.tokens.load() if self.tokens else None
         device_opts = {
             "types": Variant("u", DEVICE_KEYBOARD | DEVICE_POINTER),
@@ -101,9 +114,7 @@ class RemoteDesktopSession:
         if not streams:
             await self._close_handle(handle)
             raise PlatformError("the portal session has no screen stream")
-        # Only now: a session that counts as started is never opened again.
-        self.session_handle, self.streams = handle, streams
-        log.info("portal session started: %s", self.streams)
+        return streams
 
     def stream(self, stream_id: int = 0) -> StreamInfo:
         if not self.streams:
@@ -132,6 +143,7 @@ class RemoteDesktopSession:
         if self.session_handle:
             await self._close_handle(self.session_handle)
             self.session_handle = None
+        self.streams = []
         if self._pw_fd is not None:
             try:
                 os.close(self._pw_fd)

@@ -100,6 +100,7 @@ QPushButton:focus {{ border-color: {_rgba(color, 0.8)}; }}
 QPushButton:disabled {{ color: {_rgba(TEXT, 0.4)}; }}
 QPushButton::menu-indicator {{ image: none; width: 0; }}
 QPushButton[compact="true"] {{ padding: 0; min-width: 32px; max-width: 32px; min-height: 32px; max-height: 32px; }}
+QPushButton[header="true"] {{ min-width: 26px; max-width: 26px; }}
 QPushButton[chip="true"] {{ color: {MUTED}; padding: 4px 8px; }}
 QPushButton[chip="true"]:checked {{ color: {GREEN}; background: {_rgba(GREEN, 0.14)}; }}
 QPushButton[choice="true"] {{ background: {_rgba("#ffffff", 0.11)}; border-color: {edge}; border-radius: 17px; padding: 7px 13px; }}
@@ -170,6 +171,10 @@ _ICONS = {
     "new": '<path d="M12 5v14M5 12h14"/>',
     "memory": '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>',
     "memory-off": '<path d="M8.5 4H17a1 1 0 0 1 1 1v10M18 20l-6-4-6 4V7M4 4l16 16"/>',
+    "eye": '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/>'
+           '<circle cx="12" cy="12" r="3"/>',
+    "eye-off": '<path d="M9.500 5.900A8.500 8.500 0 0 1 12 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 0 1-2.600 3.400'
+               'M6.300 7.400A16.500 16.500 0 0 0 2.500 12S6 18.500 12 18.500a9 9 0 0 0 4.700-1.400M4 4l16 16"/>',
     "power": '<path d="M12 4v7.500M7.500 7a7 7 0 1 0 9 0"/>',
     "hide": '<path d="M6 12h12"/>',
     "folder": '<path d="M4 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h7A1.5 1.5 0 0 1 20 9.500v8A1.500 1.500 0 0 1 18.500 19h-13'
