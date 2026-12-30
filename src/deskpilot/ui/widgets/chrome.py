@@ -53,6 +53,7 @@ class ActivityLine(QWidget):
         self.setFixedHeight(2)
         self._color: QColor | None = None
         self._at = 0.0
+        self._share: float | None = None
         self._timer = QTimer(self)
         self._timer.setInterval(self._STEP_MS)
         self._timer.timeout.connect(self._advance)
@@ -67,6 +68,11 @@ class ActivityLine(QWidget):
             self._timer.stop()
         self.update()
 
+    def show_share(self, share: float | None) -> None:
+        """How much of a long piece of work is done, from 0 to 1; None if that is not known."""
+        self._share = share
+        self.update()
+
     def _advance(self) -> None:
         self._at = (self._at + self._STEP_MS / 1400) % 1.0
         self.update()
@@ -75,6 +81,11 @@ class ActivityLine(QWidget):
         painter = QPainter(self)
         painter.fillRect(0, 0, self.width(), 1, QColor(255, 255, 255, 34))
         if self._color is None:
+            return
+        if self._share is not None:
+            done = round(self.width() * max(0.02, min(1.0, self._share)))
+            rtl = self.layoutDirection() is Qt.LayoutDirection.RightToLeft
+            painter.fillRect(self.width() - done if rtl else 0, 0, done, 2, self._color)
             return
         if not self._timer.isActive():  # animations are off: a steady line says the same
             painter.fillRect(self.rect(), self._color)

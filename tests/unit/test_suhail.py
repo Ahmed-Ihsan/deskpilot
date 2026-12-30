@@ -9,6 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from test_orchestrator import FakeModel, make
 
+from deskpilot.core.grammar import speak
 from deskpilot.core.suhail import (
     CHAPTERS,
     Diary,
@@ -42,11 +43,11 @@ def test_the_story_goes_on_chapter_by_chapter_and_can_start_again():
     diary = Diary(feathers=12)
     told = [chapter_for("احكِ لي قصتك", diary)] + [chapter_for("أكمل", diary) for _ in CHAPTERS[1:]]
     for chapter, (feeling, text) in zip(CHAPTERS, told, strict=True):
-        assert text.startswith(f"**{chapter.title['ar']}**") and feeling is chapter.feeling
+        assert text.startswith(f"**{speak(chapter.title['ar'])}**") and feeling is chapter.feeling
     assert "12 ريشة" in told[-1][1] and "من البداية" in told[-1][1]
-    assert CHAPTERS[0].title["en"] in chapter_for("tell me your story", diary)[1]
+    assert speak(CHAPTERS[0].title["en"]) in chapter_for("tell me your story", diary)[1]
     chapter_for("go on", diary)
-    assert CHAPTERS[0].title["ar"] in chapter_for("من البداية", diary)[1]
+    assert speak(CHAPTERS[0].title["ar"]) in chapter_for("من البداية", diary)[1]
 
 
 def test_every_chapter_exists_in_both_languages():
@@ -170,7 +171,7 @@ async def test_a_chapter_is_told_word_for_word_without_the_model():
     await h.run(TextIntent("احكِ لي قصتك", to_suhail=True))
     assert h.model.calls == []
     assert "".join(c.text for c in h.of(AnswerChunk)) == h.of(AnswerDone)[0].text
-    assert CHAPTERS[0].text["ar"] in h.of(AnswerDone)[0].text
+    assert speak(CHAPTERS[0].text["ar"]) in h.of(AnswerDone)[0].text
 
 
 async def test_danger_is_answered_without_the_model():

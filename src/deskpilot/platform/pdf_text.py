@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import sys
+from typing import BinaryIO
 
 UNREADABLE = 3
 _PICTURE_SIDE = 1600
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], out: BinaryIO | None = None) -> int:
+    out = out or sys.stdout.buffer
     from PySide6.QtCore import QBuffer, QIODevice, QModelIndex, QSize
     from PySide6.QtGui import QGuiApplication, QImage, QPainter
     from PySide6.QtPdf import QPdfBookmarkModel, QPdfDocument
@@ -37,7 +39,7 @@ def main(argv: list[str]) -> int:
         buffer = QBuffer()
         buffer.open(QIODevice.OpenModeFlag.WriteOnly)
         paper.save(buffer, "PNG")
-        sys.stdout.buffer.write(bytes(buffer.data()))
+        out.write(bytes(buffer.data()))
         return 0
 
     outline: list[tuple[int, str]] = []
@@ -53,7 +55,7 @@ def main(argv: list[str]) -> int:
 
     walk(QModelIndex(), 0)
     pages = [document.getAllText(page).text() for page in range(document.pageCount())]
-    sys.stdout.buffer.write(json.dumps({"pages": pages, "outline": outline}, ensure_ascii=False).encode("utf-8", "replace"))
+    out.write(json.dumps({"pages": pages, "outline": outline}, ensure_ascii=False).encode("utf-8", "replace"))
     return 0
 
 

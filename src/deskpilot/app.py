@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import subprocess
 import sys
 import time
+from dataclasses import replace
 
 from deskpilot.config import Config, RestoreTokenStore, state_dir
 from deskpilot.platform import SYSTEM
@@ -58,22 +60,28 @@ class DeskPilotApp:
         task.add_done_callback(self._tasks.discard)
 
     async def run(self) -> int:
-        from deskpilot.audio.capture import PushToTalkRecorder
         from deskpilot.audit import AuditLog
         from deskpilot.core.documents import Library
         from deskpilot.core.vectors import VectorStore
         from deskpilot.core.orchestrator import Orchestrator
         from deskpilot.core.suhail import DiaryStore
         from deskpilot.events import ErrorEvent, EventBus
-        from deskpilot.headless import agent_targets, make_agents, make_gateway, make_limits, make_memory, make_policy
+        from deskpilot.headless import make_agents, make_gateway, make_limits, make_memory, make_policy
         from deskpilot.ipc import AlreadyRunning, ControlServer
+        from deskpilot.platform.audio_file import read_audio
         from deskpilot.platform.read_documents import picture_of_page, read_document
-        from deskpilot.ui.place import WindowPlace
+        from deskpilot.profile import ProfileStore, apply
+        from deskpilot.setup.engine import Engine
         from deskpilot.ui.popup import Popup
-        from deskpilot.ui.strings import detect_language
 
         self.bus = EventBus()
+        self._own_cfg = self.cfg  # without the choices made in the window
+        self.profiles = ProfileStore(state_dir() / "profile.json")
+        self.profile = self.profiles.load()
+        self.cfg = apply(self.profile, self._own_cfg)
         self.gateway = make_gateway(self.cfg)
+        self.engine = Engine(state_dir(), self.cfg.model.host)
+        self._setup_window = None
         self.popup: Popup | None = None
         self._portal_lock = asyncio.Lock()
         ui_tree, monitor = self._make_platform()
@@ -87,7 +95,8 @@ class DeskPilotApp:
             windows=self.windows,
             memory=make_memory(self.cfg),
             agents=make_agents(self.cfg),
-            diary=DiaryStore(state_dir() / "luna.json"),
+            diary=DiaryStore(state_dir() / "luna.json"),  # shared: Luna and Leo collect together
+            read_audio=read_audio,
             system=monitor(),
             library=Library(state_dir() / "library",
                             VectorStore(state_dir() / "library" / "vectors.db", self.cfg.documents.embed_model)),
@@ -95,14 +104,6 @@ class DeskPilotApp:
             picture_of_page=picture_of_page,
             ui_tree=ui_tree,
         )
-        self.popup = Popup(self.bus, self._send_intent, PushToTalkRecorder(), agents=agent_targets(self.cfg),
-                           language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
-                           place=WindowPlace(state_dir() / "window.json"),
-                           companion=self.cfg.ui.companion, can_control=SYSTEM == "linux")
-        self.popup.hide_requested.connect(self.toggle)
-        self.popup.screen_allowed.connect(self._allow_screen)
-        self.orch.publish_library()
-
         control = ControlServer({"toggle": self.toggle, "stop": self.stop, "quit": self._quit.set})
         try:
             await control.start()
@@ -110,6 +111,11 @@ class DeskPilotApp:
             log.error("DeskPilot is already running; use `deskpilot toggle`")
             return 1
 
+        if not self.profile.ready:
+            await self._first_start()
+        self._use_profile()
+        self._make_popup()
+        await self._start_engine()
         await self._check_model(ErrorEvent)
         self.orch.study_documents()  # what an earlier run did not finish
         if SYSTEM == "linux":
@@ -132,7 +138,178 @@ class DeskPilotApp:
                 await self.session.close()
                 await self.conn.close()
             await self.gateway.aclose()
+            await self.engine.aclose()
         return 0
+
+    # ------------------------------------------------------------ choices of the user
+
+    def _use_profile(self) -> None:
+        """Bring the core in line with what the user chose."""
+        from deskpilot.core.specialties import persona
+        from deskpilot.profile import apply
+        from deskpilot.ui.strings import detect_language
+
+        self.cfg = apply(self.profile, self._own_cfg)
+        self.gateway.use_models(self.cfg.model.name, self.cfg.voice.model)
+        self.orch.address, self.orch.companion = self.profile.address, self.profile.voice
+        self.orch.language = detect_language(self.cfg.ui.language)
+        self.orch.persona = persona(self.profile.pack, self.profile.address)
+
+    def _make_popup(self) -> None:
+        from deskpilot.audio.capture import PushToTalkRecorder
+        from deskpilot.headless import agent_targets
+        from deskpilot.setup.plan import hears_speech
+        from deskpilot.ui.place import WindowPlace
+        from deskpilot.ui.popup import Popup
+        from deskpilot.ui.strings import detect_language
+
+        old, choice = self.popup, self.profile
+        # The smallest model cannot hear, so there is no microphone with it.
+        deaf = bool(choice.voice_model) and self.cfg.voice.model == choice.voice_model and not hears_speech(choice.voice_model)
+        popup = self.popup = Popup(
+            self.bus, self._send_intent, None if deaf else PushToTalkRecorder(), agents=agent_targets(self.cfg),
+            language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
+            place=WindowPlace(state_dir() / "window.json"), companion=self.cfg.ui.companion, can_control=SYSTEM == "linux",
+            who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom)
+        popup.hide_requested.connect(self.toggle)
+        popup.screen_allowed.connect(self._allow_screen)
+        popup.pack_chosen.connect(self._change_pack)
+        popup.pack_removed.connect(self._remove_pack)
+        popup.pack_wanted.connect(lambda: self._open_setup("pack"))
+        popup.setup_wanted.connect(lambda: self._open_setup("who"))
+        self.orch.publish_library()
+        if old is not None:
+            old.hide()
+            old.deleteLater()
+            if getattr(self, "_tray", None) is not None:
+                self._tray.hide()
+                self._make_tray()
+            if SYSTEM != "linux" and not self.access.granted():
+                popup.ask_for_screen(True)
+            self.toggle()
+
+    def _change_pack(self, pack_id: str) -> None:
+        self._keep(replace(self.profile, specialty=pack_id))
+
+    def _remove_pack(self, pack_id: str) -> None:
+        self._keep(self.profile.without_pack(pack_id))
+
+    def _keep(self, profile) -> None:
+        """Save new choices. A new window is only needed when its language, words or colours change."""
+        before, self.profile = self.profile, profile
+        self.profiles.save(profile)
+        self._use_profile()
+        if self.popup is None:
+            return
+        looks = [(p.companion, p.address, p.language, p.voice_model) for p in (before, profile)]
+        if looks[0] != looks[1]:
+            self._make_popup()
+        else:
+            self.popup.set_pack(profile.pack, profile.custom)
+
+    # ------------------------------------------------------------ first start
+
+    async def _start_engine(self) -> None:
+        """Start the engine if it is on this computer; the window says so if it is not."""
+        from deskpilot.setup.engine import SetupError
+
+        try:
+            await self.engine.start()
+        except SetupError as exc:
+            log.warning("the models cannot run: %s", exc)
+
+    async def _first_start(self) -> None:
+        """Ask who, what for, and prepare the models. Closing the window goes on with what was chosen so far."""
+        done = asyncio.Event()
+        await self._show_setup("who", done)
+        waits = [asyncio.ensure_future(event.wait()) for event in (done, self._quit)]
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+        for wait in waits:
+            wait.cancel()
+
+    def _open_setup(self, page: str) -> None:
+        if self._setup_window is None:
+            self._spawn(self._show_setup(page, asyncio.Event()))
+
+    def _plan_for(self, machine, installed):
+        """The plan for a profile, with the models that the user's own configuration names."""
+        from deskpilot.config import ModelConfig, VoiceConfig
+        from deskpilot.setup.plan import make_plan
+
+        own = self._own_cfg
+
+        def plan_for(profile):
+            plan = make_plan(machine, profile.pack.special_model, installed)
+            return replace(
+                plan, embed_model=own.documents.embed_model,
+                model=own.model.name if own.model.name != ModelConfig().name else plan.model,
+                voice_model=own.voice.model if own.voice.model != VoiceConfig().model else plan.voice_model)
+
+        return plan_for
+
+    async def _show_setup(self, page: str, done: asyncio.Event) -> None:
+        from deskpilot.setup.engine import SetupError
+        from deskpilot.setup.plan import look_at_machine
+        from deskpilot.ui.setup_window import SetupWindow
+        from deskpilot.ui.strings import detect_language
+
+        await self._start_engine()
+        installed = []
+        with contextlib.suppress(SetupError):
+            installed = await self.engine.installed()
+        machine = look_at_machine()
+        plan_for = self._plan_for(machine, installed)
+        window = self._setup_window = SetupWindow(
+            self.profile, detect_language(self.cfg.ui.language), machine, plan_for, installed, page)
+        work: set[asyncio.Task] = set()
+
+        def begin(coro) -> None:
+            task = asyncio.ensure_future(coro)
+            work.add(task)
+            task.add_done_callback(work.discard)
+
+        def close() -> None:
+            for task in list(work):
+                task.cancel()
+            self._setup_window = None
+            window.deleteLater()
+            done.set()
+
+        window.prepare_wanted.connect(lambda profile, words: begin(self._prepare(window, plan_for(profile), machine, words)))
+        window.pack_wanted.connect(lambda words: begin(self._write_pack(window, words)))
+        window.finished.connect(lambda profile: (self._keep(profile), window.close()))
+        window.closed.connect(close)
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
+    async def _prepare(self, window, plan, machine, words: str) -> None:
+        from deskpilot.setup.engine import SetupError
+        from deskpilot.setup.installer import Installer
+
+        installer = Installer(self.engine, plan, machine, window.show_parts, window.show_problem)
+        try:
+            await installer.run()
+        except SetupError as exc:
+            log.warning("setup: %s: %s", exc.kind, exc)
+            window.show_problem(exc.kind, str(exc) if exc.kind == "disk" else "")
+            return
+        window.profile = replace(window.profile, model=plan.model, voice_model=plan.voice_model)
+        self.gateway.use_models(plan.model, plan.voice_model)
+        if words:
+            window.ask_about_pack(words)
+        else:
+            window.show_ready()
+
+    async def _write_pack(self, window, words: str) -> None:
+        from deskpilot.core.ports import ModelError
+        from deskpilot.core.specialties import build_pack
+
+        try:
+            window.show_pack(await build_pack(words, self.gateway, [pack.id for pack in self.profile.custom]))
+        except ModelError as exc:
+            log.warning("could not write the specialty: %s", exc)
+            window.show_pack(None)
 
     def _make_platform(self):
         """(source of window text, class that reads the computer's state) for this system."""
@@ -199,7 +376,7 @@ class DeskPilotApp:
         assert self.popup is not None
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
-        t = translator(detect_language(self.cfg.ui.language))
+        t = translator(detect_language(self.cfg.ui.language), self.profile.address, self.profile.voice)
         picture = QIcon(self.popup.companion.grab()) if self.popup.companion is not None else icon("screen")
         menu = QMenu(self.popup)
         menu.addAction(t("tray_show")).triggered.connect(self.toggle)
@@ -241,7 +418,7 @@ class DeskPilotApp:
         self.bus.publish(ComputerAlert(finding))
         if self.popup.isVisible():
             return
-        t = translator(detect_language(self.cfg.ui.language))
+        t = translator(detect_language(self.cfg.ui.language), self.profile.address, self.profile.voice)
         if await notify(t("alert_title"), f"{phrase(finding, t)}. {t(f'advice_{finding.kind}')}", t("alert_open")):
             if not self.popup.isVisible():
                 self.toggle()
@@ -254,7 +431,8 @@ class DeskPilotApp:
 
     def toggle(self) -> None:
         """CLI `deskpilot toggle`: show/hide only."""
-        assert self.popup is not None
+        if self.popup is None:  # the first start is still open
+            return
         if not self.popup.isVisible():
             self._remember_window()
         self.popup.toggle()
@@ -379,7 +557,7 @@ class DeskPilotApp:
         try:
             await self.gateway.health()
         except OllamaUnavailable as exc:
-            self.bus.publish(ErrorEvent("ollama_down", f"{exc} — start it with: ollama serve"))
+            self.bus.publish(ErrorEvent("ollama_down", str(exc)))
         except ModelMissing as exc:
             self.bus.publish(ErrorEvent("model_missing", str(exc)))
 

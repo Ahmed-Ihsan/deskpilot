@@ -47,11 +47,11 @@ class ModelClient(Protocol):
         """
 
     def chat_stream(
-        self, messages: list[Message], voice: bool = False, temperature: float | None = None
+        self, messages: list[Message], voice: bool = False, temperature: float | None = None, model: str = ""
     ) -> AsyncIterator[str]:
         """Stream answer text chunks. ``voice``: answer with the model that heard the question.
 
-        ``temperature`` replaces the configured one, for talk that may wander.
+        ``temperature`` replaces the configured one, for talk that may wander; ``model`` replaces the model.
         """
 
     async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:

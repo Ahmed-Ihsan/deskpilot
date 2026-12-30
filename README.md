@@ -15,7 +15,21 @@ A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voi
 
 On macOS the permission is *Screen & System Audio Recording* in System Settings; it counts after a restart of DeskPilot.
 
-## Quick start
+## Start without a terminal
+
+Open the installer for your system (`python packaging/build.py` makes `DeskPilot.dmg` or `DeskPilot-Setup.exe`; they are not
+signed yet, so the system warns once). The first start asks for a companion and a specialty, then downloads what is needed:
+
+| Memory | Answers | Hears | Download |
+|---|---|---|---|
+| under 8 GB | qwen3.5:2b | no voice | about 4 GB |
+| 8 GB | gemma4:e2b | gemma4:e2b | about 6 GB |
+| 16 GB | gemma4:e4b | gemma4:e4b | about 8 GB |
+| 24 GB and more | qwen3.5:9b | gemma4:e4b | about 14 GB |
+
+The choices are kept in `~/.local/state/deskpilot/profile.json`; values in `config.toml` win over them.
+
+## Quick start for developers
 
 ```bash
 uv venv .venv --python 3.13

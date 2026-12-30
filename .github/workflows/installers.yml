@@ -1,0 +1,25 @@
+# Builds the files people download. Started by hand (Actions > Installers > Run workflow); uses no secrets
+# and publishes nothing: the results are attached to the run.
+name: Installers
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macos-14, file: dist/DeskPilot.dmg }
+          - { system: windows-latest, file: dist/DeskPilot-Setup.exe }
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: python -m pip install -e ".[dev]" pyinstaller
+      - run: python -m pytest -q
+        env: { QT_QPA_PLATFORM: offscreen }
+      - run: python packaging/build.py
+      - uses: actions/upload-artifact@v4
+        with: { name: "DeskPilot-${{ matrix.system }}", path: "${{ matrix.file }}" }

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from deskpilot.events import ScreenRef
 from deskpilot.ui.strings import Translate
-from deskpilot.ui.theme import CYAN
+from deskpilot.ui.theme import accent
 
 _CURRENT = QSize(76, 48)
 _EARLIER = QSize(50, 32)
@@ -51,7 +51,7 @@ class ScreenStrip(QWidget):
     def __init__(self, translate: Translate, slots: int = 2) -> None:
         super().__init__()
         self._t = translate
-        self._current = _Thumbnail(_CURRENT, CYAN)
+        self._current = _Thumbnail(_CURRENT, accent())
         self.title = QLabel()
         self.title.setObjectName("screenTitle")
         self.note = QLabel()

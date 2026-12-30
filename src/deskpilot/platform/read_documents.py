@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 import zlib
 from collections import Counter
@@ -87,8 +88,14 @@ def _delimiter(text: str) -> str:
 
 # ---------------------------------------------------------------- PDF
 
+#: First argument that makes the packaged program read a PDF instead of starting.
+READ_PDF = "--read-pdf"
+
+
 def _run_pdfium(*arguments: str) -> bytes | None:
     """Output of ``pdf_text.py``; None if PDFium cannot run here. Raises DocumentError for a bad file."""
+    if getattr(sys, "frozen", False):
+        return _run_pdfium_packaged(*arguments)
     argv = [sys.executable, "-I", str(Path(__file__).with_name("pdf_text.py")), *arguments]
     base = {**os.environ, "QT_QPA_PLATFORM": "offscreen"}
     # With conda's Python, Qt can meet a mix of system and conda libraries unless conda's come first.
@@ -97,9 +104,25 @@ def _run_pdfium(*arguments: str) -> bytes | None:
         if done.returncode == 0:
             return done.stdout
         if done.returncode == UNREADABLE:
-            raise DocumentError(f"{Path(arguments[1]).name}: damaged or locked with a password / تالف أو محمي بكلمة مرور")
+            raise _unreadable(arguments[1])
         log.debug("PDFium did not run: %s", done.stderr[-300:])
     return None
+
+
+def _unreadable(path: str) -> DocumentError:
+    return DocumentError(f"{Path(path).name}: damaged or locked with a password / تالف أو محمي بكلمة مرور")
+
+
+def _run_pdfium_packaged(*arguments: str) -> bytes | None:
+    """The packaged program has no Python to call, so it calls itself. A Windows program without a console
+    has no output either, so the result comes in a file."""
+    with tempfile.TemporaryDirectory() as folder:
+        result = Path(folder) / "result"
+        done = _run([sys.executable, READ_PDF, str(result), *arguments], arguments[1],
+                    {**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        if done.returncode == UNREADABLE:
+            raise _unreadable(arguments[1])
+        return result.read_bytes() if done.returncode == 0 and result.exists() else None
 
 
 def _run(argv: list[str], path: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:

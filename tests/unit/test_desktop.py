@@ -12,6 +12,7 @@ from test_orchestrator import FakeModel, make
 
 import deskpilot.app as app_module
 from deskpilot import ipc
+from deskpilot.profile import Profile
 from deskpilot.config import Config
 from deskpilot.events import ShareProposed, TextIntent
 from deskpilot.platform.base import PermissionDenied, PlatformError, WindowInfo
@@ -113,6 +114,22 @@ def desktop(monkeypatch, tmp_path):
     monkeypatch.setattr("deskpilot.headless.make_gateway", lambda cfg: model)
     monkeypatch.setattr("deskpilot.platform.desktop.screen.ImageGrab.grab", picture)
     monkeypatch.setattr(DesktopScreen.__init__, "__defaults__", (picture,))
+
+    class NoEngine:
+        """Nothing on the computer that runs the tests may be started."""
+
+        def __init__(self, *_):
+            pass
+
+        async def start(self):
+            return False
+
+        async def aclose(self):
+            return None
+
+    monkeypatch.setattr("deskpilot.setup.engine.Engine", NoEngine)
+    monkeypatch.setattr("deskpilot.profile.ProfileStore.load", lambda self: Profile(ready=True))
+    model.use_models = lambda *names: None
 
     async def start(system, access):
         monkeypatch.setattr(app_module, "SYSTEM", system)

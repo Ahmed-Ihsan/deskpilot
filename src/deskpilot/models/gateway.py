@@ -130,6 +130,11 @@ class OllamaGateway:
         # trust_env=False: with HTTP_PROXY set, screenshots would travel through the proxy (HLD S6).
         self._client = httpx.AsyncClient(base_url=host, timeout=timeout_s, transport=transport, trust_env=False)
 
+    def use_models(self, model: str, voice_model: str) -> None:
+        """Other models from the next request on."""
+        self.model, self._voice_model = model, voice_model
+        self._capabilities = None
+
     # --- lifecycle -------------------------------------------------------
 
     async def aclose(self) -> None:
@@ -279,11 +284,13 @@ class OllamaGateway:
         await self._post_json("/api/chat", body)
 
     async def chat_stream(
-        self, messages: list[Message], voice: bool = False, temperature: float | None = None
+        self, messages: list[Message], voice: bool = False, temperature: float | None = None, model: str = ""
     ) -> AsyncIterator[str]:
         body = self._chat_body(
             messages, temperature=self._temperature_chat if temperature is None else temperature, stream=True,
             voice=voice)
+        if model:
+            body["model"] = model
         for attempt in (1, 2):
             yielded = False
             try:

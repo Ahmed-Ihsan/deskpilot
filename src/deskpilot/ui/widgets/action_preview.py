@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPlainText
 
 from deskpilot.core.schemas import Step
 from deskpilot.events import Decision, ShareProposed
+from deskpilot.core.grammar import Gender
 from deskpilot.ui.strings import Language, Translate, decision_words, translator
 
 from .bidi import text_direction
@@ -63,9 +64,10 @@ class ActionPreview(QFrame):
     """Shows thought / action / decision. Hidden until an action is proposed."""
 
     def __init__(self, translate: Translate = translator("en"), parent: QWidget | None = None,
-                 language: Language = "en") -> None:
+                 language: Language = "en", address: Gender = "f") -> None:
         super().__init__(parent)
         self._language = language
+        self._address = address
         self._t = translate
         self.setObjectName("preview")
         self.thought_label = QLabel()
@@ -127,7 +129,7 @@ class ActionPreview(QFrame):
             step = step.model_copy(update={"action": step.action.model_copy(update={"text": ""})})
         action = _visible(describe_action(step)).removesuffix(' ""')
         self.action_label.setText(f"{action} → {target}" if target else action)
-        text = decision_words(decision.value, reason, self._language)
+        text = decision_words(decision.value, reason, self._language, self._address)
         self.decision_label.setText(text)
         self.decision_label.setLayoutDirection(text_direction(text))
         self._set_image(preview_png)

@@ -25,8 +25,10 @@ SLATE = SKY
 INK = "#1c1530"
 TEXT = "#f4f2fb"
 MUTED = "#c3c4de"
-#: Luna's pink; the name is kept so that changes of the shared project still fit.
+#: What the user set, and the companion at rest: Luna's pink or Leo's blue. See ``accent``.
 CYAN = "#f7a8d8"
+_ACCENTS = {"luna": (CYAN, "#fcc9e6"), "leo": ("#8fdcf0", "#b9eaf7")}
+_accent = "luna"
 GREEN = "#86dfab"
 AMBER = "#f6c263"
 RED = "#ff8b78"
@@ -36,6 +38,16 @@ MONO_FAMILIES = ["Adwaita Mono", "Noto Sans Mono", "monospace"]
 #: For titles and the state: the hand of a storybook, and still easy to read.
 DISPLAY_FAMILY = "El Messiri"
 MIN_OPACITY, MAX_OPACITY = 0.6, 1.0
+
+
+def use_accent(companion: str) -> None:
+    """Widgets built from now on have the colour of ``companion``."""
+    global _accent
+    _accent = companion if companion in _ACCENTS else "luna"
+
+
+def accent() -> str:
+    return _ACCENTS[_accent][0]
 
 
 @cache
@@ -60,6 +72,7 @@ def stylesheet() -> str:
     hover = _rgba("#ffffff", 0.16)
     edge = _rgba("#ffffff", 0.18)
     menu = "#262c5c"
+    color, light = _ACCENTS[_accent]
     # Named here, because a style sheet keeps the font of the window from reaching its children.
     families = ", ".join(f'"{name}"' for name in FONT_FAMILIES)
     return f"""
@@ -78,12 +91,12 @@ QScrollBar::handle:vertical {{ background: {hover}; border-radius: 4px; min-heig
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ background: none; height: 0; }}
 
 QFrame#composer {{ background: {_rgba("#3d3163", 0.94)}; border: 1px solid {_rgba("#ffffff", 0.10)}; border-radius: 16px; }}
-QFrame#composer[active="true"] {{ border-color: {_rgba(CYAN, 0.7)}; }}
+QFrame#composer[active="true"] {{ border-color: {_rgba(color, 0.7)}; }}
 QLineEdit {{ background: transparent; border: none; font-size: 15px; padding: 4px 2px; selection-background-color: #4a5aa8; }}
 
 QPushButton {{ background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 5px 10px; }}
 QPushButton:hover {{ background: {hover}; }}
-QPushButton:focus {{ border-color: {_rgba(CYAN, 0.8)}; }}
+QPushButton:focus {{ border-color: {_rgba(color, 0.8)}; }}
 QPushButton:disabled {{ color: {_rgba(TEXT, 0.4)}; }}
 QPushButton::menu-indicator {{ image: none; width: 0; }}
 QPushButton[compact="true"] {{ padding: 0; min-width: 32px; max-width: 32px; min-height: 32px; max-height: 32px; }}
@@ -91,10 +104,29 @@ QPushButton[chip="true"] {{ color: {MUTED}; padding: 4px 8px; }}
 QPushButton[chip="true"]:checked {{ color: {GREEN}; background: {_rgba(GREEN, 0.14)}; }}
 QPushButton[choice="true"] {{ background: {_rgba("#ffffff", 0.11)}; border-color: {edge}; border-radius: 17px; padding: 7px 13px; }}
 QPushButton[choice="true"]:hover {{ background: {_rgba("#ffffff", 0.20)}; }}
-QPushButton[choice="true"]:focus {{ border-color: {CYAN}; }}
+QPushButton[choice="true"]:focus {{ border-color: {color}; }}
 QPushButton[outside="true"] {{ color: {AMBER}; }}
-QPushButton#send {{ background: {CYAN}; border-radius: 16px; }}
-QPushButton#send:hover {{ background: #fcc9e6; }}
+QPushButton#send {{ background: {color}; border-radius: 16px; }}
+QPushButton#send:hover {{ background: {light}; }}
+QPushButton[primary="true"] {{ background: {color}; color: {INK}; font-size: 15px; font-weight: 600; border-radius: 12px; padding: 10px 26px; }}
+QPushButton[primary="true"]:hover {{ background: {light}; }}
+QPushButton[primary="true"]:disabled {{ background: {_rgba(color, 0.3)}; color: {_rgba(INK, 0.7)}; }}
+QPushButton[primary="true"]:focus {{ border: 2px solid #ffffff; }}
+QPushButton[quiet="true"] {{ color: {MUTED}; padding: 9px 14px; }}
+QPushButton[tile="true"] {{ background: {_rgba("#0d0e28", 0.40)}; border: 1px solid {_rgba("#ffffff", 0.10)}; border-radius: 16px; }}
+QPushButton[tile="true"]:hover {{ background: {_rgba("#0d0e28", 0.58)}; }}
+QPushButton[tile="true"]:checked {{ background: {_rgba(color, 0.16)}; border: 2px solid {color}; }}
+QPushButton[tile="true"]:focus {{ border-color: {light}; }}
+QPushButton[segment="true"] {{ background: {_rgba("#0d0e28", 0.40)}; border-color: {_rgba("#ffffff", 0.10)}; border-radius: 12px; padding: 7px 20px; font-size: 15px; }}
+QPushButton[segment="true"]:checked {{ background: {_rgba(color, 0.20)}; border-color: {color}; }}
+QLabel#pageTitle {{ font-family: "{DISPLAY_FAMILY}"; font-size: 27px; font-weight: 600; }}
+QLabel#tileTitle {{ font-family: "{DISPLAY_FAMILY}"; font-size: 18px; font-weight: 600; }}
+QLabel#body {{ color: {MUTED}; font-size: 14px; }}
+QLabel#alarm {{ color: {RED}; font-size: 14px; }}
+QLineEdit#field {{ background: {_rgba("#0d0e28", 0.45)}; border: 1px solid {_rgba("#ffffff", 0.16)}; border-radius: 12px; padding: 9px 13px; }}
+QLineEdit#field:focus {{ border-color: {color}; }}
+QProgressBar {{ background: {_rgba("#0d0e28", 0.5)}; border: none; border-radius: 5px; max-height: 10px; min-height: 10px; }}
+QProgressBar::chunk {{ background: {color}; border-radius: 5px; }}
 QPushButton#stop {{ background: {_rgba(RED, 0.24)}; border-radius: 16px; }}
 QPushButton#mic:pressed, QPushButton#mic[live="true"] {{ background: {GREEN}; border-radius: 16px; }}
 
@@ -118,13 +150,13 @@ QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {MUTED}; bo
 QCheckBox::indicator:checked {{ background: {AMBER}; border-color: {AMBER}; }}
 QFrame#preview QCheckBox::indicator {{ border-color: {INK}; }}
 QFrame#preview QCheckBox::indicator:checked {{ background: {INK}; }}
-QCheckBox:focus {{ color: {CYAN}; }}
+QCheckBox:focus {{ color: {color}; }}
 QFrame#preview QCheckBox:focus {{ text-decoration: underline; }}
 
 QMenu {{ background: {menu}; border: 1px solid {edge}; border-radius: 10px; padding: 6px; }}
 QMenu::item {{ padding: 7px 14px; border-radius: 7px; }}
 QMenu::item:selected {{ background: {hover}; }}
-QMenu::item:checked {{ color: {CYAN}; }}
+QMenu::item:checked {{ color: {color}; }}
 QMenu::separator {{ height: 1px; background: {edge}; margin: 5px 8px; }}
 QToolTip {{ background: {menu}; color: {TEXT}; border: 1px solid {edge}; padding: 4px 6px; }}
 """
@@ -147,6 +179,21 @@ _ICONS = {
                 '<path d="M9.500 12h5.500M9.500 15.500h5.500"/>',
     "screen": '<rect x="3.5" y="5" width="17" height="11.500" rx="2"/><path d="M9 20h6M12 16.500V20"/>',
     "close": '<path d="M8 8l8 8M16 8l-8 8"/>',
+    "spark": '<path d="M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800zM18.500 16.500v3M17 18h3"/>',
+    "settings": '<path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
+    "teach": '<path d="M12 5L3 9l9 4 9-4zM7 11v4.500c3 2.300 7 2.300 10 0V11M21 9v5"/>',
+    "lecture": '<rect x="4" y="4.500" width="16" height="11" rx="1.500"/><path d="M8 8.500h8M8 11.500h5M12 15.500V19M9 19.500h6"/>',
+    "translate": '<path d="M4 6h8M8 4v2M10.500 6c-.800 3.500-3 6-6 7.500M6 9c1.200 2 2.800 3.500 5 4.500M12.500 20l4-10 4 10M14 17h5"/>',
+    "simplify": '<path d="M5 6h14M5 11h9M5 16h5M16 13v6M13.500 16.500L16 19l2.500-2.500"/>',
+    "check": '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+    "pen": '<path d="M4.500 19.500l1-4L16 5l3 3L8.500 18.500zM14 7l3 3"/>',
+    "reply": '<path d="M10 6l-6 5.500 6 5.500v-3.500c5 0 8 1.200 10 4-.500-5-3.500-8-10-8.300z"/>',
+    "shield": '<path d="M12 4l7 2.500V12c0 4-3 6.800-7 8-4-1.200-7-4-7-8V6.500zM12 9v3.500M12 15.500v.100"/>',
+    "bug": '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.500M12 15.800v.100"/>',
+    "code": '<path d="M8.500 7.500L4 12l4.500 4.500M15.500 7.500L20 12l-4.500 4.500M13.500 5l-3 14"/>',
+    "lock": '<rect x="5.500" y="11" width="13" height="8.500" rx="2"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>',
+    "table": '<rect x="4" y="5" width="16" height="14" rx="1.500"/><path d="M4 10h16M4 14.500h16M10 5v14"/>',
+    "copy": '<rect x="8.500" y="8.500" width="11" height="11" rx="2"/><path d="M15.500 8.500V6a1.500 1.500 0 0 0-1.500-1.500H6A1.500 1.500 0 0 0 4.500 6v8A1.500 1.500 0 0 0 6 15.500h2.500"/>',
     "down": '<path d="M8 10l4 4 4-4"/>',
 }
 
