@@ -262,6 +262,7 @@ class DeskPilotApp:
         plan_for = self._plan_for(machine, installed)
         window = self._setup_window = SetupWindow(
             self.profile, detect_language(self.cfg.ui.language), machine, plan_for, installed, page)
+        offered = window.profile
         work: set[asyncio.Task] = set()
 
         def begin(coro) -> None:
@@ -272,6 +273,8 @@ class DeskPilotApp:
         def close() -> None:
             for task in list(work):
                 task.cancel()
+            if window.profile not in (offered, self.profile):  # closed early, with something chosen
+                self._keep(window.profile)
             self._setup_window = None
             window.deleteLater()
             done.set()

@@ -308,7 +308,9 @@ def test_every_problem_has_words_and_a_way_on(kind):
 
 # ---------------------------------------------------------------- the whole first start
 
-async def test_the_first_start_of_the_app(monkeypatch, tmp_path):
+@pytest.fixture
+def first_start(monkeypatch, tmp_path):
+    """Starts the app where nothing was chosen or downloaded yet."""
     from test_orchestrator import FakeModel
 
     from deskpilot import app as app_module
@@ -334,14 +336,23 @@ async def test_the_first_start_of_the_app(monkeypatch, tmp_path):
     monkeypatch.setattr("deskpilot.headless.make_gateway", lambda cfg: model)
     monkeypatch.setattr("deskpilot.setup.engine.Engine", lambda *_: engine)
 
-    async def until(ready):
-        async with asyncio.timeout(10):
-            while not ready():
-                await asyncio.sleep(0.005)
+    async def start():
+        app = app_module.DeskPilotApp(Config())
+        running = asyncio.create_task(app.run())
+        await until(lambda: getattr(app, "_setup_window", None) is not None)
+        return app, running, engine, used
 
-    app = app_module.DeskPilotApp(Config())
-    running = asyncio.create_task(app.run())
-    await until(lambda: getattr(app, "_setup_window", None) is not None)
+    return start
+
+
+async def until(ready):
+    async with asyncio.timeout(10):
+        while not ready():
+            await asyncio.sleep(0.005)
+
+
+async def test_the_first_start_of_the_app(first_start):
+    app, running, engine, used = await first_start()
     window = app._setup_window
     assert app.popup is None
     app.toggle()  # the shortcut does nothing yet
@@ -368,6 +379,28 @@ async def test_the_first_start_of_the_app(monkeypatch, tmp_path):
     app._quit.set()
     assert await running == 0
     assert app.profiles.load().ready
+
+
+async def test_closing_the_first_start_early_keeps_what_was_chosen(first_start):
+    app, running, engine, _ = await first_start()
+    app._setup_window.companions["leo"].click()
+    app._setup_window.addresses["m"].click()
+    app._setup_window.close()
+    await until(lambda: app.popup is not None and app.popup.isVisible())
+    assert app.popup.companion.who == "leo" and app.orch.address == "m" and engine.pulled == []
+    saved = app.profiles.load()
+    assert (saved.companion, saved.address, saved.ready) == ("leo", "m", False)  # the models are still to be prepared
+    app._quit.set()
+    assert await running == 0
+
+
+async def test_closing_the_first_start_untouched_saves_nothing(first_start):
+    app, running, *_ = await first_start()
+    app._setup_window.close()
+    await until(lambda: app.popup is not None and app.popup.isVisible())
+    assert app.profiles.load() == Profile()  # the language still follows the computer
+    app._quit.set()
+    assert await running == 0
 
 
 # ---------------------------------------------------------------- the packaged program
