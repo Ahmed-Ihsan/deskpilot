@@ -11,6 +11,7 @@ import re
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
 
+from deskpilot.core.formulas import readable
 from deskpilot.ui.theme import MONO_FAMILIES, MUTED, TEXT
 
 from .bidi import text_direction
@@ -28,7 +29,7 @@ _INDENT = 16
 
 def insert_markdown(cursor: QTextCursor, text: str, first_block: QTextBlockFormat) -> None:
     """Insert ``text`` at ``cursor``, whose current block takes ``first_block`` for its first line."""
-    text = _LONE_CITATION.sub(" ", text)
+    text = readable(_LONE_CITATION.sub(" ", text))
     in_code, started, code_before, after_code = False, False, False, False
     for line in text.strip("\n").split("\n"):
         if line.lstrip().startswith("```"):
