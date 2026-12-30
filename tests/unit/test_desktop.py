@@ -105,6 +105,9 @@ def desktop(monkeypatch, tmp_path):
         monkeypatch.setenv(name, str(tmp_path / name))
         (tmp_path / name).mkdir()
     monkeypatch.setattr(desktop_package, "front_app", Front)
+    # The tests read English words, whatever the language of the computer that runs them.
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    monkeypatch.setattr("deskpilot.ui.strings._keyboard_layouts", lambda: "")
     model = FakeModel()
 
     async def nothing():
