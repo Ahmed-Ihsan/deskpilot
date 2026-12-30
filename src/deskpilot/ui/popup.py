@@ -881,6 +881,7 @@ class Popup(QWidget):
         self.stop_button.clicked.connect(self._send_stop)
         self.new_chat_button.clicked.connect(self._new_chat)
         self.screen_button.clicked.connect(lambda: self._set_seeing(not self._sees))
+        self.documents_button.clicked.connect(lambda: self._ask_documents(not self._with_documents))
         self.computer_button.clicked.connect(lambda: self._ask_about_computer(not self._with_computer))
         self.folder_button.clicked.connect(self._pick_folder)
         self.approve_button.clicked.connect(self._approve)

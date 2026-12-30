@@ -376,3 +376,10 @@ def test_only_ssh_keys_are_refused_not_every_name_that_starts_with_id(tmp_path):
             read_document(tmp_path / name)
     (tmp_path / "id_card.txt").write_text("some text")
     assert read_document(tmp_path / "id_card.txt").pages == ("some text",)
+
+
+def test_the_paper_button_opens_the_documents_and_goes_back(window):
+    window.documents_button.click()
+    assert not window.documents.isHidden() and window._with_documents
+    window.documents_button.click()
+    assert window.documents.isHidden() and not window._with_documents
