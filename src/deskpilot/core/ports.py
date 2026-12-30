@@ -58,6 +58,9 @@ class ModelClient(Protocol):
                        max_tokens: int = 300) -> str:
         """A JSON reply that follows ``schema``. One longer than ``max_tokens`` is cut off and cannot be read."""
 
+    async def chat_with_tools(self, messages: list[Message], tools: list[dict[str, Any]]) -> Message:
+        """The model's next message: an answer in ``content``, or ``tool_calls``."""
+
     async def embed(self, texts: Sequence[str], many: bool = False) -> list[list[float]]:
         """A vector for the meaning of each text. ``many``: use the GPU, which the chat model then leaves."""
 

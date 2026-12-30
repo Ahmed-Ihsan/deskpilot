@@ -333,6 +333,17 @@ class OllamaGateway:
         body["options"]["num_predict"] = max_tokens
         return _message_content(await self._post_json("/api/chat", body))
 
+    async def chat_with_tools(self, messages: list[Message], tools: list[dict[str, Any]]) -> Message:
+        """The model's next message: an answer in ``content``, or ``tool_calls``."""
+        body = self._chat_body(messages, temperature=self._temperature_agent, stream=False)
+        if tools:
+            body["tools"] = tools
+        message = (await self._post_json("/api/chat", body)).get("message")
+        if not isinstance(message, dict):
+            raise ModelError("Ollama returned no message")
+        return {"role": "assistant", "content": str(message.get("content") or ""),
+                **({"tool_calls": message["tool_calls"]} if message.get("tool_calls") else {})}
+
     # --- documents -------------------------------------------------------
 
     async def embed(self, texts: Sequence[str], many: bool = False) -> list[list[float]]:
