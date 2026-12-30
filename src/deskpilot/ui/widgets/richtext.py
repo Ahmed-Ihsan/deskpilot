@@ -48,6 +48,7 @@ _BULLET_COLUMN, _NUMBER_COLUMN = 17, 25
 _QUOTE_INDENT = 14
 #: Pixels: the usual width of a table, the edges of a cell, and what is long enough to be wrapped.
 _TABLE_WIDTH, _CELL_EDGES, _LONG_WORD, _LONG_CELL = 456, 15, 84, 260
+_BELOW_TABLE = 12
 _BOLDER = 1.1
 _LINE = QColor(255, 255, 255, 52)
 _LRI, _PDI = "\u2066", "\u2069"
@@ -134,6 +135,7 @@ class _Writer:
         self._empty = True  # the current block has nothing in it yet
         self._first = True
         self._last: Line | Code | Table | Rule | None = None
+        self._table: QTextTable | None = None  # the one that was written last
 
     def write(self, block: Line | Code | Table | Rule) -> None:
         match block:
@@ -158,6 +160,10 @@ class _Writer:
             block.setTopMargin(block.topMargin() + self._top)
         if self._empty:
             self._cursor.setBlockFormat(block)
+            if isinstance(self._last, Table):  # Qt ignores the space above a block that follows a table
+                shape = self._table.format()
+                shape.setBottomMargin(max(_BELOW_TABLE, block.topMargin()))
+                self._table.setFormat(shape)
         else:
             self._cursor.insertBlock(block)
         self._cursor.block().setUserState(state)
@@ -235,7 +241,7 @@ class _Writer:
         shape.setBorderCollapse(True)
         shape.setCellSpacing(0)
         shape.setTopMargin(4 + (self._top if self._first else 0))
-        shape.setBottomMargin(12)
+        shape.setBottomMargin(_BELOW_TABLE)
         shape.setHeaderRowCount(1)
         widths = _columns(table)
         # Qt places the first column at the left in every direction.
@@ -246,6 +252,7 @@ class _Writer:
             for place, column in enumerate(places):
                 self._write_cell(made.cellAt(row, place), table, row, column, cells[column])
         self._cursor.setPosition(made.lastPosition() + 1)
+        self._table = made
         self._empty = True
 
     def _write_cell(self, cell: QTextTableCell, table: Table, row: int, column: int, words: str) -> None:

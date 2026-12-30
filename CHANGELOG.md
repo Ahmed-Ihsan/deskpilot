@@ -89,6 +89,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- Code that directly follows a table no longer covers its last row, and a heading there keeps its distance.
 - Formulas in answers are readable (1/x₁ + x² instead of LaTeX marks) and keep their direction inside Arabic.
 - Arabic lists no longer run out of the window, which also moved the bubble away from its question.
 - `deskpilot kids` begins with the companion and form of address chosen in DeskPilot, and keeps every choice at once; closing
