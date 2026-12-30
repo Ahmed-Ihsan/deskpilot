@@ -363,7 +363,6 @@ class Orchestrator:
 
         self._state = AgentState.IDLE
         self._task: asyncio.Task[None] | None = None
-        self._phone_task: asyncio.Task[None] | None = None  # the same task, when a phone asked
         # Work started before the question is asked (see _prepare).
         self._prepared: _Capture | None = None
         self._head_start: asyncio.Task[None] | None = None
@@ -1185,7 +1184,7 @@ class Orchestrator:
         self._interrupt_reading()
         self._drop_head_start()
         self._task_looks = False
-        task = self._task = self._phone_task = asyncio.create_task(self._answer_phone(question, tell))
+        task = self._task = asyncio.create_task(self._answer_phone(question, tell))
         self._publish(PhoneActivity(True))
         try:
             await asyncio.wait({task})
@@ -1199,13 +1198,6 @@ class Orchestrator:
             tell(PhoneEvent("error", "Stopped", kind="stopped"))
         elif (exc := task.exception()) is not None:
             tell(self._phone_failure(exc))
-
-    async def stop_phone(self) -> None:
-        """End the question of a phone, and never one of the desktop."""
-        task = self._phone_task
-        if task is not None and not task.done():
-            task.cancel()
-            await asyncio.wait({task})
 
     def _phone_failure(self, exc: BaseException) -> PhoneEvent:
         if isinstance(exc, PhoneProblem):

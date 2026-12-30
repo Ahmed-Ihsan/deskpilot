@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from ipaddress import AddressValueError, IPv4Address, IPv4Network
 
+from deskpilot.platform.conda import load_kerberos
+
 _LOCAL = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "127.0.0.0/8")))
 #: Networks inside this computer, or not the one the phone is on.
 _NOT_THE_LAN = ("lo", "docker", "br-", "veth", "virbr", "vmnet", "vbox", "tailscale", "tun", "wg", "podman", "cni")
@@ -25,6 +27,7 @@ def pick(interfaces: Iterable[tuple[str, str]]) -> list[str]:
 
 
 def own_addresses() -> list[str]:
+    load_kerberos()
     from PySide6.QtNetwork import QAbstractSocket, QNetworkInterface
 
     flags = QNetworkInterface.InterfaceFlag

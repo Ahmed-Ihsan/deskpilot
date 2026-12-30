@@ -15,9 +15,9 @@ from deskpilot.core.formulas import readable
 from deskpilot.core.phone import BadPhoto, PhoneEvent, PhoneQuestion, build_phone_messages, open_photo
 from deskpilot.core.ports import ModelMissing, OllamaUnavailable
 from deskpilot.events import AnswerDone, ErrorEvent, PhoneActivity, StopIntent, TextIntent
-from tests.unit.test_documents import added, core
-from tests.unit.test_orchestrator import FakeModel, make
-from tests.unit.test_voice import silence, tone, wav
+from test_documents import added, core
+from test_orchestrator import FakeModel, make
+from test_voice import silence, tone, wav
 
 
 class SlowModel(FakeModel):
@@ -127,7 +127,6 @@ async def test_a_busy_desktop_is_told_to_the_phone_only():
     told = await ask(h)
     assert [(event.type, event.kind) for event in told] == [("error", "busy")]
     assert h.errors() == [] and h.of(PhoneActivity) == []
-    await h.orch.stop_phone()  # not the phone's to stop
     h.model.go.set()
     await h.orch.wait_idle()
     assert h.of(AnswerDone) == [AnswerDone("Hello")]
@@ -145,14 +144,13 @@ async def test_a_busy_phone_is_told_to_the_desktop_only():
     assert types(told) == ["thinking", "chunk", "chunk", "done"]
 
 
-@pytest.mark.parametrize("stop", [lambda orch: orch.handle(StopIntent()), lambda orch: orch.stop_phone()])
 @pytest.mark.parametrize("early", [False, True])
-async def test_a_phone_question_can_be_stopped(stop, early):
+async def test_stop_on_the_desktop_ends_a_phone_question(early):
     h = make(model=SlowModel())
     told: list[PhoneEvent] = []
     asking = asyncio.create_task(h.orch.ask_from_phone(PhoneQuestion("phone"), told.append))
     await (asyncio.sleep(0) if early else h.model.started.wait())
-    await stop(h.orch)
+    await h.orch.handle(StopIntent())
     await asking
     assert (told[-1].type, told[-1].kind) == ("error", "stopped")
     assert h.events == [PhoneActivity(True), PhoneActivity(False)]
