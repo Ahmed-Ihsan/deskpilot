@@ -234,6 +234,25 @@ def test_the_button_copies_the_code_as_it_was_written(view):
     assert "python" not in view.toPlainText()
 
 
+TABLE = "| a | b |\n|---|---|\n| c | last |\n\n"
+
+
+def test_code_below_a_table_leaves_the_table_free(view):
+    view.add_answer(TABLE + "```python\nx = 1\n```")
+    (panel, _), = view._code_panels()
+    assert panel.top() >= view._area(find(view, "last")).bottom() + 12
+
+
+@pytest.mark.parametrize(("follows", "space"), [("text", 12), ("## Title", 18), ("```\nx\n```", 50)])
+def test_what_follows_a_table_keeps_its_distance(view, follows, space):
+    """Qt ignores the space above the first block after a table."""
+    view.add_answer(TABLE + follows)
+    assert tables(view)[0].format().bottomMargin() == space
+    after = view.document().findBlock(tables(view)[0].lastPosition() + 1)
+    cell = view._area(find(view, "last")).bottom() + 6  # its padding
+    assert view._area(after).top() - cell == pytest.approx(space, abs=4)
+
+
 def test_copied_commands_have_no_invisible_marks(view):
     view.add_answer("اكتب `cd build/` الآن")
     block = blocks(view)[0]
