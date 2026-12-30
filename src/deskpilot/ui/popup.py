@@ -176,6 +176,8 @@ class Popup(QWidget):
     quit_requested = Signal()
     #: the user allows a look at the screen
     screen_allowed = Signal()
+    #: the eye: whether DeskPilot may look at the screen at all
+    seeing_changed = Signal(bool)
     #: the id of a specialty; one to delete; a new one is wanted; the first start is wanted again
     pack_chosen = Signal(str)
     pack_removed = Signal(str)
@@ -198,6 +200,7 @@ class Popup(QWidget):
         address: Gender = "f",
         pack: Specialty = GENERAL,
         custom: Sequence[Specialty] = (),
+        sees: bool = True,
     ) -> None:
         super().__init__(parent)
         use_accent(who)
@@ -210,6 +213,7 @@ class Popup(QWidget):
         self._offer: tuple[str, ...] = ()
         self._language = language
         self._can_control = can_control
+        self._sees = sees
         self._told = ""  # the last error, which the end of the task repeats
         self._t = translator(language, address, self._voice)
         self._place = place or WindowPlace()
@@ -350,6 +354,8 @@ class Popup(QWidget):
         self.status_label.setObjectName("status")
         self.documents_button = self._icon_button("document", "documents")
         self.computer_button = self._icon_button("gauge", "computer")
+        self.screen_button = self._icon_button("eye", "seeing")
+        self._show_seeing()
         self.memory_button = self._icon_button("memory", "memory")
         self.memory_button.setMenu(self._build_memory_menu())
         self.settings_button = self._icon_button("settings", "settings")
@@ -359,12 +365,13 @@ class Popup(QWidget):
         self.off_button = self._icon_button("power", "quit")
         row = QHBoxLayout(self.header)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(2)
+        row.setSpacing(0)
         if self._overhang:
             row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
         row.addWidget(self.status_label, 1)
-        for button in (self.documents_button, self.computer_button, self.memory_button, self.settings_button,
-                       self.new_chat_button, self.hide_button, self.off_button):
+        for button in (self.documents_button, self.computer_button, self.screen_button, self.memory_button,
+                       self.settings_button, self.new_chat_button, self.hide_button, self.off_button):
+            button.setProperty("header", "true")  # narrower, so that the state fits beside them
             row.addWidget(button)
         layout.addWidget(self.header)
         self.activity = ActivityLine()
@@ -375,7 +382,6 @@ class Popup(QWidget):
         self.composer = QFrame()
         self.composer.setObjectName("composer")
         self.input = QLineEdit()
-        self.input.setPlaceholderText(self._t("ask"))
         self.input.installEventFilter(self)
         self.mic_button = self._icon_button("mic", "mic")
         self.mic_button.setObjectName("mic")
@@ -472,6 +478,10 @@ class Popup(QWidget):
     # ------------------------------------------------------------ specialty and tools
 
     def _do(self, action: QuickAction) -> None:
+        if action.kind in ("ask", "teach") and not self._sees:  # these are about the screen
+            self.conversation.add_line(self._t("eye_is_off"), WARN_COLOR)
+            self._fit_height()
+            return
         if action.kind == "documents":
             self._ask_documents(True)
         elif action.kind == "computer":
@@ -743,7 +753,7 @@ class Popup(QWidget):
         self._leave_computer()
         self._leave_documents()
         self.agent_actions[target.label if target is not None else self._t("local")].setChecked(True)
-        self.input.setPlaceholderText(self._t("ask"))
+        self._ask_for_question()
         if self._overhang and getattr(self, "companion", None) is not None:
             self.companion.setToolTip(self._t("pet"))
         outside = target is not None
@@ -751,10 +761,38 @@ class Popup(QWidget):
         self._restyle(self.agent_button, "outside", outside)
         if outside:
             self.mode_button.setChecked(False)  # desktop control stays local
-        self.mode_button.setVisible(not outside and self._can_control)
+        self._offer_control()
         self.folder_button.setVisible(outside)
         self.tools_button.setVisible(not outside)
         self._set_folder(self._folder)
+
+    def _ask_for_question(self) -> None:
+        self.input.setPlaceholderText(self._t("ask" if self._sees else "ask_unseen"))
+
+    def _offer_control(self) -> None:
+        """Control needs the screen and stays with the local model."""
+        self.mode_button.setVisible(self._about_screen and self._can_control and self._sees)
+
+    def _set_seeing(self, on: bool) -> None:
+        """The user's switch for the look at the screen."""
+        self._sees = on
+        self._show_seeing()
+        if not on:
+            self.mode_button.setChecked(False)
+            self.screens.hide()  # an old picture would look like the current screen
+            self.permission.hide()
+        self._offer_control()
+        if self._agent is not None or self._about_screen:
+            self._ask_for_question()
+        self._apply_state(AgentState.LISTENING if self._recording else self._state)
+        self._fit_height()
+        self.seeing_changed.emit(on)
+
+    def _show_seeing(self) -> None:
+        self.screen_button.setIcon(icon("eye") if self._sees else icon("eye-off", AMBER))
+        words = self._t("seeing" if self._sees else "not_seeing")
+        self.screen_button.setToolTip(words)
+        self.screen_button.setAccessibleName(words)
 
     def _set_folder(self, folder: str) -> None:
         self._folder = folder
@@ -804,6 +842,7 @@ class Popup(QWidget):
         self.input.textEdited.connect(self._typing)
         self.stop_button.clicked.connect(self._send_stop)
         self.new_chat_button.clicked.connect(self._new_chat)
+        self.screen_button.clicked.connect(lambda: self._set_seeing(not self._sees))
         self.computer_button.clicked.connect(lambda: self._ask_about_computer(not self._with_computer))
         self.folder_button.clicked.connect(self._pick_folder)
         self.approve_button.clicked.connect(self._approve)
@@ -1153,7 +1192,8 @@ class Popup(QWidget):
     def _apply_state(self, state: AgentState) -> None:
         color = _STATE_COLOR[state]
         color = accent() if color == _ACCENT else color
-        words = "thinking_quietly" if state is AgentState.THINKING and not self._looking else state.value
+        words = "thinking_quietly" if state is AgentState.THINKING and not (
+            self._looking and self._sees) else state.value
         self.status_label.setText(self._t(words))
         self.status_label.setStyleSheet(f"color: {color or TEXT};")
         self.activity.show_activity(color)

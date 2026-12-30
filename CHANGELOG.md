@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- An eye in the window's header turns the look at the screen off and on. While it is off, no picture is taken, no window
+  text is read, desktop control is hidden, and GNOME no longer shows the screen as shared. The choice is kept.
 - `deskpilot kids`: a window for children of the Little Engineer courses. They choose Luna or Leo, how to be addressed and
   one of three age groups, then follow four courses in order: Scratch, Arduino, chemistry and 3D printing. Safety comes
   before the goal, and experiments ask the child to confirm that a grown-up is there. Help comes in steps and never gives the whole

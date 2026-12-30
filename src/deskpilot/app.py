@@ -111,6 +111,7 @@ class DeskPilotApp:
             log.error("DeskPilot is already running; use `deskpilot toggle`")
             return 1
 
+        await self.orch.allow_looking(self.profile.see_screen)
         if not self.profile.ready:
             await self._first_start()
         self._use_profile()
@@ -170,10 +171,12 @@ class DeskPilotApp:
             self.bus, self._send_intent, None if deaf else PushToTalkRecorder(), agents=agent_targets(self.cfg),
             language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
             place=WindowPlace(state_dir() / "window.json"), companion=self.cfg.ui.companion, can_control=SYSTEM == "linux",
-            who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom)
+            who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom,
+            sees=choice.see_screen)
         popup.hide_requested.connect(self.toggle)
         popup.quit_requested.connect(self._quit.set)
         popup.screen_allowed.connect(self._allow_screen)
+        popup.seeing_changed.connect(self._change_seeing)
         popup.pack_chosen.connect(self._change_pack)
         popup.pack_removed.connect(self._remove_pack)
         popup.pack_wanted.connect(lambda: self._open_setup("pack"))
@@ -185,7 +188,7 @@ class DeskPilotApp:
             if getattr(self, "_tray", None) is not None:
                 self._tray.hide()
                 self._make_tray()
-            if SYSTEM != "linux" and not self.access.granted():
+            if SYSTEM != "linux" and choice.see_screen and not self.access.granted():
                 popup.ask_for_screen(True)
             self.toggle()
 
@@ -194,6 +197,20 @@ class DeskPilotApp:
 
     def _remove_pack(self, pack_id: str) -> None:
         self._keep(self.profile.without_pack(pack_id))
+
+    def _change_seeing(self, on: bool) -> None:
+        """The eye in the window. Other choices are not touched, so the window stays as it is."""
+        self.profile = replace(self.profile, see_screen=on)
+        self.profiles.save(self.profile)
+        self._spawn(self._apply_seeing())
+
+    async def _apply_seeing(self) -> None:
+        """Open or close the way to the screen. The choice is read again: it may have changed meanwhile."""
+        await self.orch.allow_looking(self.profile.see_screen)
+        if SYSTEM == "linux":
+            await (self._open_portal() if self.profile.see_screen else self._close_portal())
+        elif self.profile.see_screen:
+            self._see_or_ask()
 
     def _keep(self, profile) -> None:
         """Save new choices. A new window is only needed when its language, words or colours change."""
@@ -260,6 +277,11 @@ class DeskPilotApp:
             installed = await self.engine.installed()
         machine = look_at_machine()
         plan_for = self._plan_for(machine, installed)
+
+        def keep(profile) -> None:
+            # The eye can have been used while this window was open; it is not one of its questions.
+            self._keep(replace(profile, see_screen=self.profile.see_screen))
+
         window = self._setup_window = SetupWindow(
             self.profile, detect_language(self.cfg.ui.language), machine, plan_for, installed, page)
         offered = window.profile
@@ -274,14 +296,14 @@ class DeskPilotApp:
             for task in list(work):
                 task.cancel()
             if window.profile not in (offered, self.profile):  # closed early, with something chosen
-                self._keep(window.profile)
+                keep(window.profile)
             self._setup_window = None
             window.deleteLater()
             done.set()
 
         window.prepare_wanted.connect(lambda profile, words: begin(self._prepare(window, plan_for(profile), machine, words)))
         window.pack_wanted.connect(lambda words: begin(self._write_pack(window, words)))
-        window.finished.connect(lambda profile: (self._keep(profile), window.close()))
+        window.finished.connect(lambda profile: (keep(profile), window.close()))
         window.closed.connect(close)
         window.show()
         window.raise_()
@@ -340,6 +362,10 @@ class DeskPilotApp:
     def _start_desktop(self) -> None:
         """See the screen if that is allowed already, else ask; and a menu, as there is no global shortcut."""
         self._make_tray()
+        if self.profile.see_screen:
+            self._see_or_ask()
+
+    def _see_or_ask(self) -> None:
         if self.access.granted():
             self._see_screen()
         else:
@@ -586,6 +612,9 @@ class DeskPilotApp:
     async def _open_portal(self) -> None:
         """Start the capture+input portal session; on failure stay in ask-only mode.
 
+        Does nothing while the user has turned the look at the screen off, also if that happens
+        while the system's dialog is open.
+
         Called at startup and again by agent mode while not yet granted (HLD §8:
         a refused or stale permission can be requested again).
         """
@@ -595,18 +624,31 @@ class DeskPilotApp:
         from deskpilot.platform.gnome_wayland.input import PortalInputSink
 
         async with self._portal_lock:
-            if self.session.started:
+            if not self.profile.see_screen:
                 return
             try:
-                await self.session.start()
+                await self.session.start()  # nothing happens if it is open already
             except PermissionDenied:
+                if not self.profile.see_screen:
+                    return
                 self.bus.publish(ErrorEvent(
                     "portal_denied", "Permission refused, so I answer without seeing the screen / "
                     "رُفض الإذن، سأجيب من دون رؤية الشاشة"))
                 return
             except PlatformError as exc:
                 log.warning("screen capture unavailable: %s", exc)
+                if not self.profile.see_screen:
+                    return
                 self.bus.publish(ErrorEvent("other", "I cannot see the screen on this computer, but I can answer other "
                                                      "questions / لا يمكنني رؤية الشاشة على هذا الجهاز، لكن أجيب عن غيرها"))
                 return
+            if not self.profile.see_screen:
+                await self.session.close()
+                return
             self.orch.attach_platform(PortalScreenSource(self.session), PortalInputSink(self.session))
+
+    async def _close_portal(self) -> None:
+        """End the session, so that the system no longer shows the screen as shared."""
+        async with self._portal_lock:
+            if not self.profile.see_screen:
+                await self.session.close()
