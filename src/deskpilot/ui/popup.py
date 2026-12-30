@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QActionGroup, QFont, QGuiApplication, QKeyEvent, QRegion
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -77,7 +77,7 @@ from deskpilot.events import (
     WatchComputerIntent,
 )
 from deskpilot.platform.base import Rect
-from deskpilot.ui.place import WindowPlace, keep_inside
+from deskpilot.ui.place import WindowPlace, keep_inside, stretched
 from deskpilot.ui.strings import Language, error_words, one_language, translator
 from deskpilot.ui.theme import (
     AMBER,
@@ -104,6 +104,7 @@ from deskpilot.ui.widgets import (
     DragHeader,
     Mood,
     PermissionBar,
+    ResizeHandle,
     ScreenStrip,
     SkyCard,
     StartView,
@@ -126,6 +127,11 @@ POPUP_WIDTH = 520
 POPUP_HEIGHT = 340
 _CONVERSATION_MIN, _CONVERSATION_MAX = 156, 380
 TOP_MARGIN = 40
+#: How wide the edges are that resize the window; they lie in the margins of the card.
+_EDGE, _CORNER = 7, 20
+_LEFT, _RIGHT, _BOTTOM = Qt.Edge.LeftEdge, Qt.Edge.RightEdge, Qt.Edge.BottomEdge
+#: Native Wayland does not say when the user lets go of an edge; this long without a change does.
+_SETTLED_MS = 800
 
 #: Colour of the running light in each state (None: nothing is running; "accent": the companion's own).
 _ACCENT = "accent"
@@ -245,8 +251,7 @@ class Popup(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         # macOS hides tool windows of a program that is not in front; this one has to stay.
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
-        self.setFixedWidth(POPUP_WIDTH)
-        self.setMinimumHeight(self._minimum_height)
+        self.setMinimumSize(POPUP_WIDTH, self._minimum_height)
         self.resize(POPUP_WIDTH, self._minimum_height)
         self._hidden_for_action = False
         load_fonts()
@@ -261,7 +266,7 @@ class Popup(QWidget):
         self._wire_signals()
         self._init_mic()
         self._apply_state(AgentState.IDLE)
-        self._move_to_place()
+        self._fit_height()
 
         # The bus may call us from a worker thread: only emit; the connection is queued
         # automatically when emitted from another thread.
@@ -318,7 +323,33 @@ class Popup(QWidget):
 
         self._build_composer(layout, agents)
         self._choose_agent(None)
+        self._build_handles()
         self._build_companion()
+
+    def _build_handles(self) -> None:
+        """The edges and corners to drag; the top one moves the window instead."""
+        self._stretch_from: QRect | None = None  # while an edge is held
+        self.handles: dict[Qt.Edge, ResizeHandle] = {}
+        for edges in (_LEFT, _RIGHT, _BOTTOM, _BOTTOM | _LEFT, _BOTTOM | _RIGHT):  # corners above edges
+            handle = self.handles[edges] = ResizeHandle(edges, self)
+            handle.started.connect(self._start_stretching)
+            handle.pulled.connect(lambda by, edges=edges: self._stretch(edges, by))
+            handle.finished.connect(lambda edges=edges: self._stop_stretching(edges))
+        end = _LEFT if self.layoutDirection() is Qt.LayoutDirection.RightToLeft else _RIGHT
+        self.handles[_BOTTOM | end].set_marked(True)
+        self._settled = QTimer(self)
+        self._settled.setSingleShot(True)
+        self._settled.setInterval(_SETTLED_MS)
+        self._settled.timeout.connect(lambda: self._stop_stretching(_BOTTOM | _LEFT | _RIGHT))
+
+    def _place_handles(self) -> None:
+        top, wide, high = self._overhang, self.width(), self.height()
+        side = high - top - 2 * _CORNER
+        self.handles[_LEFT].setGeometry(0, top + _CORNER, _EDGE, side)
+        self.handles[_RIGHT].setGeometry(wide - _EDGE, top + _CORNER, _EDGE, side)
+        self.handles[_BOTTOM].setGeometry(_CORNER, high - _EDGE, wide - 2 * _CORNER, _EDGE)
+        self.handles[_BOTTOM | _LEFT].setGeometry(0, high - _CORNER, _CORNER, _CORNER)
+        self.handles[_BOTTOM | _RIGHT].setGeometry(wide - _CORNER, high - _CORNER, _CORNER, _CORNER)
 
     def _build_companion(self) -> None:
         self.companion: Companion | None = None
@@ -336,6 +367,9 @@ class Popup(QWidget):
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
+        self._place_handles()
+        if self._stretch_from is not None and QGuiApplication.platformName() == "wayland":
+            self._settled.start()
         if self.companion is None:
             return
         self._card.layout().activate()
@@ -594,6 +628,9 @@ class Popup(QWidget):
         for pack in self._custom:
             packs.addAction(self._t("specialty_remove", name=pack.name.of(self._language))).triggered.connect(
                 lambda _=False, chosen=pack.id: self.pack_removed.emit(chosen))
+        self.size_action = menu.addAction(self._t("original_size"))
+        self.size_action.setEnabled(self._place.size is not None)
+        self.size_action.triggered.connect(self._reset_size)
         menu.addAction(self._t("change_companion")).triggered.connect(self.setup_wanted)
         return menu
 
@@ -863,13 +900,17 @@ class Popup(QWidget):
 
     # ------------------------------------------------------------ position
 
-    def _move_to_place(self) -> None:
-        """Where the user left it, or the top centre; always fully on a screen."""
+    def _area(self) -> QRect | None:
+        """The free part of the screen the window belongs to."""
         wanted = self._place.position
         screen = (QGuiApplication.screenAt(wanted) if wanted is not None else None) or QGuiApplication.primaryScreen()
-        if screen is None:
+        return screen.availableGeometry() if screen is not None else None
+
+    def _move_to_place(self) -> None:
+        """Where the user left it, or the top centre; always fully on a screen."""
+        wanted, area = self._place.position, self._area()
+        if area is None:
             return
-        area = screen.availableGeometry()
         if wanted is None:
             wanted = QPoint(area.x() + (area.width() - self.width()) // 2, area.y() + TOP_MARGIN)
         self.move(keep_inside(wanted, self.size(), area))
@@ -881,6 +922,50 @@ class Popup(QWidget):
     def _reset_place(self) -> None:
         self._place.save(None)
         self._move_to_place()
+
+    # ------------------------------------------------------------ size
+
+    def _start_stretching(self) -> None:
+        self._stretch_from = self.geometry()
+        self._needed_height(_CONVERSATION_MIN)  # an answer may have asked for more; it can scroll
+        if QGuiApplication.platformName() == "wayland":
+            self._settled.start()  # also after a click that changes nothing
+
+    def _stretch(self, edges: Qt.Edge, by: QPoint) -> None:
+        start = self._stretch_from
+        screen = QGuiApplication.screenAt(start.center()) or self.screen()
+        smallest = QSize(POPUP_WIDTH, self._needed_height(_CONVERSATION_MIN))
+        self.setGeometry(stretched(start, edges, by, smallest, screen.availableGeometry()))
+
+    def _stop_stretching(self, edges: Qt.Edge) -> None:
+        start, self._stretch_from = self._stretch_from, None
+        self._settled.stop()
+        if start is not None and self.size() != start.size():
+            # What was not dragged may only be for now: a card made it taller, or the screen is small.
+            chosen, sideways, down = self._place.size, edges & (_LEFT | _RIGHT), edges & _BOTTOM
+            size = QSize(self.width(), self.height() - self._overhang)
+            if not sideways and chosen is not None:
+                size.setWidth(chosen.width())
+            if not down:
+                size.setHeight(chosen.height() if chosen is not None else self._height_without_cards())
+            self._place.save_size(size)
+            if QGuiApplication.platformName() != "wayland":  # which tells no position
+                kept = self._place.position or self.pos()
+                self._place.save(QPoint(self.x() if sideways else kept.x(), self.y() if down else kept.y()))
+            self.size_action.setEnabled(True)
+        self._fit_height()
+
+    def _height_without_cards(self) -> int:
+        """The height of the card once what is only shown for now has gone."""
+        spacing = self._card.layout().spacing()
+        passing = (self.permission, self.gauges, self.documents, self.preview)
+        taken = sum(widget.height() + spacing for widget in passing if not widget.isHidden())
+        return max(POPUP_HEIGHT, self.height() - self._overhang - taken)
+
+    def _reset_size(self) -> None:
+        self._place.save_size(None)
+        self.size_action.setEnabled(False)
+        self._fit_height()
 
     # ------------------------------------------------------------ public API
 
@@ -899,7 +984,7 @@ class Popup(QWidget):
         if self.isVisible():
             self.hide()
             return
-        self._move_to_place()
+        self._fit_height()
         self.show()
         self.raise_()
         self.activateWindow()
@@ -924,7 +1009,7 @@ class Popup(QWidget):
         self._hidden_for_action = False
         if self.isVisible():
             return
-        self._move_to_place()
+        self._fit_height()
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         try:
             self.show()
@@ -932,20 +1017,35 @@ class Popup(QWidget):
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, False)
 
     def _fit_height(self) -> None:
-        """Fit the conversation and the approval card.
+        """Fit the conversation and the approval card, or keep the size the user chose.
 
         Never called between typing a question and capturing the screen: the area under the
         window is blanked in the capture, so another size would look like another screen.
         """
-        wanted = max(_CONVERSATION_MIN, min(_CONVERSATION_MAX, self.conversation.content_height() + 8))
-        self.conversation.setMinimumHeight(wanted)
+        if self._stretch_from is not None:
+            return  # an edge is held; this runs again when it is let go
+        chosen, area = self._place.size, self._area()
+        if chosen is None:
+            self.resize(POPUP_WIDTH, self.height())  # the text is measured at the width it will have
+            wanted = max(_CONVERSATION_MIN, min(_CONVERSATION_MAX, self.conversation.content_height() + 8))
+            self.resize(POPUP_WIDTH, self._needed_height(wanted))
+        else:
+            size = QSize(chosen.width(), chosen.height() + self._overhang)
+            if area is not None:
+                size = size.boundedTo(area.size())
+            self.resize(max(POPUP_WIDTH, size.width()), self.height())
+            self.resize(self.width(), max(size.height(), self._needed_height(_CONVERSATION_MIN)))
+        self._move_to_place()  # near the bottom edge, a taller window has to move up
+
+    def _needed_height(self, conversation: int) -> int:
+        """The least height of the window that leaves ``conversation`` pixels to the chat."""
+        self.conversation.setMinimumHeight(conversation)
         # Layouts re-measure lazily (queued LayoutRequest) and parents cache child hints;
         # invalidate bottom-up so the size hint reflects a label just shown or hidden.
         for layout in (self.preview.layout(), self._card.layout(), self.layout()):
             layout.invalidate()
             layout.activate()
-        self.resize(POPUP_WIDTH, max(self._minimum_height, self.layout().sizeHint().height()))
-        self._move_to_place()  # near the bottom edge, a taller window has to move up
+        return max(self._minimum_height, self.layout().sizeHint().height())
 
     def capture_exclusion(self) -> list[Rect]:
         """Screen rectangles the screen capture must blank out (the popup itself)."""

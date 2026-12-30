@@ -215,6 +215,7 @@ _WORDS: dict[str, tuple[str, str]] = {
     "specialty_new": ("New specialty…", "تخصص جديد…"),
     "specialty_remove": ("Remove “{name}”", "حذف «{name}»"),
     "specialty_now": ("Now specialised in: {name}", "صار تخصصي: {name}"),
+    "original_size": ("Original size", "الحجم الأصلي"),
     "change_companion": ("Companion, language and models…", "الرفيق واللغة والنماذج…"),
     # lectures and lessons
     "lecture_pick": ("A lecture: document or recording", "محاضرة: مستند أو تسجيل"),

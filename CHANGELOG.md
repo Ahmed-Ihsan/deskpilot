@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- The window can be resized by dragging its sides, its bottom edge or a lower corner. A chosen size is kept: long answers
+  scroll inside it. "Original size" in the settings menu brings back the size that follows the answer.
 - Answers are easier to read: headings in two sizes, tables that follow the direction of their language, quotes with a bar,
   lists whose marks have a column of their own, code with its language and a copy button, and one line for each source.
   Web links open in the browser and show their real address first. While an answer arrives, unfinished marks stay hidden,
