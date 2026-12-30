@@ -238,6 +238,35 @@ _WORDS: dict[str, tuple[str, str]] = {
     "text_smaller": ("Smaller", "\u200fتصغير"),
     "text_usual": ("Usual size", "\u200fالحجم المعتاد"),
     "change_companion": ("Companion, language and models…", "الرفيق واللغة والنماذج…"),
+    # linked phones
+    "phones": ("Phones…", "الهواتف…"),
+    "phone_title": ("Ask from your phone", "⟨اسألي|اسأل⟩ من ⟨هاتفكِ|هاتفك⟩"),
+    "phone_active": ("Answering your phone", "أجيب عن سؤال من ⟨هاتفكِ|هاتفك⟩"),
+    "phone_about": ("Your phone asks, and the models on this computer answer over your local network. It works without internet. "
+                    "A phone never sees the screen and cannot control the computer.",
+                    "⟨تسألين|تسأل⟩ من الهاتف، فتجيب نماذج هذا الحاسوب عبر الشبكة المحلية، حتى بلا إنترنت. "
+                    "لا يرى الهاتف الشاشة ولا يتحكم بالحاسوب."),
+    "phone_scan": ("Open DeskPilot on your phone and scan this code. It links one phone and is valid for 5 minutes, "
+                   "then a new one appears. Both must be on the same network.",
+                   "⟨افتحي|افتح⟩ تطبيق DeskPilot في الهاتف ⟨وامسحي|وامسح⟩ هذا الرمز. يربط هاتفًا واحدًا وصالح مدة 5 دقائق، "
+                   "ثم يظهر رمز جديد. يجب أن يكون الجهازان على الشبكة نفسها."),
+    "phone_no_network": ("This computer is on no local network. Join a Wi-Fi network or the hotspot of your phone, then open "
+                         "this window again.",
+                         "هذا الحاسوب غير متصل بشبكة محلية. ⟨اتصلي|اتصل⟩ بشبكة واي فاي أو بنقطة اتصال ⟨هاتفكِ|هاتفك⟩، "
+                         "ثم ⟨افتحي|افتح⟩ هذه النافذة من جديد."),
+    "phone_port": ("Another program uses the port that phones need. Close it, or set another one with [phone] port in the "
+                   "configuration.",
+                   "يستخدم برنامج آخر المنفذ الذي تحتاجه الهواتف. ⟨أغلقيه|أغلقه⟩، أو ⟨اختاري|اختر⟩ منفذًا آخر في الإعدادات "
+                   "‎([phone] port)‎."),
+    "phone_on": ("Let phones ask", "السماح للهواتف"),
+    "phone_off": ("Switch off", "إيقاف السماح"),
+    "phone_copy": ("Copy link", "نسخ الرابط"),
+    "phone_copied": ("Copied", "نُسخ"),
+    "phone_code": ("QR code that links a phone", "رمز QR لربط هاتف"),
+    "phone_linked": ("Linked phones", "الهواتف المربوطة"),
+    "phone_remove": ("Remove", "إزالة"),
+    "phone_remove_sure": ("Really remove?", "تأكيد الإزالة؟"),
+    "phone_close": ("Close", "إغلاق"),
     # lectures and lessons
     "lecture_pick": ("A lecture: document or recording", "محاضرة: مستند أو تسجيل"),
     "lecture_files": ("Lectures", "محاضرات"),

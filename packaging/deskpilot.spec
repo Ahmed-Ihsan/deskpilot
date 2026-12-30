@@ -12,7 +12,7 @@ a = Analysis(
     pathex=[str(root / "src")],
     datas=[(str(root / "src/deskpilot/ui/fonts"), "deskpilot/ui/fonts"),
            (str(root / "src/deskpilot/kids"), "deskpilot/kids")],
-    hiddenimports=["PySide6.QtMultimedia", "PySide6.QtSvg", "PySide6.QtTextToSpeech", "sounddevice"],
+    hiddenimports=["PySide6.QtMultimedia", "PySide6.QtSvg", "PySide6.QtTextToSpeech", "PySide6.QtNetwork", "sounddevice"],
     # Parts of Qt that are never used and would double the size.
     excludes=["tkinter", "pytest", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
               "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtCharts", "PySide6.QtDataVisualization", *linux_only],
