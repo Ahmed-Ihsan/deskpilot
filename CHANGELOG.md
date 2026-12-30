@@ -10,7 +10,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - `deskpilot kids`: a window for children of the Little Engineer courses. They choose Luna or Leo, how to be addressed and
   one of three age groups, then follow four courses in order: Scratch, Arduino, chemistry and 3D printing. Safety comes
-  before the goal, and experiments begin only when a grown-up is there. Help comes in steps and never gives the whole
+  before the goal, and experiments ask the child to confirm that a grown-up is there. Help comes in steps and never gives the whole
   solution. It needs no model, account or internet and keeps only the choices and finished missions. The missions are
   drafts until a teacher has reviewed them.
 - For everyone, not only for people who write software: the first start asks who keeps you company, how to address you and
