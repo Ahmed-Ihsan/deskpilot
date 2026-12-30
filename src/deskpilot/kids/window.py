@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from deskpilot.core.grammar import speak
-from deskpilot.kids.course import LEVELS, Child, ChildStore, Course, Level, Mission
+from deskpilot.kids.course import LEVELS, Child, ChildStore, Course, Hint, Level, Mission
 from deskpilot.kids.drawing import (
     BLUE,
     DEEP,
@@ -37,6 +37,7 @@ from deskpilot.kids.drawing import (
     feather,
     gear,
     grid,
+    paint_scene,
 )
 from deskpilot.ui.theme import DISPLAY_FAMILY, FONT_FAMILIES, load_fonts, use_accent
 from deskpilot.ui.widgets import Act, Companion
@@ -83,6 +84,8 @@ QLabel#noteWhite {{ font-size: 14px; color: {LINE}; }}
 QLabel#talk {{ font-size: {px(18)}; font-weight: 600; }}
 QLabel#idea {{ font-size: {px(15)}; color: {SOFT}; }}
 QLabel#rung {{ font-family: "{DISPLAY_FAMILY}"; font-size: {px(16)}; font-weight: 700; color: {BLUE}; }}
+QLabel#care {{ background: #fff8e1; border: 2px solid {GOLD}; border-radius: 14px; padding: 8px 14px; font-size: {px(14)}; }}
+QLabel#code {{ background: {DEEP}; color: white; border-radius: 14px; padding: 12px 16px; font-family: "{QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont).family()}"; font-size: 13px; }}
 QLabel#count {{ font-family: "{DISPLAY_FAMILY}"; font-size: 22px; font-weight: 700; color: {BLUE}; }}
 QPushButton {{ background: white; border: 2px solid {LINE}; border-radius: 18px; padding: 10px 22px; font-size: {px(17)}; font-weight: 600; }}
 QPushButton:hover {{ border-color: {BLUE}; }}
@@ -204,6 +207,109 @@ class Gears(QWidget):
         p.end()
 
 
+def blueprint(p: QPainter, sheet: QWidget) -> None:
+    box = QRectF(sheet.rect()).adjusted(1, 1, -1, -1)
+    clip = QPainterPath()
+    clip.addRoundedRect(box, 28, 28)
+    p.setClipPath(clip)
+    ink = QLinearGradient(0, 0, 0, box.height())
+    ink.setColorAt(0, QColor(BLUE))
+    ink.setColorAt(1, QColor(DEEP))
+    p.fillRect(box, ink)
+    lines = QColor("white")
+    lines.setAlphaF(0.13)
+    grid(p, box, lines)
+
+
+class Card(QAbstractButton):
+    """A course on the shelf, with a picture of what is made there."""
+
+    def __init__(self, course: Course, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.course, self.state, self.count, self.of = course, "locked", 0, 4
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_state(self, state: str, count: int, of: int) -> None:
+        self.state, self.count, self.of = state, count, of
+        self.setEnabled(state != "locked")
+        words = {"done": "مكتمل", "now": "مسارك الآن", "locked": "مغلق"}[state]
+        self.setAccessibleName(f"{self.course.title}. {words}. {count} من {of}")
+        self.update()
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(self.rect()).adjusted(5, 5, -5, -5)
+        locked = self.state == "locked"
+        if locked:
+            p.setPen(QPen(QColor("#8ea6dc"), 2, Qt.PenStyle.DashLine))
+            p.setBrush(QColor("#2247ac"))
+        else:
+            p.setPen(QPen(QColor(GOLD if self.hasFocus() else "white"), 5))
+            p.setBrush(QColor("white"))
+        p.drawRoundedRect(box, 22, 22)
+        wide = box.width() - 24
+        p.save()
+        p.translate(box.left() + 12, box.top() + 14)
+        p.setOpacity(0.35 if locked else 1)
+        window = QPainterPath()
+        window.addRoundedRect(QRectF(0, 0, wide, wide * 0.66), 14, 14)
+        p.setClipPath(window)
+        p.fillPath(window, QColor("white" if locked else SKY))
+        p.setFont(self.font())
+        paint_scene(p, self.course.cover, wide, wide * 0.66, 0.45)
+        p.restore()
+        font = QFont(DISPLAY_FAMILY)
+        font.setPixelSize(23)
+        font.setWeight(QFont.Weight.Bold)
+        p.setFont(font)
+        p.setPen(QColor("#a9bce8" if locked else BLUE))
+        p.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        p.drawText(QRectF(box.left(), box.top() + wide * 0.66 + 22, box.width(), 40), Qt.AlignmentFlag.AlignCenter, self.course.title)
+        step = 34
+        for i in range(self.of):
+            at = QPointF(box.center().x() + (self.of - 1) * step / 2 - i * step, box.bottom() - 28)
+            if i < self.count:
+                feather(p, at, 24)
+            else:
+                p.setPen(QPen(QColor("#8ea6dc" if locked else LINE), 2))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(at, 9, 9)
+        p.end()
+
+
+class Shelf(QWidget):
+    """All courses in their order; the helper stands on the one that is open."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cards: list[Card] = []
+        self.owl: Companion | None = None
+        self.now = 0
+
+    def arrange(self) -> None:
+        gap = 18
+        wide = (self.width() - 56 - gap * (len(self.cards) - 1)) // max(1, len(self.cards))
+        high = round(wide * 0.66 + 128)
+        top = round(max(150, (self.height() - high) / 2 + 40))
+        for i, card in enumerate(self.cards):
+            card.setGeometry(self.width() - 28 - wide - i * (wide + gap), top, wide, high)
+        if self.owl is not None and self.cards:
+            place = self.cards[self.now].geometry()
+            self.owl.move(place.center().x() - self.owl.width() // 2, top - self.owl.height() + 10)
+            self.owl.raise_()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self.arrange()
+        super().resizeEvent(event)
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        blueprint(p, self)
+        p.end()
+
+
 class Station(QAbstractButton):
     """A mission on the plan."""
 
@@ -285,17 +391,7 @@ class Plan(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802 - Qt override
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        clip = QPainterPath()
-        clip.addRoundedRect(box, 28, 28)
-        p.setClipPath(clip)
-        ink = QLinearGradient(0, 0, 0, box.height())
-        ink.setColorAt(0, QColor(BLUE))
-        ink.setColorAt(1, QColor(DEEP))
-        p.fillRect(box, ink)
-        lines = QColor("white")
-        lines.setAlphaF(0.13)
-        grid(p, box, lines)
+        blueprint(p, self)
         way = QPainterPath(self.place(0))
         for i in range(1, len(self.stations)):
             a, b = self.place(i - 1), self.place(i)
@@ -315,9 +411,11 @@ class Plan(QWidget):
 # ---------------------------------------------------------------- the window
 
 class KidsWindow(QWidget):
-    def __init__(self, child: Child, course: Course, store: ChildStore | None = None, speaker: Speaker | None = None) -> None:
+    def __init__(self, child: Child, courses: Sequence[Course], store: ChildStore | None = None, speaker: Speaker | None = None) -> None:
         super().__init__()
-        self.child, self.course, self._store = child, course, store
+        self.child, self.courses, self._store = child, tuple(courses), store
+        self.course = self._current_course()
+        self._go_on: Callable[[], None] = self.ask_check
         self.speaker = speaker if speaker is not None else Speaker()
         self.mission: Mission | None = None
         self.shown_hints = 0
@@ -331,7 +429,7 @@ class KidsWindow(QWidget):
         self._outer.setContentsMargins(0, 0, 0, 0)
         self._paper: QWidget | None = None
         self.confetti = Confetti(self)
-        self._build("map" if child.level else "start")
+        self._build("tracks" if child.level else "start")
 
     def say(self, text: str) -> str:
         return speak(text, self.child.address, self.child.voice)
@@ -343,6 +441,9 @@ class KidsWindow(QWidget):
     @property
     def missions(self) -> list[Mission]:
         return self.course.levels[self.level]
+
+    def _current_course(self) -> Course:
+        return self.courses[self.child.open_courses(self.courses, self.level) - 1]
 
     # ------------------------------------------------------------ building
 
@@ -361,7 +462,7 @@ class KidsWindow(QWidget):
         column.setSpacing(12)
         column.addLayout(self._header())
         self.stack = QStackedWidget()
-        self._pages = {"start": self._start_page(), "map": self._map_page(), "mission": self._mission_page()}
+        self._pages = {"start": self._start_page(), "tracks": self._tracks_page(), "map": self._map_page(), "mission": self._mission_page()}
         for widget in self._pages.values():
             self.stack.addWidget(widget)
         column.addWidget(self.stack, 1)
@@ -374,13 +475,16 @@ class KidsWindow(QWidget):
 
     def _show(self, page: str) -> None:
         self.stack.setCurrentWidget(self._pages[page])
-        self.back.setVisible(page == "mission")
-        self.change.setVisible(page == "map")
+        self.back.setVisible(page in ("map", "mission"))
+        self.back.setText("المسارات" if page == "map" else "الخريطة")
+        self.change.setVisible(page == "tracks")
         self._count_box.setVisible(page != "start")
         self._count.setText(str(self.child.feathers))
         if page == "map":
             self._fill_map()
-        {"start": self.begin, "map": self.plan.stations[self.plan.now], "mission": self.done}[page].setFocus()
+        if page == "tracks":
+            self._fill_tracks()
+        {"start": self.begin, "tracks": self.shelf.cards[self.shelf.now], "map": self.plan.stations[self.plan.now], "mission": self.done}[page].setFocus()
 
     def _header(self) -> QHBoxLayout:
         row = QHBoxLayout()
@@ -389,7 +493,7 @@ class KidsWindow(QWidget):
         emblem.setPixmap(picture("esc-icon-blue.svg", 58))
         emblem.setAccessibleName("نادي المهندس العلمي")
         brand.setObjectName("brand")
-        self.back = self._button("الخريطة", "plain", self._leave_mission)
+        self.back = self._button("الخريطة", "plain", self._go_back)
         self.change = self._button("تغيير الرفيق والعمر", "plain", lambda: self._show("start"))
         self._count_box = QWidget()
         inside = QHBoxLayout(self._count_box)
@@ -513,12 +617,51 @@ class KidsWindow(QWidget):
 
     def _begin(self) -> None:
         self._save()
-        self._build("map")
-        self.plan.owl.play(Act.WAVE)
+        self.course = self._current_course()
+        self._build("tracks")
+        self.shelf.owl.play(Act.WAVE)
 
     def _save(self) -> None:
         if self._store is not None:
             self._store.save(self.child)
+
+    # ------------------------------------------------------------ the courses
+
+    def _tracks_page(self) -> QWidget:
+        self.shelf = Shelf()
+        inside = QVBoxLayout(self.shelf)
+        inside.setContentsMargins(28, 18, 28, 16)
+        title = QLabel(self.say("مسارات ⟨المهندسة|المهندس⟩"))
+        title.setObjectName("sheet")
+        inside.addWidget(title)
+        inside.addStretch(1)
+        for course in self.courses:
+            card = Card(course, self.shelf)
+            card.clicked.connect(lambda _=False, chosen=course: self.enter(chosen))
+            self.shelf.cards.append(card)
+        self.shelf.owl = Companion(self.shelf, who=self.child.companion, outfit="engineer", side=132)
+        self.shelf.owl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        return self.shelf
+
+    def _fill_tracks(self) -> None:
+        reach = self.child.open_courses(self.courses, self.level)
+        for i, card in enumerate(self.shelf.cards):
+            missions = card.course.levels[self.level]
+            count = sum(self.child.finished(self.level, mission) for mission in missions)
+            card.set_state("done" if count == len(missions) else "now" if i < reach else "locked", count, len(missions))
+        self.shelf.now = reach - 1
+        self.shelf.arrange()
+
+    def enter(self, course: Course) -> None:
+        self.course = course
+        self._build("map")
+        self.plan.owl.play(Act.WAVE)
+
+    def _go_back(self) -> None:
+        if self.page == "mission":
+            self._leave_mission()
+        else:
+            self._show("tracks")
 
     # ------------------------------------------------------------ the plan
 
@@ -533,7 +676,7 @@ class KidsWindow(QWidget):
         self._map_title.setObjectName("sheet")
         inside.addWidget(self._map_title)
         inside.addStretch(1)
-        note = QLabel("مهمات تجريبية، بانتظار مراجعة المدرب" if self.course.draft else "")
+        note = QLabel("  ".join(filter(None, ["مهمات تجريبية، بانتظار مراجعة المدرب." if self.course.draft else "", self.course.note])))
         note.setObjectName("noteWhite")
         inside.addWidget(note)
         for i, mission in enumerate(self.missions):
@@ -547,8 +690,8 @@ class KidsWindow(QWidget):
 
     def _fill_map(self) -> None:
         reach = self.child.open_missions(self.missions, self.level)
-        all_done = all(self.child.finished(self.level, mission) for mission in self.missions)
-        self._map_title.setText(self.say("⟨أحسنتِ، أكملتِ|أحسنت، أكملت⟩ مخطط Scratch كله!") if all_done else "مخطط Scratch")
+        all_done = self.child.finished_course(self.level, self.course)
+        self._map_title.setText(self.say(f"⟨أحسنتِ، أكملتِ|أحسنت، أكملت⟩ مخطط {self.course.title} كله!") if all_done else f"مخطط {self.course.title}")
         for i, (station, mission) in enumerate(zip(self.plan.stations, self.missions, strict=True)):
             done = self.child.finished(self.level, mission)
             station.set_state("done" if done else "now" if i < reach else "locked")
@@ -587,7 +730,7 @@ class KidsWindow(QWidget):
         buttons = QVBoxLayout()
         buttons.setSpacing(10)
         self.help = self._button(self.say("⟪ساعديني|ساعدني⟫"), "", self.next_hint)
-        self.done = self._button("أكملتها!", "main", self.ask_check)
+        self.done = self._button("أكملتها!", "main", lambda: self._go_on())
         self.listen = self._button("اسمع", "plain", self._read_aloud)
         for button in (self.help, self.done):
             button.setMinimumHeight(round(50 * _BIG[self.level]))
@@ -597,22 +740,35 @@ class KidsWindow(QWidget):
         talk.addWidget(self._title)
         talk.addWidget(self.bubble)
         talk.addLayout(below)
+        self.care = QLabel()
+        self.care.setObjectName("care")
+        self.care.setWordWrap(True)
+        talk.addSpacing(6)
+        talk.addWidget(self.care)
         talk.addStretch(1)
 
         sight = QVBoxLayout()
         sight.setSpacing(10)
-        caption = QLabel("هكذا تبدو النتيجة")
+        self._caption = caption = QLabel("هكذا تبدو النتيجة. رسم مبسّط، وليس مخطط توصيل." if self.course.id == "arduino" else "هكذا تبدو النتيجة")
         caption.setObjectName("note")
         self.film = Film()
         self.film.setMinimumHeight(250)
         self._blocks_name = QLabel()
         self._blocks_name.setObjectName("rung")
         self.blocks = BlocksView()
+        self.code = QLabel()
+        self.code.setObjectName("code")
+        self.code.setTextFormat(Qt.TextFormat.PlainText)
+        self.code.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.code.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.sketch = Film()
+        self.sketch.setFixedHeight(220)
         self._blocks_box = QWidget()
         inside = QVBoxLayout(self._blocks_box)
         inside.setContentsMargins(0, 4, 0, 0)
         inside.addWidget(self._blocks_name)
-        inside.addWidget(self.blocks)
+        for view in (self.blocks, self.code, self.sketch):
+            inside.addWidget(view)
         inside.addStretch(1)
         sight.addWidget(caption)
         sight.addWidget(self.film)
@@ -625,12 +781,32 @@ class KidsWindow(QWidget):
     def open(self, mission: Mission) -> None:
         self.mission, self.shown_hints = mission, 0
         self._title.setText(mission.title)
-        self._tell("", mission.goal, mission.idea)
         self._ask_nothing()
-        self._show_blocks(None)
+        self._show_hint(None)
+        self.care.setText("السلامة: " + mission.care)
+        self.care.setVisible(bool(mission.care))
+        if mission.kit or mission.care or mission.adult:
+            self._prepare(mission)
+        else:
+            self._tell("", mission.goal, mission.idea)
         self.film.play(mission.scene)
         self._show("mission")
         self.owl.play(Act.WAVE)
+        if self.level == "small":
+            self._read_aloud()
+
+    def _prepare(self, mission: Mission) -> None:
+        """What is needed and what is dangerous comes before the goal; some things wait for a grown-up."""
+        self._tell("قبل أن نبدأ", "نحتاج: " + "، ".join(mission.kit) + "." if mission.kit else "نحضّر المكان أولاً.")
+        self.help.hide()
+        self.done.setText(("معي شخص كبير، هيا" if mission.adult else "كل شيء جاهز") + _RTL)
+        self._go_on = self._start_mission
+
+    def _start_mission(self) -> None:
+        assert self.mission is not None
+        self._ask_nothing()
+        self._tell("", self.mission.goal, self.mission.idea)
+        self.owl.play(Act.HAPPY)
         if self.level == "small":
             self._read_aloud()
 
@@ -647,13 +823,25 @@ class KidsWindow(QWidget):
         self.listen.setVisible(self.speaker.ready)
 
     def _read_aloud(self) -> None:
-        self.speaker.say(". ".join(filter(None, [self._talk.text(), *(b.text() for b in self.options)])))
+        care = self.care.text() if self._go_on == self._start_mission else ""
+        self.speaker.say(". ".join(filter(None, [self._talk.text(), care, *(b.text() for b in self.options)])))
 
-    def _show_blocks(self, hint) -> None:
-        self._blocks_box.setVisible(bool(hint and hint.blocks))
-        if hint and hint.blocks:
-            self._blocks_name.setText(_LADDER[hint.kind])
+    def _show_hint(self, hint: Hint | None) -> None:
+        long = hint is not None and hint.code.count("\n") > 12  # a program needs the whole column
+        self.film.setVisible(not long)
+        self._caption.setVisible(not long)
+        self._blocks_box.setVisible(hint is not None)
+        if hint is None:
+            return
+        self._blocks_name.setText(_LADDER[hint.kind])
+        self.blocks.setVisible(bool(hint.blocks))
+        self.code.setVisible(bool(hint.code))
+        self.sketch.setVisible(bool(hint.scene))
+        if hint.blocks:
             self.blocks.show_blocks(hint.blocks, _BIG[self.level])
+        self.code.setText(hint.code)
+        if hint.scene:
+            self.sketch.play(hint.scene)
 
     def next_hint(self) -> None:
         """One rung further: a question, a nudge, an example, the next step. Never the solution."""
@@ -666,8 +854,8 @@ class KidsWindow(QWidget):
         hint = hints[self.shown_hints]
         self.shown_hints += 1
         self._tell(f"{_LADDER[hint.kind]} ({self.shown_hints} من {len(hints)})", hint.text)
-        if hint.blocks:
-            self._show_blocks(hint)
+        if hint.blocks or hint.code or hint.scene:
+            self._show_hint(hint)
         self.help.setText(self.say("⟪ساعديني|ساعدني⟫ أكثر") + _RTL)
         self.owl.play(Act.TILT if hint.kind == "question" else Act.PROUD)
         if self.level == "small":
@@ -685,6 +873,7 @@ class KidsWindow(QWidget):
         self.help.show()
         self.done.setText("أكملتها!" + _RTL)
         self.done.show()
+        self._go_on = self.ask_check
 
     def ask_check(self) -> None:
         """A small question about what the child just made."""
@@ -694,6 +883,7 @@ class KidsWindow(QWidget):
         self._tell("سؤال أخير", check.question)
         self.help.hide()
         self.done.hide()
+        self.care.hide()
         for i, words in enumerate(check.options):
             button = self._button(self.say(words), "", lambda chosen=i: self.answer(chosen))
             self._option_box.addWidget(button)
@@ -719,9 +909,8 @@ class KidsWindow(QWidget):
         self._count.setText(str(self.child.feathers))
         self.help.hide()
         self.done.setText("إلى الخريطة")
-        self.done.clicked.disconnect()
-        self.done.clicked.connect(self._after_success)
-        self._show_blocks(None)
+        self._go_on = self._after_success
+        self._show_hint(None)
         self.owl.play(Act.HAPPY)
         self.confetti.burst()
         QTimer.singleShot(1500, lambda: self.owl.play(Act.HOP) if self.page == "mission" else None)
@@ -729,10 +918,10 @@ class KidsWindow(QWidget):
             self._read_aloud()
 
     def _after_success(self) -> None:
-        self.done.clicked.disconnect()
-        self.done.clicked.connect(lambda: self.ask_check())
         self._leave_mission()
         self.plan.owl.play(Act.HOP)
+        if self.child.finished_course(self.level, self.course):
+            self.confetti.burst()
 
     def event(self, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Close:
@@ -745,10 +934,10 @@ def run_kids() -> int:
     from PySide6.QtWidgets import QApplication
 
     from deskpilot.config import state_dir
-    from deskpilot.kids.course import load_course
+    from deskpilot.kids.course import load_courses
 
     app = QApplication.instance() or QApplication([])
     store = ChildStore(state_dir() / "little-engineer.json")
-    window = KidsWindow(store.load(), load_course(), store)
+    window = KidsWindow(store.load(), load_courses(), store)
     window.show()
     return app.exec()

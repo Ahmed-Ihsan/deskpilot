@@ -13,11 +13,13 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
+from deskpilot.kids.scenes import SCENES, draw
+
 BLUE, DEEP, SKY, LINE = "#1a3b9d", "#12296f", "#dfe8fb", "#c5d3f3"
 INK, SOFT, GOLD = "#16224a", "#5b6a94", "#ffc53d"
 #: As in Scratch, so that a child finds the drawer by its colour.
 BLOCK = {"event": "#e0a800", "motion": "#4c97ff", "looks": "#9966ff", "control": "#ef9b16", "sensing": "#3aa6cc",
-         "operator": "#4caf50", "variable": "#f27f0c", "mine": "#ee5a78"}
+         "operator": "#4caf50", "variable": "#f27f0c", "mine": "#ee5a78", "pin": "#0c8f9c"}
 
 
 def grid(p: QPainter, area: QRectF, color: QColor, step: int = 24) -> None:
@@ -227,7 +229,7 @@ class Film(QWidget):
         p.fillRect(QRectF(0, ground, w, h), QColor(SKY))
         p.setPen(QPen(QColor(BLUE), 2))
         p.drawLine(QPointF(0, ground), QPointF(w, ground))
-        getattr(self, f"_{self._scene}")(p, w, h, ground, t)
+        paint_scene(p, self._scene, w, h, t)
         p.restore()
         p.setPen(QPen(QColor(LINE), 1.5))
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -370,7 +372,13 @@ class Film(QWidget):
             _hand(p, QPointF(w - 28, 26))
 
 
-
+def paint_scene(p: QPainter, name: str, w: float, h: float, t: float) -> None:
+    """One moment of a film, from 0 to 1."""
+    p.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    if name in SCENES:
+        draw(p, name, w, h, t)
+    else:
+        getattr(Film, f"_{name}")(Film, p, w, h, h * 0.80, t)
 
 
 def _soft(t: float) -> float:

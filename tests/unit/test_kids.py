@@ -6,12 +6,15 @@ import re
 import pytest
 
 from deskpilot.core.grammar import speak
-from deskpilot.kids.course import CATEGORIES, LEVELS, Child, ChildStore, load_course
+from deskpilot.kids.course import CATEGORIES, LEVELS, Child, ChildStore, load_courses
 from deskpilot.kids.drawing import Film
+from deskpilot.kids.scenes import SCENES
 from deskpilot.kids.window import KidsWindow, picture
 
-COURSE = load_course()
-ALL = [(level, mission) for level in LEVELS for mission in COURSE.levels[level]]
+COURSES = load_courses()
+SCRATCH, ARDUINO, CHEMISTRY, PRINTING = COURSES
+ALL = [(level, mission) for course in COURSES for level in LEVELS for mission in course.levels[level]]
+THERE = set(SCENES) | {name[1:] for name in vars(Film) if name.startswith("_")}
 
 
 class Voice:
@@ -26,9 +29,20 @@ class Voice:
 
 
 def window(child=None, store=None, voice=None):
-    shown = KidsWindow(child or Child(level="middle"), COURSE, store, voice or Voice())
+    shown = KidsWindow(child or Child(level="middle"), COURSES, store, voice or Voice())
     shown.show()
     return shown
+
+
+def finished(level, *courses):
+    return tuple(f"{level}/{mission.id}" for course in courses for mission in course.levels[level])
+
+
+def ready(shown, mission):
+    """Opens a mission and says that everything is prepared."""
+    shown.open(mission)
+    if shown._rung.text() == "قبل أن نبدأ":
+        shown.done.click()
 
 
 def walk(blocks):
@@ -41,13 +55,13 @@ def walk(blocks):
 
 @pytest.mark.parametrize("level,mission", ALL, ids=[f"{lv}-{m.id}" for lv, m in ALL])
 def test_every_mission_can_be_shown_and_never_gives_everything_away(level, mission):
-    assert callable(getattr(Film, f"_{mission.scene}"))
+    assert {mission.scene, *(hint.scene for hint in mission.hints)} - {""} <= THERE
     kinds = [hint.kind for hint in mission.hints]
     assert kinds == ["question", "hint", "example", "step"][: 3 if level == "big" else 4]
     for hint in mission.hints:
         assert {block[0] for block in walk(hint.blocks)} <= CATEGORIES
-        assert hint.kind not in ("question", "hint") or not hint.blocks
-    texts = [mission.goal, mission.idea, mission.extra, mission.check.question, mission.check.why, *mission.check.options,
+        assert hint.kind not in ("question", "hint") or not (hint.blocks or hint.code or hint.scene)
+    texts = [mission.goal, mission.idea, mission.extra, mission.check.question, mission.check.why, *mission.check.options, mission.care, *mission.kit,
              *(hint.text for hint in mission.hints)]
     for text in texts:
         for form in "fm":
@@ -55,8 +69,10 @@ def test_every_mission_can_be_shown_and_never_gives_everything_away(level, missi
 
 
 def test_the_missions_are_marked_as_drafts_until_a_teacher_has_read_them():
-    assert COURSE.draft and all(len(COURSE.levels[level]) == 4 for level in LEVELS)
-    assert "بانتظار مراجعة المدرب" in " ".join(label.text() for label in window().findChildren(type(window()._map_title)))
+    assert all(course.draft and len(course.levels[level]) == 4 for course in COURSES for level in LEVELS)
+    assert len({mission.id for _, mission in ALL}) == len(ALL)  # finished missions are remembered by it
+    shown = window()
+    assert "بانتظار مراجعة المدرب" in " ".join(label.text() for label in shown.findChildren(type(shown._map_title)))
 
 
 def test_a_child_chooses_helper_form_and_age_and_begins(tmp_path):
@@ -67,7 +83,7 @@ def test_a_child_chooses_helper_form_and_age_and_begins(tmp_path):
     shown.addresses["m"].click()
     shown.ages["small"].click()
     shown.begin.click()
-    assert shown.page == "map" and shown.plan.owl.who == "leo" and shown.plan.owl.outfit == "engineer"
+    assert shown.page == "tracks" and shown.plan.owl.who == "leo" and shown.plan.owl.outfit == "engineer"
     assert store.load() == Child("leo", "m", "small")
     assert set(json.loads((tmp_path / "child.json").read_text())) == {"companion", "address", "level", "done"}  # no age, no name
 
@@ -79,6 +95,7 @@ def test_words_are_larger_for_the_youngest():
 
 def test_missions_open_one_after_the_other():
     shown = window(Child(level="middle", done=("middle/keys", "big/edge")))
+    shown.enter(SCRATCH)
     assert [station.state for station in shown.plan.stations] == ["done", "now", "locked", "locked"]
     shown.plan.stations[2].click()
     assert shown.page == "map"
@@ -88,7 +105,7 @@ def test_missions_open_one_after_the_other():
 
 def test_help_comes_in_steps_and_ends_with_the_teacher():
     shown = window(Child(level="small"))
-    shown.open(shown.missions[2])
+    ready(shown, shown.missions[2])
     assert shown._blocks_box.isHidden()
     seen = []
     for _ in range(4):
@@ -120,13 +137,73 @@ def test_only_the_youngest_hear_everything_without_asking():
     for level, spoken in (("small", 3), ("big", 0)):
         voice = Voice()
         shown = window(Child(level=level), voice=voice)
-        shown.open(shown.missions[0])
+        ready(shown, shown.missions[0])
         shown.next_hint()
         shown.ask_check()
         assert len(voice.said) == spoken
     silent = window(voice=Voice(ready=False))
     silent.open(silent.missions[0])
     assert silent.listen.isHidden()
+
+
+def test_courses_open_in_their_order():
+    shown = window(Child(level="middle", done=finished("middle", SCRATCH) + ("middle/blink",)))
+    assert [card.state for card in shown.shelf.cards] == ["done", "now", "locked", "locked"]
+    shown.shelf.cards[2].click()
+    assert shown.page == "tracks"
+    shown.shelf.cards[1].click()
+    assert shown.page == "map" and shown.course is ARDUINO and shown.plan.stations[1].state == "now"
+    shown.back.click()
+    assert shown.page == "tracks"
+
+
+def test_the_last_mission_opens_the_next_course():
+    shown = window(Child(level="big", done=finished("big", SCRATCH, ARDUINO)[:-1]))
+    mission = ARDUINO.levels["big"][-1]
+    shown.enter(ARDUINO)
+    ready(shown, mission)
+    shown.done.click()
+    shown.options[mission.check.right].click()
+    shown.done.click()
+    shown.back.click()
+    assert [card.state for card in shown.shelf.cards] == ["done", "done", "now", "locked"]
+
+
+def test_everything_with_matter_or_current_waits_for_a_grown_up():
+    for level in LEVELS:
+        for mission in CHEMISTRY.levels[level]:
+            on_paper = mission.id in ("atoms", "balance")
+            assert mission.adult != on_paper and (on_paper or "لا نتذوق" in mission.care or "لا نشرب" in mission.care)
+        assert all("المدرب" in mission.care for mission in PRINTING.levels[level] if any("حاسبة" in thing for thing in mission.kit)
+                   and level != "small")
+        assert all(mission.care and (mission.adult or "USB" in mission.care) for mission in ARDUINO.levels[level])
+    assert all("مقبس الحائط" in mission.care for mission in ARDUINO.levels["small"])
+
+
+def test_safety_is_read_before_the_goal():
+    voice = Voice()
+    shown = window(Child(level="small", done=finished("small", SCRATCH, ARDUINO)), voice=voice)
+    mission = CHEMISTRY.levels["small"][0]
+    shown.enter(CHEMISTRY)
+    shown.open(mission)
+    assert "شخص كبير" in shown.done.text() and shown.help.isHidden() and mission.kit[0] in shown._talk.text()
+    assert mission.care in shown.care.text() and mission.care in voice.said[-1]
+    shown.done.click()
+    assert shown._talk.text() == speak(mission.goal, "f", "f") and not shown.help.isHidden()
+    assert not shown.care.isHidden()  # stays in sight while working
+
+
+def test_a_long_program_gets_the_room_of_the_film():
+    shown = window(Child(level="big", done=finished("big", SCRATCH)))
+    shown.enter(ARDUINO)
+    ready(shown, ARDUINO.levels["big"][3])
+    for _ in range(3):
+        shown.next_hint()
+    assert shown.film.isHidden() and "pulseIn" in shown.code.text()
+    assert shown.code.sizeHint().height() < 560
+    shown.ask_check()
+    ready(shown, ARDUINO.levels["big"][0])
+    assert not shown.film.isHidden()
 
 
 def test_damaged_progress_starts_again(tmp_path):
@@ -138,11 +215,12 @@ def test_damaged_progress_starts_again(tmp_path):
 
 def test_all_films_blocks_and_the_emblem_are_drawn():
     shown = window(Child(level="big"))
-    for _, mission in ALL:
-        shown.film.play(mission.scene)
+    for scene in {hint.scene for _, mission in ALL for hint in mission.hints} - {""} | {mission.scene for _, mission in ALL}:
+        shown.film.play(scene)
         for at in (0.0, 0.3, 0.6, 0.95):
             shown.film.clock = lambda now=at: shown.film._started + now * Film.SECONDS
             assert not shown.film.grab().isNull()
+    for _, mission in ALL:
         for hint in mission.hints:
             shown.blocks.show_blocks(hint.blocks)
             assert not shown.blocks.grab().isNull()

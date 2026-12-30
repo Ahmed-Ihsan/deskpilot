@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -22,7 +23,9 @@ log = logging.getLogger(__name__)
 #: 6 to 8, 9 to 11 and 12 to 15 years. Only this is kept, never the age itself.
 Level = Literal["small", "middle", "big"]
 LEVELS: tuple[Level, ...] = ("small", "middle", "big")
-CATEGORIES = frozenset({"event", "motion", "looks", "control", "sensing", "operator", "variable", "mine"})
+CATEGORIES = frozenset({"event", "motion", "looks", "control", "sensing", "operator", "variable", "mine", "pin"})
+#: In this order; the next one opens when all missions of the one before are finished.
+COURSES = ("scratch", "arduino", "chemistry", "printing")
 
 
 class _Frozen(BaseModel):
@@ -34,6 +37,10 @@ class Hint(_Frozen):
     text: str = Field(min_length=2, max_length=160)
     #: [category, words] or [category, words, [inside], "else", [inside]]; {x} is a field in the block
     blocks: list[Any] = []
+    #: lines of a program, an equation or a table, read from left to right
+    code: str = ""
+    #: a small drawing instead
+    scene: str = ""
 
 
 class Check(_Frozen):
@@ -59,6 +66,11 @@ class Mission(_Frozen):
     goal: str = Field(max_length=160)
     idea: str
     extra: str = ""
+    #: what lies on the table, and what keeps everyone safe
+    kit: list[str] = []
+    care: str = ""
+    #: begins only when a grown-up is there
+    adult: bool = False
     hints: list[Hint] = Field(min_length=3, max_length=4)
     check: Check
 
@@ -66,6 +78,9 @@ class Mission(_Frozen):
 class Course(_Frozen):
     id: str
     title: str
+    #: the scene on its card
+    cover: str = "hop"
+    note: str = ""
     #: not yet read by the teachers of the course
     draft: bool = False
     levels: dict[Level, list[Mission]]
@@ -74,6 +89,10 @@ class Course(_Frozen):
 def load_course(name: str = "scratch") -> Course:
     path = Path(__file__).parent / "missions" / f"{name}.json"
     return Course(**json.loads(path.read_text(encoding="utf-8")))
+
+
+def load_courses() -> tuple[Course, ...]:
+    return tuple(load_course(name) for name in COURSES)
 
 
 @dataclass(frozen=True)
@@ -99,6 +118,13 @@ class Child:
     def finish(self, level: Level, mission: Mission) -> Child:
         key = f"{level}/{mission.id}"
         return self if key in self.done else replace(self, done=(*self.done, key))
+
+    def finished_course(self, level: Level, course: Course) -> bool:
+        return all(self.finished(level, mission) for mission in course.levels[level])
+
+    def open_courses(self, courses: Sequence[Course], level: Level) -> int:
+        first = next((i for i, course in enumerate(courses) if not self.finished_course(level, course)), len(courses) - 1)
+        return first + 1
 
     def open_missions(self, missions: list[Mission], level: Level) -> int:
         """How many can be entered: all finished ones and the next."""
