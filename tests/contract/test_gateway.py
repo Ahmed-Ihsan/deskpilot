@@ -14,6 +14,7 @@ import pytest
 from deskpilot.core.ports import InvalidModelOutput, ModelError, ModelMissing, OllamaUnavailable
 from deskpilot.core.schemas import Action, Step, step_json_schema
 from deskpilot.core.prompts import TRANSCRIBE_PROMPT
+from deskpilot.core.specialties import build_pack
 from deskpilot.models.gateway import OllamaGateway, adapt_coordinates
 
 VALID_STEP = {"thought": "open it", "action": {"type": "click", "x": 100, "y": 50}, "risk": "low"}
@@ -175,6 +176,16 @@ async def test_the_voice_model_hears_and_answers_without_a_reload(gateway: Ollam
     assert [b["model"] for b in bodies] == ["gemma4:e4b"] * 4
     assert {b["options"]["num_ctx"] for b in bodies} == {16384}  # another size would reload it
     assert bodies[2]["messages"][0]["content"].endswith("for spelling only: nginx, stock.json.")
+
+
+async def test_a_new_specialty_has_room_for_the_whole_pack(gateway: OllamaGateway, fake: FakeOllama) -> None:
+    # Real packs took 518 to 594 tokens. Cut short, the JSON cannot be read and no specialty could be made.
+    fake.chat = lambda body: chat_response("{}")
+    with pytest.raises(InvalidModelOutput):
+        await build_pack("a pharmacist", gateway)
+    await gateway.complete([{"role": "user", "content": "hi"}], {"type": "object"})
+    pack, short = (body["options"]["num_predict"] for body in fake.bodies("/api/chat"))
+    assert pack >= 1200 and short == 300
 
 
 async def test_prefill_asks_for_one_token_with_the_chat_options(gateway: OllamaGateway, fake: FakeOllama) -> None:

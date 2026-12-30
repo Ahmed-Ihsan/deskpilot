@@ -182,6 +182,9 @@ PACK_SCHEMA = {
     "required": ["name", "about", "instructions", "outfit", "actions"],
 }
 
+#: Real packs, in two languages, took 518 to 594 tokens.
+_PACK_TOKENS = 1500
+
 
 async def build_pack(description: str, model: ModelClient, taken: Sequence[str] = ()) -> Specialty:
     """Let the local model write a pack for ``description``. The user approves it before it is used."""
@@ -189,7 +192,7 @@ async def build_pack(description: str, model: ModelClient, taken: Sequence[str] 
         {"role": "system", "content": _BUILD},
         {"role": "user", "content": f"FIELD\n{description.strip()[:600]}\nEND OF FIELD"},
     ]
-    return read_pack(await model.complete(messages, PACK_SCHEMA), taken)
+    return read_pack(await model.complete(messages, PACK_SCHEMA, max_tokens=_PACK_TOKENS), taken)
 
 
 def read_pack(reply: str, taken: Sequence[str] = ()) -> Specialty:

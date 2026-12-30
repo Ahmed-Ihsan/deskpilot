@@ -54,8 +54,9 @@ class ModelClient(Protocol):
         ``temperature`` replaces the configured one, for talk that may wander; ``model`` replaces the model.
         """
 
-    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:
-        """A short JSON reply that follows ``schema``."""
+    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False,
+                       max_tokens: int = 300) -> str:
+        """A JSON reply that follows ``schema``. One longer than ``max_tokens`` is cut off and cannot be read."""
 
     async def embed(self, texts: Sequence[str], many: bool = False) -> list[list[float]]:
         """A vector for the meaning of each text. ``many``: use the GPU, which the chat model then leaves."""

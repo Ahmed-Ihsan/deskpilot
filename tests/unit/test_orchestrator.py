@@ -113,7 +113,8 @@ class FakeModel:
         self.names = tuple(names)
         return self.transcript
 
-    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:
+    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False,
+                       max_tokens: int = 300) -> str:
         self.calls.append("complete")
         self.word_messages = messages
         return getattr(self, "words", "{}")
