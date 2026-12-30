@@ -116,7 +116,7 @@ _WORDS: dict[str, tuple[str, str]] = {
     "see_ready": ("I can see your screen now. Ask about it.", "صرت أرى شاشتك. اسأل عنها."),
     # menu bar and tray
     "tray_show": ("Show or hide", "إظهار أو إخفاء"),
-    "tray_quit": ("Quit DeskPilot", "إغلاق DeskPilot"),
+    "quit": ("Quit DeskPilot", "إغلاق DeskPilot"),
     # what went wrong, by kind of error
     "error_ollama_down": ("Ollama is not running. Start it with: ollama serve", "Ollama غير مشغّل. شغّله بالأمر: ollama serve"),
     "error_model_missing": ("The model is not installed yet. Run: {command}", "الموديل غير منصّب بعد. نفّذ: {command}"),

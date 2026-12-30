@@ -8,6 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- An off button in the window's header closes DeskPilot completely, next to the button that only hides it.
 - macOS and Windows: DeskPilot asks for permission to see the screen, then answers about it. The gauges read the computer
   there too, and an icon in the menu bar or tray shows, hides and quits it. Controlling the desktop, exact window text
   and global shortcuts stay on GNOME.

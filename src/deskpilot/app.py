@@ -100,6 +100,7 @@ class DeskPilotApp:
                            place=WindowPlace(state_dir() / "window.json"),
                            companion=self.cfg.ui.companion, can_control=SYSTEM == "linux")
         self.popup.hide_requested.connect(self.toggle)
+        self.popup.quit_requested.connect(self._quit.set)
         self.popup.screen_allowed.connect(self._allow_screen)
         self.orch.publish_library()
 
@@ -203,7 +204,7 @@ class DeskPilotApp:
         picture = QIcon(self.popup.companion.grab()) if self.popup.companion is not None else icon("screen")
         menu = QMenu(self.popup)
         menu.addAction(t("tray_show")).triggered.connect(self.toggle)
-        menu.addAction(t("tray_quit")).triggered.connect(self._quit.set)
+        menu.addAction(t("quit")).triggered.connect(self._quit.set)
         self._tray = QSystemTrayIcon(picture, self.popup)
         self._tray.setToolTip("DeskPilot")
         self._tray.setContextMenu(menu)
