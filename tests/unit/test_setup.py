@@ -418,6 +418,8 @@ def test_the_packaged_program_reads_a_pdf_by_calling_itself(monkeypatch, tmp_pat
     def run(argv, **kwargs):  # what the operating system would do with the packaged file
         calls.append(argv)
         source = f"import sys, runpy; sys.argv = {[start, *argv[1:]]!r}; runpy.run_path({start!r}, run_name='__main__')"
+        # The package carries its libraries; conda's Python would mix its own with the system's (see _run_pdfium).
+        kwargs["env"] = {**kwargs["env"], "LD_LIBRARY_PATH": str(Path(sys.base_prefix) / "lib")}
         return real([sys.executable, "-c", source], **kwargs)
 
     real = subprocess.run
