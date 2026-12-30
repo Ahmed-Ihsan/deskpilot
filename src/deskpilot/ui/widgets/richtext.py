@@ -25,7 +25,7 @@ from PySide6.QtGui import (
     QTextTableFormat,
 )
 
-from deskpilot.ui.theme import FONT_FAMILIES, MONO_FAMILIES, MUTED, SOFT, TEXT, link_color
+from deskpilot.ui.theme import FONT_FAMILIES, MONO_FAMILIES, MUTED, SOFT, TEXT, link_color, px
 
 from .markdown import Code, Line, Rule, Span, Table, parse, reads_rtl, spans
 
@@ -37,6 +37,7 @@ CODE_LANGUAGE = CODE_SOURCE + 1
 #: On the characters of code inside a sentence.
 INLINE_CODE = CODE_SOURCE + 2
 
+# All pixels are those of the usual text size; ``px`` turns them into the chosen one.
 LINE_HEIGHT = 112  # percent; Arabic marks need the room
 BODY_SIZE = 15
 _HEADING_SIZES = {1: 20, 2: 19}
@@ -78,14 +79,14 @@ def paragraph(rtl: bool, top: float = 0, bottom: float = 9) -> QTextBlockFormat:
 def characters(color: str = TEXT, size: float = BODY_SIZE) -> QTextCharFormat:
     plain = QTextCharFormat()
     plain.setForeground(QColor(color))
-    plain.setProperty(QTextFormat.Property.FontPixelSize, int(size))
+    plain.setProperty(QTextFormat.Property.FontPixelSize, px(size))
     return plain
 
 
 def insert_spans(cursor: QTextCursor, text: str, plain: QTextCharFormat, rtl: bool) -> None:
     pieces = spans(text)
     wide = QTextCharFormat(plain)  # the space next to code, whose ground is wider than its letters
-    wide.setFontWordSpacing(4)
+    wide.setFontWordSpacing(px(4))
     for number, span in enumerate(pieces):
         around = [pieces[i].code for i in (number - 1, number + 1) if 0 <= i < len(pieces)]
         if not span.code and not span.link and any(around):
@@ -123,7 +124,7 @@ def _styled(plain: QTextCharFormat, span: Span) -> QTextCharFormat:
     if span.code:
         style.setFontFamilies(MONO_FAMILIES)
         style.setProperty(QTextFormat.Property.FontPixelSize,
-                          max(_CODE_SIZE, plain.intProperty(QTextFormat.Property.FontPixelSize) - 2))
+                          max(px(_CODE_SIZE), plain.intProperty(QTextFormat.Property.FontPixelSize) - px(2)))
         style.setProperty(INLINE_CODE, True)
     return style
 
@@ -181,22 +182,22 @@ class _Writer:
         begin = 0.0  # where the text begins, from the side it is read from
         if line.heading:
             plain.setFontWeight(QFont.Weight.Bold)
-            plain.setProperty(QTextFormat.Property.FontPixelSize, _HEADING_SIZES.get(line.heading, _SMALL_HEADING))
+            plain.setProperty(QTextFormat.Property.FontPixelSize, px(_HEADING_SIZES.get(line.heading, _SMALL_HEADING)))
             block.setTopMargin(0 if self._first else 18 if line.heading < 3 else 15)
             block.setBottomMargin(5)
         after = self._last if isinstance(self._last, Line) else None
         if after and after.depth and not line.depth and not line.heading:
             block.setTopMargin(11)
         if line.quoted:
-            begin = _QUOTE_INDENT
+            begin = px(_QUOTE_INDENT)
             block.setBottomMargin(3)
         elif after and after.quoted:
             block.setTopMargin(max(12, block.topMargin()))
         mark = QTextCharFormat(plain)
         if line.depth:
-            column = _BULLET_COLUMN if line.mark == "•" else _NUMBER_COLUMN
+            column = px(_BULLET_COLUMN if line.mark == "•" else _NUMBER_COLUMN)
             wide = QFontMetricsF(_font(plain)).horizontalAdvance(line.mark)
-            begin += _NUMBER_COLUMN * (line.depth - 1) + max(column, wide + 5)
+            begin += px(_NUMBER_COLUMN) * (line.depth - 1) + max(column, wide + 5)
             block.setTextIndent(-max(column, wide + 5))
             block.setBottomMargin(4)
             mark.setForeground(QColor(link_color()))
@@ -219,15 +220,15 @@ class _Writer:
         lines = code.source.split("\n")
         for number, text in enumerate(lines):
             block = paragraph(False, 0, 0)
-            block.setLineHeight(_CODE_LINE, _FIXED)  # else a line with Arabic in it stands out
+            block.setLineHeight(px(_CODE_LINE), _FIXED)  # else a line with Arabic in it stands out
             block.setLeftMargin(12)
             block.setRightMargin(12)
             if number == 0:
-                block.setTopMargin(CODE_HEADER + 6 + (4 if self._first else 14))
+                block.setTopMargin(px(CODE_HEADER) + 6 + (4 if self._first else 14))
                 block.setProperty(CODE_SOURCE, code.source)
                 block.setProperty(CODE_LANGUAGE, code.language)
             if number == len(lines) - 1:
-                block.setBottomMargin(CODE_PADDING + 12)
+                block.setBottomMargin(px(CODE_PADDING) + 12)
             self._start(block, CODE)
             self._first = False
             self._cursor.insertText(text, plain)
@@ -289,9 +290,9 @@ def _columns(table: Table) -> list[QTextLength]:
         wide = [metrics.horizontalAdvance(text) for text in texts]
         words = [metrics.horizontalAdvance(word) for text in texts for word in text.split()]
         words += [_BOLDER * metrics.horizontalAdvance(word) for word in texts[0].split()]
-        needed.append(min(max(words, default=0), _LONG_WORD) + _CELL_EDGES)
-        wanted.append(max(needed[-1], min(max(wide), _LONG_CELL) + _CELL_EDGES))
-    rest = max(0, _TABLE_WIDTH - sum(needed))
+        needed.append(min(max(words, default=0), px(_LONG_WORD)) + _CELL_EDGES)
+        wanted.append(max(needed[-1], min(max(wide), px(_LONG_CELL)) + _CELL_EDGES))
+    rest = max(0, px(_TABLE_WIDTH) - sum(needed))
     more = sum(wanted) - sum(needed)
     widths = [low + (rest * (high - low) / more if more else rest / len(needed))
               for low, high in zip(needed, wanted, strict=True)]

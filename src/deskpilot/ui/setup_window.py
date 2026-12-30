@@ -184,6 +184,7 @@ class SetupWindow(QWidget):
         close = QPushButton()
         close.setProperty("compact", "true")
         close.setIcon(icon("close"))
+        close.setIconSize(QSize(16, 16))
         close.setToolTip(self._t("setup_skip"))
         close.setAccessibleName(self._t("setup_skip"))
         close.clicked.connect(self.close)

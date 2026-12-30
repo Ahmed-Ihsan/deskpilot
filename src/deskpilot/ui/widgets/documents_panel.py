@@ -5,15 +5,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from deskpilot.events import DocumentInfo
 from deskpilot.ui.strings import Translate
-from deskpilot.ui.theme import INK, MUTED, icon
+from deskpilot.ui.theme import INK, MUTED, icon, px
 
-_ROW = 30
+_HEAD, _ROW = 44, 30
 _ROWS_SHOWN = 4
-_NAME_WIDTH = 270
+_NAME_WIDTH, _NAME_SIZE = 270, 13
 _MARGIN = 10
 #: Colour of the small tile with the kind of a file; the usual ones of each program, made softer.
 _KINDS = {"pdf": "#ff9a8f", "docx": "#8fb8ff", "xlsx": "#86dfab", "csv": "#86dfab", "tsv": "#86dfab", "pptx": "#f6c263"}
@@ -26,6 +27,7 @@ class DocumentsPanel(QWidget):
     def __init__(self, translate: Translate) -> None:
         super().__init__()
         self._t = translate
+        self._shown: tuple[DocumentInfo, ...] = ()
         self.setObjectName("panel")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.summary = QLabel()
@@ -58,7 +60,12 @@ class DocumentsPanel(QWidget):
         self.show_documents(())
         self.hide()
 
+    def fit_text(self) -> None:
+        """Another text size was chosen."""
+        self.show_documents(self._shown)
+
     def show_documents(self, documents: Sequence[DocumentInfo]) -> None:
+        self._shown = tuple(documents)
         while item := self._rows.takeAt(0):
             row = item.widget()  # the item forgets it as soon as it has no parent
             row.setParent(None)
@@ -67,15 +74,18 @@ class DocumentsPanel(QWidget):
             self._rows.addWidget(self._row(document))
         self.summary.setText(self._t("documents_count", n=len(documents)) if documents else self._t("documents_none"))
         self._scroll.setVisible(bool(documents))
-        self._scroll.setFixedHeight(_ROW * min(_ROWS_SHOWN, len(documents)))
-        self.setFixedHeight(44 + (_ROW * min(_ROWS_SHOWN, len(documents)) + 4 if documents else 0))
+        rows = px(_ROW) * min(_ROWS_SHOWN, len(documents))
+        self._scroll.setFixedHeight(rows)
+        self.setFixedHeight(px(_HEAD) + (rows + 4 if documents else 0))
 
     def _row(self, document: DocumentInfo) -> QWidget:
         row = QWidget()
-        row.setFixedHeight(_ROW)
+        row.setFixedHeight(px(_ROW))
         name = QLabel()
         name.setTextFormat(Qt.TextFormat.PlainText)  # file names are untrusted
-        name.setText(name.fontMetrics().elidedText(document.name, Qt.TextElideMode.ElideMiddle, _NAME_WIDTH))
+        font = QFont(self.font())  # the label has no parent yet, and so not the style of the window
+        font.setPixelSize(px(_NAME_SIZE))
+        name.setText(QFontMetrics(font).elidedText(document.name, Qt.TextElideMode.ElideMiddle, px(_NAME_WIDTH)))
         words = self._t("documents_pages", n=document.pages) if document.pages else ""
         if document.scans_left:
             words = self._t("documents_scans", done=document.pages - document.scans_left, n=document.pages)
@@ -83,9 +93,9 @@ class DocumentsPanel(QWidget):
         amount.setObjectName("screenNote")
         remove = QPushButton()
         remove.setProperty("compact", "true")
-        remove.setFixedSize(26, 26)
+        remove.setFixedSize(px(26), px(26))
         remove.setIcon(icon("close", MUTED, 16))
-        remove.setIconSize(QSize(16, 16))
+        remove.setIconSize(QSize(px(16), px(16)))
         label = self._t("documents_remove", name=document.name)
         remove.setToolTip(self._t("documents_remove_tip"))
         remove.setAccessibleName(label)
@@ -106,7 +116,7 @@ def _kind_tile(name: str) -> QLabel:
     kind = "".join(c for c in kind if c.isascii() and c.isalnum())[:4]
     tile = QLabel(kind.upper() or "TXT")
     tile.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    tile.setFixedSize(38, 20)
+    tile.setFixedSize(px(38), px(20))
     tile.setStyleSheet(f"background: {_KINDS.get(kind, MUTED)}; color: {INK}; border-radius: 5px; "
-                       "font-size: 10px; font-weight: 600;")
+                       f"font-size: {px(10)}px; font-weight: 600;")
     return tile

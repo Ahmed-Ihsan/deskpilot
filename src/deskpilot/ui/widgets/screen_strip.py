@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from deskpilot.events import ScreenRef
 from deskpilot.ui.strings import Translate
-from deskpilot.ui.theme import accent
+from deskpilot.ui.theme import accent, px
 
 _CURRENT = QSize(76, 48)
 _EARLIER = QSize(50, 32)
@@ -51,6 +51,7 @@ class ScreenStrip(QWidget):
     def __init__(self, translate: Translate, slots: int = 2) -> None:
         super().__init__()
         self._t = translate
+        self._name_shown = ""
         self._current = _Thumbnail(_CURRENT, accent())
         self.title = QLabel()
         self.title.setObjectName("screenTitle")
@@ -84,7 +85,8 @@ class ScreenStrip(QWidget):
                 else Qt.AlignmentFlag.AlignLeft)
         for label in (self.title, self.note):
             label.setAlignment(side | Qt.AlignmentFlag.AlignAbsolute | Qt.AlignmentFlag.AlignVCenter)
-        self.title.setText(self._elided(self._name(current)))
+        self._name_shown = self._name(current)
+        self.fit_text()
         self.title.setToolTip("")
         self.note.setText(self._t("notes", n=notes) if notes else "")
         self.note.setVisible(bool(notes))
@@ -98,8 +100,13 @@ class ScreenStrip(QWidget):
                 thumbnail.setToolTip(self._t("earlier", name=name))
         self.show()
 
+    def fit_text(self) -> None:
+        """Also when another text size was chosen."""
+        self.title.ensurePolished()
+        self.title.setText(self._elided(self._name_shown))
+
     def _name(self, screen: ScreenRef) -> str:
         return screen.title or self._t("screen", n=screen.number)
 
     def _elided(self, text: str) -> str:
-        return self.title.fontMetrics().elidedText(text, Qt.TextElideMode.ElideMiddle, _TITLE_WIDTH)
+        return self.title.fontMetrics().elidedText(text, Qt.TextElideMode.ElideMiddle, px(_TITLE_WIDTH))
