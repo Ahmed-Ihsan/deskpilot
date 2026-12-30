@@ -81,6 +81,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- `deskpilot kids`: the answers of the last question come in a different order each time (the right one was nearly always
+  first), a wrong answer no longer speaks of a program where there is none, and reading aloud works with conda's Python.
 - Closing the setup early keeps the companion, form of address, language and specialty chosen so far; they were lost.
 - Recordings can be read when DeskPilot runs with conda's Python on Linux; before, every one of them failed to open.
 - Errors in the window are sentences for people, in its language, and are told once. Technical details go to the log.

@@ -3,18 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-import ctypes
 import io
-import logging
-import sys
 import wave
 from pathlib import Path
 
 import numpy as np
 
 from deskpilot.core.documents import DocumentError
-
-log = logging.getLogger(__name__)
+from deskpilot.platform.conda import load_kerberos
 
 RATE = 16_000
 #: The model hears at most half a minute at once.
@@ -58,23 +54,10 @@ async def read_audio(path: Path) -> list[bytes]:
     return await asyncio.to_thread(cut, samples)
 
 
-def _load_conda_kerberos() -> None:
-    """With conda's Python, Qt's network library takes Kerberos from the system but its parts from conda, and
-    the import fails. Once conda's own is loaded, Qt uses that one."""
-    base = Path(sys.base_prefix)
-    library = base / "lib" / "libgssapi_krb5.so.2"
-    if sys.platform != "linux" or not (base / "conda-meta").is_dir() or not library.exists():
-        return
-    try:
-        ctypes.CDLL(str(library))
-    except OSError as exc:
-        log.debug("conda's Kerberos did not load: %s", exc)
-
-
 async def _decode(path: Path) -> np.ndarray:
     from PySide6.QtCore import QUrl
 
-    _load_conda_kerberos()
+    load_kerberos()
     from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
 
     if not path.is_file():
