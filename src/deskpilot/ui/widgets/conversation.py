@@ -12,7 +12,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
 from PySide6.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QTextBlock, QTextCursor
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QTextBlock, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
 from deskpilot.ui.theme import AMBER, CYAN, FONT_FAMILIES, GREEN, MUTED, RED, SOFT, TEXT, accent, icon
@@ -96,8 +96,23 @@ class ConversationView(QTextBrowser):
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         with self._keeping_place():
             super().resizeEvent(event)
+            if event.size().width() != event.oldSize().width():
+                self._indent_questions()
         if self._start is not None:
             self._start.setGeometry(self.viewport().geometry())
+
+    def _indent_questions(self) -> None:
+        """Their free side is a share of the width."""
+        for block in self._blocks():
+            if block.userState() == QUESTION:
+                shape = block.blockFormat()
+                self._leave_free_side(shape, shape.layoutDirection() == Qt.LayoutDirection.RightToLeft)
+                QTextCursor(block).setBlockFormat(shape)
+
+    def _leave_free_side(self, shape: QTextBlockFormat, rtl: bool) -> None:
+        free = round(self.viewport().width() * (1 - _QUESTION_WIDTH))
+        shape.setLeftMargin(free if rtl else 12)  # Qt does not mirror margins
+        shape.setRightMargin(12 if rtl else free)
 
     def content_height(self) -> int:
         """Height that shows the whole conversation without scrolling."""
@@ -296,11 +311,9 @@ class ConversationView(QTextBrowser):
             self._following = True
         shape = paragraph(rtl, bottom=6)
         if question:
-            free = round(self.viewport().width() * (1 - _QUESTION_WIDTH))
             shape.setTopMargin(_QUESTION_TOP if self._has_content else 6)
             shape.setBottomMargin(16)
-            shape.setLeftMargin(free if rtl else 12)  # Qt does not mirror margins
-            shape.setRightMargin(12 if rtl else free)
+            self._leave_free_side(shape, rtl)
         with self._keeping_place():
             cursor = self._begin_block()
             cursor.setBlockFormat(shape)

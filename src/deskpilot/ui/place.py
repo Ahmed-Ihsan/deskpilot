@@ -1,4 +1,4 @@
-"""Remembers where the user left the popup."""
+"""Remembers where the user left the popup and how large they made it."""
 
 from __future__ import annotations
 
@@ -6,42 +6,68 @@ import json
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRect, QSize
+from PySide6.QtCore import QPoint, QRect, QSize, Qt
 
 log = logging.getLogger(__name__)
 
 
 class WindowPlace:
-    """A position in a small JSON file; None until the window was moved."""
+    """A position and a size in a small JSON file; each is None until the user chose it."""
 
     def __init__(self, path: Path | None = None) -> None:
         self._path = path
-        self.position = self._load()
+        data = self._load()
+        position, size = _pair(data, "x", "y"), _pair(data, "width", "height")
+        self.position = QPoint(*position) if position else None
+        self.size = QSize(*size) if size else None
 
     def save(self, position: QPoint | None) -> None:
         self.position = position
+        self._write()
+
+    def save_size(self, size: QSize | None) -> None:
+        self.size = size
+        self._write()
+
+    def _write(self) -> None:
         if self._path is None:
             return
+        data = {}
+        if self.position is not None:
+            data.update(x=self.position.x(), y=self.position.y())
+        if self.size is not None:
+            data.update(width=self.size.width(), height=self.size.height())
         try:
-            if position is None:
+            if not data:
                 self._path.unlink(missing_ok=True)
                 return
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            self._path.write_text(json.dumps({"x": position.x(), "y": position.y()}), encoding="utf-8")
+            self._path.write_text(json.dumps(data), encoding="utf-8")
         except OSError as exc:
-            log.warning("could not save the window position: %s", exc)
+            log.warning("could not save the window's place: %s", exc)
 
-    def _load(self) -> QPoint | None:
+    def _load(self) -> dict:
         if self._path is None:
-            return None
+            return {}
         try:
             data = json.loads(self._path.read_text(encoding="utf-8"))
-            return QPoint(int(data["x"]), int(data["y"]))
         except FileNotFoundError:
-            return None
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            log.warning("ignoring the saved window position: %s", exc)
-            return None
+            return {}
+        except (OSError, ValueError) as exc:
+            log.warning("ignoring the saved window place: %s", exc)
+            return {}
+        return data if isinstance(data, dict) else {}
+
+
+def _pair(data: dict, first: str, second: str) -> tuple[int, int] | None:
+    """Two numbers that only make sense together."""
+    if first not in data and second not in data:
+        return None
+    try:
+        return int(data[first]), int(data[second])
+    except (KeyError, ValueError, TypeError, OverflowError) as exc:
+        log.warning("ignoring the saved %s and %s of the window: %r", first, second, exc)
+        return None
 
 
 def keep_inside(position: QPoint, size: QSize, area: QRect) -> QPoint:
@@ -49,3 +75,19 @@ def keep_inside(position: QPoint, size: QSize, area: QRect) -> QPoint:
     x = max(area.left(), min(position.x(), area.left() + area.width() - size.width()))
     y = max(area.top(), min(position.y(), area.top() + area.height() - size.height()))
     return QPoint(x, y)
+
+
+def stretched(start: QRect, edges: Qt.Edge, by: QPoint, smallest: QSize, area: QRect) -> QRect:
+    """``start`` with ``edges`` moved by ``by``; the other edges stay where they are.
+
+    Not smaller than ``smallest`` and, as far as that allows, not beyond ``area``.
+    """
+    left, top = start.x(), start.y()
+    right, bottom = left + start.width(), top + start.height()
+    if edges & Qt.Edge.LeftEdge:
+        left = min(max(left + by.x(), area.x()), right - smallest.width())
+    if edges & Qt.Edge.RightEdge:
+        right = max(min(right + by.x(), area.x() + area.width()), left + smallest.width())
+    if edges & Qt.Edge.BottomEdge:
+        bottom = max(min(bottom + by.y(), area.y() + area.height()), top + smallest.height())
+    return QRect(left, top, right - left, bottom - top)

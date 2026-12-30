@@ -169,6 +169,11 @@ class SystemPanel(QWidget):
         self._fit()
         return strain
 
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width() and self.layout().hasHeightForWidth():
+            self._fit()  # the lines wrap elsewhere
+
     def _fit(self) -> None:
         """Take exactly the height the wrapped lines need; Qt's own guess lets them cover the dials."""
         self.layout().invalidate()

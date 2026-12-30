@@ -1,9 +1,9 @@
-"""The parts of the window itself: the header that moves it and the line that shows activity."""
+"""The parts of the window itself: the header that moves it, the edges that resize it, the activity line."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QMouseEvent, QPainter
+from PySide6.QtCore import QPoint, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QStyle, QWidget
 
 
@@ -41,6 +41,76 @@ class DragHeader(QWidget):
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
         self._grab = None
         self.reset.emit()
+
+
+class ResizeHandle(QWidget):
+    """Lies over an edge or a corner of the window; dragging it asks for another size."""
+
+    started = Signal()
+    #: how far the pointer went since ``started``
+    pulled = Signal(QPoint)
+    finished = Signal()
+
+    def __init__(self, edges: Qt.Edge, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.edges = edges
+        self._grab: QPoint | None = None
+        self._marked = False
+        if edges == Qt.Edge.BottomEdge:
+            shape = Qt.CursorShape.SizeVerCursor
+        elif not edges & Qt.Edge.BottomEdge:
+            shape = Qt.CursorShape.SizeHorCursor
+        elif edges & Qt.Edge.LeftEdge:
+            shape = Qt.CursorShape.SizeBDiagCursor
+        else:
+            shape = Qt.CursorShape.SizeFDiagCursor
+        self.setCursor(shape)
+
+    def set_marked(self, marked: bool) -> None:
+        """Show faint lines, so that people see that the window can be resized."""
+        self._marked = marked
+        self.update()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        self._grab = event.globalPosition().toPoint()
+        self.started.emit()
+        if QGuiApplication.platformName() == "wayland":
+            # The compositor resizes and keeps the release to itself; the window ends it.
+            self._grab = None
+            self.window().windowHandle().startSystemResize(self.edges)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if self._grab is not None:
+            self.pulled.emit(event.globalPosition().toPoint() - self._grab)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802 - Qt override
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._let_go()
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._let_go()  # a hidden window gets no release
+        super().hideEvent(event)
+
+    def _let_go(self) -> None:
+        if self._grab is not None:
+            self._grab = None
+            self.finished.emit()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if not self._marked:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(255, 255, 255, 110), 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        if self.edges & Qt.Edge.LeftEdge:
+            painter.translate(self.width(), 0)
+            painter.scale(-1, 1)
+        # Inside the round corner of the card.
+        end = self.width() - 6.5
+        for length in (4.0, 8.0):
+            painter.drawLine(QPointF(end - length, end), QPointF(end, end - length))
 
 
 class ActivityLine(QWidget):
