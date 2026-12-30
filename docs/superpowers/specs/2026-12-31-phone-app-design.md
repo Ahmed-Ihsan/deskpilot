@@ -68,7 +68,8 @@ State in `<state_dir>/phone/`, folder 0700, files 0600: `key.pem`, `cert.pem` (s
 **Linking.** The QR code holds
 `deskpilot://pair?v=1&a=<address,address>&p=<port>&f=<SHA-256 of the DER certificate, hex>&c=<code>`. The code has 128 random
 bits, works once and for 5 minutes; the window then shows a new one. Addresses come from `QNetworkInterface`, without loopback, docker,
-bridges, veth, virbr and tailscale. The phone tries each.
+bridges, veth, virbr and tailscale. The phone tries each. If the camera cannot be
+used, the same link can be copied in the window and pasted in the app *(my call)*.
 
 **Finding it again.** Addresses change, and a phone hotspot gives another one. If the known address fails, the phone sends
 `deskpilot?1 <first 16 hex digits of f>` by UDP broadcast to port 47800; the computer with that certificate answers
