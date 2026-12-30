@@ -14,6 +14,9 @@ from deskpilot.platform.desktop.screen import FrontApp
 _QUERY_LIMITED_INFORMATION = 0x1000
 #: Hosts the windows of store applications such as Settings; the application is a child of it.
 _HOST = "applicationframehost"
+#: The taskbar and the box of hidden icons, in front while DeskPilot's own icon is clicked.
+_TASKBAR = frozenset({"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow",
+                      "TopLevelWindowsOverflowXamlIsland"})
 
 
 class WindowsScreenAccess:
@@ -41,6 +44,7 @@ class WindowsFrontApp(FrontApp):
         user.GetForegroundWindow.restype = w.HWND
         user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
         user.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+        user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
         user.FindWindowExW.argtypes, user.FindWindowExW.restype = [w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR], w.HWND
         kernel.OpenProcess.argtypes, kernel.OpenProcess.restype = [w.DWORD, w.BOOL, w.DWORD], w.HANDLE
         kernel.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
@@ -73,6 +77,10 @@ class WindowsFrontApp(FrontApp):
         window = user.GetForegroundWindow()
         if not window:
             return None
+        kind = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(window, kind, 256)
+        if kind.value in _TASKBAR:  # not somewhere the user went: reported like our own window
+            return WindowInfo("deskpilot", "")
         pid = self._pid(window)
         if pid == os.getpid():
             return WindowInfo("deskpilot", "")

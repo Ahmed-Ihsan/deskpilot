@@ -645,6 +645,15 @@ def test_the_window_keeps_its_size_until_the_answer_starts(h):
     assert h.popup.height() > size.height()
 
 
+def test_off_button_asks_the_app_to_quit_and_not_to_hide(h):
+    quits, hides = [], []
+    h.popup.quit_requested.connect(lambda: quits.append(1))
+    h.popup.hide_requested.connect(lambda: hides.append(1))
+    h.popup.off_button.click()
+    assert quits == [1] and hides == []
+    assert h.popup.off_button.toolTip() == "Quit DeskPilot"
+
+
 def test_hide_button_asks_the_app_and_send_button_sends(h):
     asked = []
     h.popup.hide_requested.connect(lambda: asked.append(1))

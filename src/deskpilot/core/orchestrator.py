@@ -662,10 +662,11 @@ class Orchestrator:
         self._publish(AnswerDone(answer))
         self._gain_feather()
         note = None
-        if self._memory is not None and screen is not None:
+        private = self._session.holds_private
+        if self._memory is not None and screen is not None and not private:
             note = self._memory.add(screen.app, screen.title, text, answer, content_hash(screen.text))
         self._session.remember(text, answer, screen, keep=self._limits.history_steps, note=note,
-                               private=self._session.holds_private)
+                               private=private)
 
     # ---------------------------------------------------- documents
 

@@ -18,6 +18,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Tools: sum up a lecture (document or recording), be taught step by step and tested, translate, simplify, proofread, rephrase,
   draft a reply, and check whether a message is a scam. Copied text is read only when a tool is pressed and stays here.
 - `packaging/`: a .dmg for macOS and an installer for Windows (not signed yet), and a workflow that builds them by hand.
+- An off button in the window's header closes DeskPilot completely, next to the button that only hides it.
 - macOS and Windows: DeskPilot asks for permission to see the screen, then answers about it. The gauges read the computer
   there too, and an icon in the menu bar or tray shows, hides and quits it. Controlling the desktop, exact window text
   and global shortcuts stay on GNOME.
@@ -87,7 +88,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 - Requests to Ollama ignore `HTTP_PROXY`, so screenshots cannot leave the computer through a proxy.
-- Answers about password managers and settings are not sent to outside agents as chat history.
+- Answers about password managers and settings are not sent to outside agents as chat history, and are
+  not saved as notes about other windows.
+- macOS and Windows: DeskPilot keeps track of the application in front also while its window is hidden, so
+  opening it from its icon does not leave the name of an earlier application in place of a password manager.
+  The name is kept in memory only.
 - Every different screenshot needs its own consent, and it is not pre-ticked for an unknown window.
 - The approval card shows all of a long text, never renders markup, and shows hidden characters as codes.
 - The safety policy looks at the application that really opens and at the window behind the popup, and knows more

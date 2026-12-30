@@ -172,6 +172,7 @@ class DeskPilotApp:
             place=WindowPlace(state_dir() / "window.json"), companion=self.cfg.ui.companion, can_control=SYSTEM == "linux",
             who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom)
         popup.hide_requested.connect(self.toggle)
+        popup.quit_requested.connect(self._quit.set)
         popup.screen_allowed.connect(self._allow_screen)
         popup.pack_chosen.connect(self._change_pack)
         popup.pack_removed.connect(self._remove_pack)
@@ -380,7 +381,7 @@ class DeskPilotApp:
         picture = QIcon(self.popup.companion.grab()) if self.popup.companion is not None else icon("screen")
         menu = QMenu(self.popup)
         menu.addAction(t("tray_show")).triggered.connect(self.toggle)
-        menu.addAction(t("tray_quit")).triggered.connect(self._quit.set)
+        menu.addAction(t("quit")).triggered.connect(self._quit.set)
         self._tray = QSystemTrayIcon(picture, self.popup)
         self._tray.setToolTip("DeskPilot")
         self._tray.setContextMenu(menu)
@@ -456,15 +457,20 @@ class DeskPilotApp:
             self.orch.set_window_hint(None)
         elif window.app.lower() not in OWN_WINDOW_APPS:
             self.orch.set_window_hint(window.app, window.title)
-            log.info("window in front: %s", window.app)
+            if self.popup is not None and self.popup.isVisible():  # not every switch of the day
+                log.info("window in front: %s", window.app)
 
     def _watch_windows(self, visible: bool) -> None:
-        """Follow window switches while the popup is open (and only then)."""
+        """Follow window switches: on GNOME while the popup is open, and only then.
+
+        On macOS and Windows also while it is hidden. It is opened again from its own icon, and at
+        that moment the application the user was in can no longer be told.
+        """
         watcher = getattr(self, "_window_watch", None)
         if watcher is not None:
             watcher.cancel()
             self._window_watch = None
-        if not visible or getattr(self, "windows", None) is None:
+        if (not visible and SYSTEM == "linux") or getattr(self, "windows", None) is None:
             return
         self._window_watch = asyncio.ensure_future(self._window_watcher().run())
         self._tasks.add(self._window_watch)

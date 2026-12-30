@@ -141,7 +141,7 @@ _WORDS: dict[str, tuple[str, str]] = {
         "صرت أرى ⟨شاشتكِ. اسألي|شاشتك. اسأل⟩ عنها."),
     # menu bar and tray
     "tray_show": ("Show or hide", "إظهار أو إخفاء"),
-    "tray_quit": ("Quit DeskPilot", "إغلاق DeskPilot"),
+    "quit": ("Quit DeskPilot", "إغلاق DeskPilot"),
     # what went wrong, by kind of error
     "error_ollama_down": ("The engine for the models is not running. Open Choices, then Companion, language and models.",
         "محرّك النماذج لا يعمل. ⟨افتحي|افتح⟩ الخيارات، ثم «الرفيق واللغة والنماذج»."),
@@ -210,9 +210,9 @@ _WORDS: dict[str, tuple[str, str]] = {
     "lecture_pick": ("A lecture: document or recording", "محاضرة: مستند أو تسجيل"),
     "lecture_files": ("Lectures", "محاضرات"),
     "lecture_start": ("Lecture: {name}", "محاضرة: {name}"),
-    "hearing": ("Hearing it: {done} of {total}", "أسمعها: {done} من {total}"),
-    "reading": ("Reading page {done} of {total}", "أقرأ الصفحة {done} من {total}"),
-    "noting": ("Taking notes: {done} of {total}", "أدوّن الملاحظات: {done} من {total}"),
+    "hearing": ("Heard {done} of {total}", "أسمع {done} من {total}"),
+    "reading": ("Page {done} of {total}", "أقرأ {done} من {total}"),
+    "noting": ("Notes {done} of {total}", "أدوّن {done} من {total}"),
     "lesson": ("Lesson", "الدرس"),
     "lesson_ask": ("Answer, or ask your teacher", "⟨أجيبي أو اسألي|أجب أو اسأل⟩"),
     "lesson_teach": ("Teach me this, step by step.", "⟪علّميني|علّمني⟫ هذا خطوة بخطوة."),

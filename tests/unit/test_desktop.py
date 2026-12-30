@@ -7,18 +7,18 @@ import sys
 
 import pytest
 from PIL import Image
-from test_agents import FakeAgents, ask
+from test_agents import HAIKU, FakeAgents, ask
 from test_orchestrator import FakeModel, make
 
 import deskpilot.app as app_module
 from deskpilot import ipc
 from deskpilot.profile import Profile
 from deskpilot.config import Config
-from deskpilot.events import ShareProposed, TextIntent
+from deskpilot.events import ShareProposed, StopIntent, TextIntent
 from deskpilot.platform.base import PermissionDenied, PlatformError, WindowInfo
 from deskpilot.platform.desktop import DesktopScreen, FrontAppText, FrontAppWatcher
 from deskpilot.platform.desktop.screen import FrontApp
-from deskpilot.platform.desktop.windows import WindowsScreenAccess
+from deskpilot.platform.desktop.windows import WindowsFrontApp, WindowsScreenAccess
 
 
 class Access:
@@ -162,12 +162,66 @@ async def test_the_app_asks_first_and_then_sees_the_screen(desktop, system):
     assert await running == 0
 
 
+async def test_the_off_button_ends_the_app(desktop):
+    app, _, running = await desktop("darwin", Access())
+    app.popup.off_button.click()
+    async with asyncio.timeout(10):
+        assert await running == 0
+
+
 async def test_macos_needs_a_restart_after_the_switch_in_its_settings(desktop):
     app, _, running = await desktop("darwin", Access(gives=False))
     app.popup.permission.button.click()
     assert app.popup.permission.isVisible() and "start it again" in app.popup.permission.words.text()
     app._quit.set()
     await running
+
+
+async def test_reopening_from_the_tray_knows_the_application_used_meanwhile(desktop):
+    app, _, running = await desktop("win32", Access(allowed=True))
+    app.orch._agents = agents = FakeAgents()
+    app.windows.window = WindowInfo("notepad", "todo")
+    await asyncio.sleep(0.7)
+    app.toggle()  # hidden, and the user turns to a password manager
+    app.windows.window = WindowInfo("KeePass", "")
+    await asyncio.sleep(0.7)
+    app.windows.window = WindowInfo("deskpilot", "")  # its own menu is in front at the click
+    app.toggle()
+    await app.orch.handle(TextIntent("what is it?", agent=HAIKU))
+    for _ in range(100):  # until it is refused, or waits for consent
+        await asyncio.sleep(0.01)
+        if app.orch._approval is not None:
+            break
+    waits_for_consent = app.orch._approval is not None
+    await app.orch.handle(StopIntent())
+    await app.orch.wait_idle()
+    app._quit.set()
+    await running
+    assert not waits_for_consent and agents.requests == []
+
+
+@pytest.mark.parametrize("window_class,expected", [
+    ("Shell_TrayWnd", "deskpilot"), ("NotifyIconOverflowWindow", "deskpilot"),
+    ("TopLevelWindowsOverflowXamlIsland", "deskpilot"), ("CabinetWClass", "explorer"),
+])
+def test_the_windows_taskbar_is_not_somewhere_the_user_went(window_class, expected):
+    class User:
+        def GetForegroundWindow(self):
+            return 1
+
+        def GetClassNameW(self, window, buffer, size):
+            buffer.value = window_class
+
+        def GetWindowThreadProcessId(self, window, pid):
+            pid._obj.value = 4
+
+        def GetWindowTextW(self, window, buffer, size):
+            buffer.value = ""
+
+    front = WindowsFrontApp()
+    front._api = (User(), None)
+    front._program = lambda pid: "explorer"
+    assert front.read().app == expected
 
 
 # ---------------------------------------------------------------- Windows without Windows
