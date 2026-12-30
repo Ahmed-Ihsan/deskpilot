@@ -8,14 +8,14 @@ direction follows its words, so Arabic and English lines both read correctly.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 
-from PySide6.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QMimeData, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QTextBlock, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
-from deskpilot.ui.theme import AMBER, CYAN, FONT_FAMILIES, GREEN, MUTED, RED, SOFT, TEXT, accent, icon
+from deskpilot.ui.theme import AMBER, CYAN, FONT_FAMILIES, GREEN, MUTED, RED, SOFT, TEXT, accent, icon, px
 
 from .markdown import reads_rtl
 from .richtext import (
@@ -66,6 +66,8 @@ class ConversationView(QTextBrowser):
         self.horizontalScrollBar().rangeChanged.connect(self._stay_in_place)
         self.document().setDocumentMargin(8)  # room for the bubble of the first question
         self._has_content = False
+        #: What was said, to write it again in another size: the method and what it was given.
+        self._said: list[tuple[Callable[..., None], tuple]] = []
         self._assistant_open = False
         self._answer = ""
         self._answer_start = 0
@@ -149,26 +151,26 @@ class ConversationView(QTextBrowser):
         button = self._copy_button(area)
         middle = Qt.AlignmentFlag.AlignVCenter
         font = QFont(FONT_FAMILIES)
-        font.setPixelSize(12)
+        font.setPixelSize(px(12))
         painter.save()
         painter.setFont(font)
-        painter.fillRect(QRectF(area.left(), area.top() + CODE_HEADER - 1, area.width(), 1), QColor(255, 255, 255, 26))
+        painter.fillRect(QRectF(area.left(), area.top() + px(CODE_HEADER) - 1, area.width(), 1), QColor(255, 255, 255, 26))
         if source == self._pressed:
             painter.setBrush(QColor(255, 255, 255, 30))
             painter.drawRoundedRect(button.adjusted(0, 3, 0, -4), 6, 6)
         painter.setPen(QColor(MUTED))
-        painter.drawText(area.adjusted(12, 0, 0, CODE_HEADER - 1 - area.height()), Qt.AlignmentFlag.AlignLeft | middle,
+        painter.drawText(area.adjusted(12, 0, 0, px(CODE_HEADER) - 1 - area.height()), Qt.AlignmentFlag.AlignLeft | middle,
                          block.blockFormat().property(CODE_LANGUAGE) or self._words["code"])
         painter.setPen(QColor(GREEN if done else MUTED))
-        painter.drawText(button.adjusted(0, 0, -29, -1), Qt.AlignmentFlag.AlignRight | middle,
+        painter.drawText(button.adjusted(0, 0, -px(29), -1), Qt.AlignmentFlag.AlignRight | middle,
                          self._words["copied" if done else "copy"])
-        pixmap = self._icons["check" if done else "copy"].pixmap(QSize(15, 15), self.devicePixelRatioF())
-        painter.drawPixmap(QPointF(button.right() - 23, button.center().y() - 8), pixmap)
+        pixmap = self._icons["check" if done else "copy"].pixmap(QSize(px(15), px(15)), self.devicePixelRatioF())
+        painter.drawPixmap(QPointF(button.right() - px(23), button.center().y() - px(8)), pixmap)
         painter.restore()
 
     @staticmethod
     def _copy_button(panel: QRectF) -> QRectF:
-        return QRectF(panel.right() - 94, panel.top(), 90, CODE_HEADER)
+        return QRectF(panel.right() - px(90) - 4, panel.top(), px(90), px(CODE_HEADER))
 
     def _blocks(self) -> Iterator[QTextBlock]:
         block = self.document().begin()
@@ -201,9 +203,9 @@ class ConversationView(QTextBrowser):
             if block.userState() != CODE:
                 continue
             lines = self._area(block)
-            area = QRectF(2, lines.top(), self.viewport().width() - 4, lines.height() + CODE_PADDING)
+            area = QRectF(2, lines.top(), self.viewport().width() - 4, lines.height() + px(CODE_PADDING))
             if block.blockFormat().hasProperty(CODE_SOURCE):
-                found.append((area.adjusted(0, -CODE_HEADER - 6, 0, 0), block))
+                found.append((area.adjusted(0, -px(CODE_HEADER) - 6, 0, 0), block))
             elif found:
                 found[-1] = (found[-1][0].united(area), found[-1][1])
         return found
@@ -252,8 +254,10 @@ class ConversationView(QTextBrowser):
                 for run in line.glyphRuns(low, high - low):
                     covered = covered.united(run.boundingRect())
                 if not covered.isEmpty():
-                    middle = line.y() + line.ascent() - 4.5
-                    yield QRectF(covered.left() - edge, middle - 9.5, covered.width() + 2 * edge, 20).translated(area.topLeft())
+                    middle = line.y() + line.ascent() - px(9) / 2
+                    high_side = px(20)
+                    yield QRectF(covered.left() - edge, middle - high_side / 2 + 0.5, covered.width() + 2 * edge,
+                                 high_side).translated(area.topLeft())
 
     # ------------------------------------------------------------ the mouse
 
@@ -306,9 +310,10 @@ class ConversationView(QTextBrowser):
     def add_line(self, text: str, color: str = ASSISTANT_COLOR) -> None:
         """Append a complete message as a new paragraph."""
         self.close_assistant()
-        question, rtl = color == USER_COLOR, reads_rtl(text)
+        self._said.append((self.add_line, (text, color)))
         if color in (USER_COLOR, ERROR_COLOR):
             self._following = True
+        question, rtl = color == USER_COLOR, reads_rtl(text)
         shape = paragraph(rtl, bottom=6)
         if question:
             shape.setTopMargin(_QUESTION_TOP if self._has_content else 6)
@@ -332,6 +337,7 @@ class ConversationView(QTextBrowser):
     def add_sources(self, title: str, sources: Sequence[str]) -> None:
         """Where the answer above comes from, one source to a line."""
         self.close_assistant()
+        self._said.append((self.add_sources, (title, sources)))
         with self._keeping_place():
             for number, text in enumerate([title, *sources]):
                 cursor = self._begin_block()
@@ -356,6 +362,7 @@ class ConversationView(QTextBrowser):
     def close_assistant(self) -> None:
         if self._assistant_open:
             self._assistant_open = False
+            self._said.append((self.add_answer, (self._answer,)))
             self._write_answer(finished=True)  # with what was held back
 
     def _write_answer(self, finished: bool) -> None:
@@ -369,8 +376,42 @@ class ConversationView(QTextBrowser):
             insert_markdown(cursor, self._answer, self._answer_top, finished)
             cursor.endEditBlock()
 
+    def write_again(self) -> None:
+        """Everything that was said, in the text size chosen now."""
+        if not self._has_content:
+            return
+        said, self._said = self._said, []
+        unfinished = self._answer if self._assistant_open else None
+        self._assistant_open = self._has_content = False
+        self.clear()
+        for write, words in said:
+            write(*words)
+        if unfinished is not None:
+            self.append_assistant(unfinished)
+
+    @contextmanager
+    def keeping_words(self) -> Iterator[None]:
+        """While text and width change: the words at the top stay there, or the end stays in sight."""
+        bar, following = self.verticalScrollBar(), self._following
+        top = self.cursorForPosition(QPoint(self.viewport().width() // 2, 0)).position()
+        self._changing = True
+        self.setUpdatesEnabled(False)
+        try:
+            yield
+        finally:
+            self._following = following
+            if following:
+                bar.setValue(bar.maximum())
+            else:
+                cursor = self.textCursor()
+                cursor.setPosition(min(top, self.document().characterCount() - 1))
+                bar.setValue(bar.value() + self.cursorRect(cursor).top())
+            self._changing = False
+            self.setUpdatesEnabled(True)
+
     def clear_all(self) -> None:
         self._assistant_open = False
+        self._said = []
         self.clear()
         self._has_content = False
         self._following = True

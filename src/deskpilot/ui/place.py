@@ -1,4 +1,4 @@
-"""Remembers where the user left the popup and how large they made it."""
+"""Remembers where the user left the popup and how large they made it and its text."""
 
 from __future__ import annotations
 
@@ -8,11 +8,16 @@ from pathlib import Path
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
 
+from deskpilot.ui.theme import MAX_TEXT, MIN_TEXT, USUAL_TEXT
+
 log = logging.getLogger(__name__)
 
 
 class WindowPlace:
-    """A position and a size in a small JSON file; each is None until the user chose it."""
+    """A position and a size in a small JSON file; each is None until the user chose it.
+
+    ``text`` is the size of the text in percent.
+    """
 
     def __init__(self, path: Path | None = None) -> None:
         self._path = path
@@ -20,6 +25,7 @@ class WindowPlace:
         position, size = _pair(data, "x", "y"), _pair(data, "width", "height")
         self.position = QPoint(*position) if position else None
         self.size = QSize(*size) if size else None
+        self.text = _percent(data.get("text", USUAL_TEXT))
 
     def save(self, position: QPoint | None) -> None:
         self.position = position
@@ -27,6 +33,10 @@ class WindowPlace:
 
     def save_size(self, size: QSize | None) -> None:
         self.size = size
+        self._write()
+
+    def save_text(self, percent: int) -> None:
+        self.text = percent
         self._write()
 
     def _write(self) -> None:
@@ -37,6 +47,8 @@ class WindowPlace:
             data.update(x=self.position.x(), y=self.position.y())
         if self.size is not None:
             data.update(width=self.size.width(), height=self.size.height())
+        if self.text != USUAL_TEXT:
+            data.update(text=self.text)
         try:
             if not data:
                 self._path.unlink(missing_ok=True)
@@ -57,6 +69,13 @@ class WindowPlace:
             log.warning("ignoring the saved window place: %s", exc)
             return {}
         return data if isinstance(data, dict) else {}
+
+
+def _percent(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        log.warning("ignoring the saved size of the text: %r", value)
+        return USUAL_TEXT
+    return max(MIN_TEXT, min(MAX_TEXT, value))
 
 
 def _pair(data: dict, first: str, second: str) -> tuple[int, int] | None:

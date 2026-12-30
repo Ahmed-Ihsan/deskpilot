@@ -10,12 +10,13 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from deskpilot.core.system_status import Finding, SystemStatus, findings, size
 from deskpilot.ui.strings import Translate
-from deskpilot.ui.theme import AMBER, MUTED, RED, TEXT, accent
+from deskpilot.ui.theme import AMBER, MUTED, RED, TEXT, accent, px
 
 _LEVEL_COLOR = {"warn": AMBER, "bad": RED}
-#: Inner width of the window, for before the panel is laid out.
-_WIDTH = 486
+#: What the edges of the window take, for before the panel is laid out.
+_WINDOW, _EDGES = 520, 34
 _RING, _LEAD_RING = 60.0, 74.0
+_DIAL_HEIGHT = 114
 _START, _SWEEP = 225, 270  # degrees; the gap is at the bottom
 
 
@@ -30,7 +31,7 @@ class Dial(QWidget):
 
     def __init__(self, label: str) -> None:
         super().__init__()
-        self.setFixedHeight(114)
+        self.fit_text()
         self.ring = _RING
         self.label = label
         self.value: float | None = None
@@ -41,6 +42,10 @@ class Dial(QWidget):
         self._glide.setDuration(450)
         self._glide.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._glide.valueChanged.connect(self._move_to)
+
+    def fit_text(self) -> None:
+        self.setFixedHeight(px(_DIAL_HEIGHT))
+        self.update()
 
     def show_value(self, value: float | None, note: str, color: str) -> None:
         self.value, self.note, self.color = value, note, color
@@ -62,8 +67,11 @@ class Dial(QWidget):
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        larger = self.height() / _DIAL_HEIGHT  # drawn in the usual size and enlarged as a whole
+        p.scale(larger, larger)
+        width = self.width() / larger
         side, foot = self.ring, 79.0  # all dials stand on one line, the large one rises above it
-        ring = QRectF((self.width() - side) / 2, foot - side + 4, side, side)
+        ring = QRectF((width - side) / 2, foot - side + 4, side, side)
         thick = side / 9
         track = QColor("#ffffff")
         track.setAlpha(38)
@@ -90,11 +98,11 @@ class Dial(QWidget):
         font.setWeight(QFont.Weight.Normal)
         p.setFont(font)
         p.setPen(QColor(MUTED))
-        p.drawText(QRectF(0, foot - 4, self.width(), 16), Qt.AlignmentFlag.AlignCenter, self.note)
+        p.drawText(QRectF(0, foot - 4, width, 16), Qt.AlignmentFlag.AlignCenter, self.note)
         font.setPixelSize(12)
         p.setFont(font)
         p.setPen(QColor(TEXT))
-        p.drawText(QRectF(0, foot + 14, self.width(), 20), Qt.AlignmentFlag.AlignCenter, self.label)
+        p.drawText(QRectF(0, foot + 14, width, 20), Qt.AlignmentFlag.AlignCenter, self.label)
 
 
 class SystemPanel(QWidget):
@@ -169,6 +177,13 @@ class SystemPanel(QWidget):
         self._fit()
         return strain
 
+    def fit_text(self) -> None:
+        """Another text size was chosen."""
+        for dial in self.dials.values():
+            dial.fit_text()
+        if self.layout().hasHeightForWidth():  # not before the first numbers
+            self._fit()
+
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
         if event.size().width() != event.oldSize().width() and self.layout().hasHeightForWidth():
@@ -176,8 +191,10 @@ class SystemPanel(QWidget):
 
     def _fit(self) -> None:
         """Take exactly the height the wrapped lines need; Qt's own guess lets them cover the dials."""
+        for label in (self.verdict, self.busiest):
+            label.ensurePolished()  # else the first lines are measured in another font
         self.layout().invalidate()
-        self.setFixedHeight(self.layout().heightForWidth(self.width() if self.isVisible() else _WIDTH))
+        self.setFixedHeight(self.layout().heightForWidth(self.width() if self.isVisible() else px(_WINDOW) - _EDGES))
         self.layout().activate()
 
     def _list(self, names) -> str:

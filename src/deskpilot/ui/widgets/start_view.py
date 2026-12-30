@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from deskpilot.core.specialties import GENERAL, Specialty
@@ -55,7 +55,6 @@ class StartView(QWidget):
             button = QPushButton(words)
             button.setProperty("choice", "true")
             button.setIcon(icon(action.icon, TEXT, 18))
-            button.setIconSize(QSize(18, 18))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda _=False, chosen=action.id: self.chosen.emit(chosen))
             self.choices[action.id] = button

@@ -13,10 +13,14 @@ from deskpilot.events import Decision, ShareProposed
 from deskpilot.core.grammar import Gender
 from deskpilot.ui.strings import Language, Translate, decision_words, translator
 
+from deskpilot.ui.theme import px
+
 from .bidi import text_direction
 
 _MAX_TEXT = 80
 PREVIEW_MAX_SIZE = QSize(320, 200)
+#: What is left of the picture and of the box with the text where the screen is too low for all of them.
+_LEAST_PICTURE, _LEAST_TEXT = 100, 48
 _FULL_TEXT_HEIGHT = 116  # at most; then it scrolls
 #: Width of a line in the box with the whole text, a little less than it really has.
 _TEXT_WIDTH = 420
@@ -79,6 +83,7 @@ class ActionPreview(QFrame):
         self.full_text.hide()
         self.decision_label = QLabel()
         self.preview_image = QLabel()
+        self._picture = QPixmap()  # in its full size
         self.preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_image.hide()
         self.thought_label.setObjectName("previewThought")
@@ -175,25 +180,46 @@ class ActionPreview(QFrame):
         option.setAlignment(side | Qt.AlignmentFlag.AlignAbsolute)
         self.full_text.setPlainText(shown)
         self.full_text.document().setDefaultTextOption(option)
-        metrics = self.full_text.fontMetrics()
-        area = metrics.boundingRect(QRect(0, 0, _TEXT_WIDTH, 10_000), int(Qt.TextFlag.TextWordWrap), shown)
-        self.full_text.setFixedHeight(min(_FULL_TEXT_HEIGHT, area.height() + metrics.lineSpacing() + 12))
+        self.fit_text()
         return True
+
+    def fit_text(self) -> None:
+        """The box with the whole text is as high as its lines, and the picture has its usual size."""
+        self._show_picture(PREVIEW_MAX_SIZE.height())
+        self.full_text.ensurePolished()
+        metrics = self.full_text.fontMetrics()
+        area = metrics.boundingRect(QRect(0, 0, px(_TEXT_WIDTH), 10_000), int(Qt.TextFlag.TextWordWrap),
+                                    self.full_text.toPlainText())
+        self.full_text.setFixedHeight(min(px(_FULL_TEXT_HEIGHT), area.height() + metrics.lineSpacing() + 12))
+
+    def give_way(self, pixels: int) -> None:
+        """Become that much lower, as far as possible: the buttons have to stay on the screen."""
+        if not self.preview_image.isHidden():
+            before = self.preview_image.pixmap().height()
+            self._show_picture(max(min(_LEAST_PICTURE, before), before - pixels))
+            pixels -= before - self.preview_image.pixmap().height()
+        if pixels > 0 and not self.full_text.isHidden():
+            height = self.full_text.height()
+            self.full_text.setFixedHeight(max(min(px(_LEAST_TEXT), height), height - pixels))
+
+    def _show_picture(self, height: int) -> None:
+        if self._picture.isNull():
+            return
+        room = QSize(PREVIEW_MAX_SIZE.width(), height)
+        fits = self._picture.width() <= room.width() and self._picture.height() <= room.height()
+        self.preview_image.setPixmap(self._picture if fits else self._picture.scaled(
+            room, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def _set_image(self, png: bytes | None) -> None:
         """Show the click-target crop scaled to fit; hide the label if absent or corrupt."""
         pixmap = QPixmap()
         if not png or not pixmap.loadFromData(png) or pixmap.isNull():
+            self._picture = QPixmap()
             self.preview_image.clear()
             self.preview_image.hide()
             return
-        if pixmap.width() > PREVIEW_MAX_SIZE.width() or pixmap.height() > PREVIEW_MAX_SIZE.height():
-            pixmap = pixmap.scaled(
-                PREVIEW_MAX_SIZE,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        self.preview_image.setPixmap(pixmap)
+        self._picture = pixmap
+        self._show_picture(PREVIEW_MAX_SIZE.height())
         self.preview_image.show()
 
     def set_approval_enabled(self, enabled: bool) -> None:

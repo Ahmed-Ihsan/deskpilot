@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- The text of the window can be made larger or smaller, from 80% to 200%: Ctrl and +, - or 0, or "Text size" in the
+  settings menu. Buttons, icons and the width of the window follow, the chat stays, and the size is kept.
 - The window can be resized by dragging its sides, its bottom edge or a lower corner. A chosen size is kept: long answers
   scroll inside it. "Original size" in the settings menu brings back the size that follows the answer.
 - Answers are easier to read: headings in two sizes, tables that follow the direction of their language, quotes with a bar,
@@ -89,6 +91,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- The paper button in the header opens "My documents"; it did nothing before.
 - Code that directly follows a table no longer covers its last row, and a heading there keeps its distance.
 - Formulas in answers are readable (1/x₁ + x² instead of LaTeX marks) and keep their direction inside Arabic.
 - Arabic lists no longer run out of the window, which also moved the bubble away from its question.

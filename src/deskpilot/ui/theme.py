@@ -8,6 +8,7 @@ what is running, amber wants attention, red stops. Everything else is the night 
 from __future__ import annotations
 
 import logging
+import re
 from functools import cache
 from pathlib import Path
 
@@ -40,6 +41,10 @@ MONO_FAMILIES = ["Adwaita Mono", "Noto Sans Mono", "monospace"]
 #: For titles and the state: the hand of a storybook, and still easy to read.
 DISPLAY_FAMILY = "El Messiri"
 MIN_OPACITY, MAX_OPACITY = 0.6, 1.0
+#: Percent: how small and how large the text of the popup can be made, and one step.
+MIN_TEXT, USUAL_TEXT, MAX_TEXT, TEXT_STEP = 80, 100, 200, 10
+_text = USUAL_TEXT
+_PIXELS = re.compile(r"(border-radius: )?\b(\d+)px")
 
 
 def use_accent(companion: str) -> None:
@@ -55,6 +60,22 @@ def accent() -> str:
 def link_color() -> str:
     """The lighter tone of the companion: it has to be read as text, also above the pink horizon."""
     return _ACCENTS[_accent][1]
+
+
+def use_text_size(percent: int) -> None:
+    """What is drawn from now on has this size; the popup tells its widgets when it changes."""
+    global _text
+    _text = percent
+
+
+def text_size() -> int:
+    """In percent of the usual size."""
+    return _text
+
+
+def px(pixels: float) -> int:
+    """``pixels`` of the usual size in the size the user chose. Ask when drawing, never keep the answer."""
+    return round(pixels * _text / 100)
 
 
 @cache
@@ -75,7 +96,20 @@ def _rgba(color: str, alpha: float) -> str:
     return f"rgba({red}, {green}, {blue}, {round(alpha * 255)})"
 
 
-def stylesheet() -> str:
+def stylesheet(text: int = USUAL_TEXT) -> str:
+    """The style of a window whose text has ``text`` percent of the usual size."""
+
+    def resized(found: re.Match) -> str:
+        radius, pixels = found[1] or "", int(found[2])
+        if pixels <= 2:  # thin lines stay thin
+            return found[0]
+        # A radius that is more than half of the side is ignored by Qt, so it is never rounded up.
+        return f"{radius}{pixels * text // 100 if radius else round(pixels * text / 100)}px"
+
+    return _PIXELS.sub(resized, _usual_stylesheet())
+
+
+def _usual_stylesheet() -> str:
     hover = _rgba("#ffffff", 0.16)
     edge = _rgba("#ffffff", 0.18)
     menu = "#262c5c"
@@ -101,16 +135,16 @@ QFrame#composer {{ background: {_rgba("#3d3163", 0.94)}; border: 1px solid {_rgb
 QFrame#composer[active="true"] {{ border-color: {_rgba(color, 0.7)}; }}
 QLineEdit {{ background: transparent; border: none; font-size: 15px; padding: 4px 2px; selection-background-color: #4a5aa8; }}
 
-QPushButton {{ background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 5px 10px; }}
+QPushButton {{ background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 5px 10px; icon-size: 16px; }}
 QPushButton:hover {{ background: {hover}; }}
 QPushButton:focus {{ border-color: {_rgba(color, 0.8)}; }}
 QPushButton:disabled {{ color: {_rgba(TEXT, 0.4)}; }}
 QPushButton::menu-indicator {{ image: none; width: 0; }}
-QPushButton[compact="true"] {{ padding: 0; min-width: 32px; max-width: 32px; min-height: 32px; max-height: 32px; }}
+QPushButton[compact="true"] {{ icon-size: 20px; padding: 0; min-width: 32px; max-width: 32px; min-height: 32px; max-height: 32px; }}
 QPushButton[header="true"] {{ min-width: 26px; max-width: 26px; }}
 QPushButton[chip="true"] {{ color: {MUTED}; padding: 4px 8px; }}
 QPushButton[chip="true"]:checked {{ color: {GREEN}; background: {_rgba(GREEN, 0.14)}; }}
-QPushButton[choice="true"] {{ background: {_rgba("#ffffff", 0.11)}; border-color: {edge}; border-radius: 17px; padding: 7px 13px; }}
+QPushButton[choice="true"] {{ background: {_rgba("#ffffff", 0.11)}; border-color: {edge}; border-radius: 17px; padding: 7px 13px; icon-size: 18px; }}
 QPushButton[choice="true"]:hover {{ background: {_rgba("#ffffff", 0.20)}; }}
 QPushButton[choice="true"]:focus {{ border-color: {color}; }}
 QPushButton[outside="true"] {{ color: {AMBER}; }}
@@ -161,8 +195,8 @@ QFrame#preview QCheckBox::indicator:checked {{ background: {INK}; }}
 QCheckBox:focus {{ color: {color}; }}
 QFrame#preview QCheckBox:focus {{ text-decoration: underline; }}
 
-QMenu {{ background: {menu}; border: 1px solid {edge}; border-radius: 10px; padding: 6px; }}
-QMenu::item {{ padding: 7px 14px; border-radius: 7px; }}
+QMenu {{ background: {menu}; border: 1px solid {edge}; border-radius: 10px; padding: 6px; icon-size: 16px; }}
+QMenu::item {{ padding: 7px 24px; border-radius: 7px; }}
 QMenu::item:selected {{ background: {hover}; }}
 QMenu::item:checked {{ color: {color}; }}
 QMenu::separator {{ height: 1px; background: {edge}; margin: 5px 8px; }}
@@ -215,10 +249,13 @@ def icon(name: str, color: str = TEXT, size: int = 20) -> QIcon:
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
            f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
            f'{_ICONS[name].replace("{color}", color)}</svg>')
-    pixmap = QPixmap(QSize(size * 2, size * 2))
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    QSvgRenderer(QByteArray(svg.encode())).render(painter)
-    painter.end()
-    pixmap.setDevicePixelRatio(2)
-    return QIcon(pixmap)
+    drawing, made = QSvgRenderer(QByteArray(svg.encode())), QIcon()
+    for side in (size, size * MAX_TEXT // USUAL_TEXT):  # Qt makes a picture smaller, but never larger
+        pixmap = QPixmap(QSize(side * 2, side * 2))
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        drawing.render(painter)
+        painter.end()
+        pixmap.setDevicePixelRatio(2)
+        made.addPixmap(pixmap)
+    return made

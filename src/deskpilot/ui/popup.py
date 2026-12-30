@@ -12,13 +12,14 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QActionGroup, QFont, QGuiApplication, QKeyEvent, QRegion
+from PySide6.QtGui import QActionGroup, QFont, QGuiApplication, QKeyEvent, QKeySequence, QRegion, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QMenu,
     QPushButton,
@@ -84,14 +85,21 @@ from deskpilot.ui.theme import (
     FONT_FAMILIES,
     GREEN,
     INK,
+    MAX_TEXT,
+    MIN_TEXT,
     MUTED,
     RED,
     TEXT,
+    TEXT_STEP,
+    USUAL_TEXT,
     accent,
     icon,
     load_fonts,
+    px,
     stylesheet,
+    text_size,
     use_accent,
+    use_text_size,
 )
 from deskpilot.ui.widgets import (
     Act,
@@ -126,6 +134,8 @@ POPUP_WIDTH = 520
 #: The window starts small and grows with the answer up to a limit; then the text scrolls.
 POPUP_HEIGHT = 340
 _CONVERSATION_MIN, _CONVERSATION_MAX = 156, 380
+#: On a low screen, while a question waits for an answer; and the height that needs with a line of chat.
+_CONVERSATION_LEAST, _ASKING_HEIGHT = 40, 500
 TOP_MARGIN = 40
 #: How wide the edges are that resize the window; they lie in the margins of the card.
 _EDGE, _CORNER = 7, 20
@@ -162,6 +172,8 @@ _MOOD: dict[AgentState, Mood] = {
 #: How far the companion's head stands out above the window, and how often it hears the microphone.
 _OVERHANG = 54
 _LEVEL_MS = 40
+#: The header is never lower, also with small text: the companion stands on its lower edge.
+_HEADER = 34
 
 
 class RecorderLike(Protocol):
@@ -236,7 +248,7 @@ class Popup(QWidget):
         self._overhang = _OVERHANG if companion else 0
         self._pending_act: Act | None = None
         self._state = AgentState.IDLE  # of the core; listening is shown on top of it
-        self._minimum_height = POPUP_HEIGHT + self._overhang
+        use_text_size(self._largest_text(self._place.text))
         self._recorder = recorder
         self._recording = False
         self._chunks_seen = False
@@ -251,8 +263,8 @@ class Popup(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         # macOS hides tool windows of a program that is not in front; this one has to stay.
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
-        self.setMinimumSize(POPUP_WIDTH, self._minimum_height)
-        self.resize(POPUP_WIDTH, self._minimum_height)
+        self.setMinimumSize(px(POPUP_WIDTH), self._minimum_height)
+        self.resize(self.minimumSize())
         self._hidden_for_action = False
         load_fonts()
         font = QFont(self.font())
@@ -260,9 +272,10 @@ class Popup(QWidget):
         self.setFont(font)
         self.setLayoutDirection(
             Qt.LayoutDirection.RightToLeft if language == "ar" else Qt.LayoutDirection.LeftToRight)
-        self.setStyleSheet(stylesheet())
+        self.setStyleSheet(stylesheet(text_size()))
 
         self._build_ui(agents, opacity)
+        self._build_text_keys()
         self._wire_signals()
         self._init_mic()
         self._apply_state(AgentState.IDLE)
@@ -370,6 +383,10 @@ class Popup(QWidget):
         self._place_handles()
         if self._stretch_from is not None and QGuiApplication.platformName() == "wayland":
             self._settled.start()
+        self._place_companion()
+
+    def _place_companion(self) -> None:
+        """On the line under the header, wherever that is."""
         if self.companion is None:
             return
         self._card.layout().activate()
@@ -401,6 +418,7 @@ class Popup(QWidget):
         row = QHBoxLayout(self.header)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
+        row.addStrut(_HEADER)
         if self._overhang:
             row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
         row.addWidget(self.status_label, 1)
@@ -466,7 +484,6 @@ class Popup(QWidget):
         button = QPushButton()
         button.setProperty("compact", "true")
         button.setIcon(icon(name, color))
-        button.setIconSize(QSize(20, 20))
         button.setToolTip(self._t(words))
         button.setAccessibleName(self._t(words))
         button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -631,6 +648,7 @@ class Popup(QWidget):
         self.size_action = menu.addAction(self._t("original_size"))
         self.size_action.setEnabled(self._place.size is not None)
         self.size_action.triggered.connect(self._reset_size)
+        self._add_text_menu(menu)
         menu.addAction(self._t("change_companion")).triggered.connect(self.setup_wanted)
         return menu
 
@@ -928,14 +946,14 @@ class Popup(QWidget):
 
     def _start_stretching(self) -> None:
         self._stretch_from = self.geometry()
-        self._needed_height(_CONVERSATION_MIN)  # an answer may have asked for more; it can scroll
+        self._needed_height(px(_CONVERSATION_MIN))  # an answer may have asked for more; it can scroll
         if QGuiApplication.platformName() == "wayland":
             self._settled.start()  # also after a click that changes nothing
 
     def _stretch(self, edges: Qt.Edge, by: QPoint) -> None:
         start = self._stretch_from
         screen = QGuiApplication.screenAt(start.center()) or self.screen()
-        smallest = QSize(POPUP_WIDTH, self._needed_height(_CONVERSATION_MIN))
+        smallest = QSize(px(POPUP_WIDTH), self._needed_height(px(_CONVERSATION_MIN)))
         self.setGeometry(stretched(start, edges, by, smallest, screen.availableGeometry()))
 
     def _stop_stretching(self, edges: Qt.Edge) -> None:
@@ -961,12 +979,77 @@ class Popup(QWidget):
         spacing = self._card.layout().spacing()
         passing = (self.permission, self.gauges, self.documents, self.preview)
         taken = sum(widget.height() + spacing for widget in passing if not widget.isHidden())
-        return max(POPUP_HEIGHT, self.height() - self._overhang - taken)
+        return max(px(POPUP_HEIGHT), self.height() - self._overhang - taken)
 
     def _reset_size(self) -> None:
         self._place.save_size(None)
         self.size_action.setEnabled(False)
         self._fit_height()
+
+    # ------------------------------------------------------------ text size
+
+    @property
+    def _minimum_height(self) -> int:
+        return px(POPUP_HEIGHT) + self._overhang
+
+    def _build_text_keys(self) -> None:
+        """On the window, because the menu is built again with every specialty."""
+        for keys, change in ((("Ctrl++", "Ctrl+="), self._larger_text), (("Ctrl+-",), self._smaller_text),
+                             (("Ctrl+0",), self._usual_text)):
+            for key in keys:
+                QShortcut(QKeySequence(key), self, change)
+
+    def _add_text_menu(self, menu: QMenu) -> None:
+        self.text_menu = menu.addMenu("")
+        self.text_actions = {}
+        for name, key, change in (("text_larger", "Ctrl +", self._larger_text), ("text_smaller", "Ctrl -", self._smaller_text),
+                                  ("text_usual", "Ctrl 0", self._usual_text)):
+            # The key is only written here: a second shortcut with the same key would stop both.
+            self.text_actions[name] = self.text_menu.addAction(f"{self._t(name)} \u2066({key})\u2069")
+            self.text_actions[name].triggered.connect(change)
+        self._show_text_size()
+
+    def _show_text_size(self) -> None:
+        percent = text_size()
+        self.text_menu.setTitle(self._t("text_size", n=percent))
+        self.text_actions["text_larger"].setEnabled(percent < self._largest_text(MAX_TEXT))
+        self.text_actions["text_smaller"].setEnabled(percent > MIN_TEXT)
+        self.text_actions["text_usual"].setEnabled(percent != USUAL_TEXT)
+
+    def _larger_text(self) -> None:
+        self._set_text_size(text_size() + TEXT_STEP)
+
+    def _smaller_text(self) -> None:
+        self._set_text_size(text_size() - TEXT_STEP)
+
+    def _usual_text(self) -> None:
+        self._set_text_size(USUAL_TEXT)
+
+    def _largest_text(self, wanted: int) -> int:
+        """``wanted`` percent, or less where a question with its buttons would not fit on the screen."""
+        area = self._area()
+        if area is not None:
+            fits = min(100 * area.width() // POPUP_WIDTH, 100 * (area.height() - self._overhang) // _ASKING_HEIGHT)
+            wanted = min(wanted, fits // TEXT_STEP * TEXT_STEP)
+        return max(MIN_TEXT, wanted)
+
+    def _set_text_size(self, percent: int) -> None:
+        percent = self._largest_text(min(MAX_TEXT, percent))
+        if percent == text_size():
+            return
+        self._place.save_text(percent)
+        use_text_size(percent)
+        with self.conversation.keeping_words():
+            self.setMinimumSize(px(POPUP_WIDTH), self._minimum_height)
+            self.setStyleSheet(stylesheet(percent))
+            for layout in self.findChildren(QLayout):
+                layout.invalidate()  # else they answer with the heights of the old text until later
+            self.conversation.write_again()
+            for panel in (self.screens, self.gauges, self.documents):
+                panel.fit_text()
+            self._show_text_size()
+            self._fit_height()
+        self._place_companion()  # the header has another height, maybe in a window of the same size
 
     # ------------------------------------------------------------ public API
 
@@ -1027,20 +1110,36 @@ class Popup(QWidget):
             return  # an edge is held; this runs again when it is let go
         chosen, area = self._place.size, self._area()
         if chosen is None:
-            self.resize(POPUP_WIDTH, self.height())  # the text is measured at the width it will have
-            wanted = max(_CONVERSATION_MIN, min(_CONVERSATION_MAX, self.conversation.content_height() + 8))
-            self.resize(POPUP_WIDTH, self._needed_height(wanted))
+            width, least = px(POPUP_WIDTH), px(_CONVERSATION_MIN)
+            self.resize(width, self.height())  # the text is measured at the width it will have
+            wanted = max(least, min(px(_CONVERSATION_MAX), self.conversation.content_height() + 8))
+            height = self._height_on_screen(wanted, area)
+            self.resize(width, height)
         else:
             size = QSize(chosen.width(), chosen.height() + self._overhang)
             if area is not None:
                 size = size.boundedTo(area.size())
-            self.resize(max(POPUP_WIDTH, size.width()), self.height())
-            self.resize(self.width(), max(size.height(), self._needed_height(_CONVERSATION_MIN)))
+            self.resize(max(px(POPUP_WIDTH), size.width()), self.height())
+            self.resize(self.width(), max(size.height(), self._height_on_screen(px(_CONVERSATION_MIN), area)))
         self._move_to_place()  # near the bottom edge, a taller window has to move up
+
+    def _height_on_screen(self, conversation: int, area: QRect | None) -> int:
+        """The same, but where the screen is too low the chat gives way first and then the preview."""
+        self.preview.fit_text()
+        height = self._needed_height(conversation)
+        if area is None or height <= area.height():
+            return height
+        height = self._needed_height(max(px(_CONVERSATION_LEAST), conversation - height + area.height()))
+        if height > area.height() and not self.preview.isHidden():
+            self.preview.give_way(height - area.height())
+            height = self._needed_height(px(_CONVERSATION_LEAST))
+        return height
 
     def _needed_height(self, conversation: int) -> int:
         """The least height of the window that leaves ``conversation`` pixels to the chat."""
         self.conversation.setMinimumHeight(conversation)
+        for widget in self._card.findChildren(QWidget):
+            widget.ensurePolished()  # what was never shown does not have the font of the style yet
         # Layouts re-measure lazily (queued LayoutRequest) and parents cache child hints;
         # invalidate bottom-up so the size hint reflects a label just shown or hidden.
         for layout in (self.preview.layout(), self._card.layout(), self.layout()):
