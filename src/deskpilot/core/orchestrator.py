@@ -17,7 +17,7 @@ import contextlib
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -58,6 +58,8 @@ from deskpilot.core.ports import (
     ModelMissing,
     OllamaUnavailable,
 )
+from deskpilot.core.project import Project, ProjectError
+from deskpilot.core.project_agent import Look, answer_about, show_places
 from deskpilot.core.prompts import (
     TRANSCRIBE_PROMPT,
     StepRecord,
@@ -93,6 +95,10 @@ from deskpilot.events import (
     LectureReady,
     LessonIntent,
     LibraryChanged,
+    OpenProjectIntent,
+    ProjectOpened,
+    ProjectSources,
+    ProjectStep,
     RemoveDocumentIntent,
     ScamChecked,
     ToolFinished,
@@ -366,6 +372,8 @@ class Orchestrator:
         self._read_document = read_document
         self._readings: list[tuple[str, str]] = []  # questions about the documents
         self._adding: set[asyncio.Task[None]] = set()
+        self._project: Project | None = None  # the folder of code last asked about
+        self._project_talk: list[tuple[str, str]] = []
         self._picture_of_page = picture_of_page
         self._read_audio = read_audio
         self._lecture: study.Lecture | None = None  # the last one that was summed up
@@ -407,13 +415,14 @@ class Orchestrator:
             self._tales.clear()
             self._checkups.clear()
             self._readings.clear()
+            self._project_talk.clear()
             self._lesson = self._lecture = None
             self._shared.clear()
             self._publish(ChatCleared())
         elif isinstance(intent, AddDocumentsIntent):
-            task = asyncio.create_task(self._add_documents(intent.paths))
-            self._adding.add(task)
-            task.add_done_callback(self._adding.discard)
+            self._in_background(self._add_documents(intent.paths))
+        elif isinstance(intent, OpenProjectIntent):
+            self._in_background(self._show_project(intent.folder))
         elif isinstance(intent, RemoveDocumentIntent):
             self._library.remove(intent.id)
             self.publish_library()
@@ -538,6 +547,11 @@ class Orchestrator:
                 if text is not None:
                     await self._run_suhail(text)
                 return
+            if intent.project:
+                text = await self._resolve_text(intent, "")
+                if text is not None:
+                    await self._run_project(text, intent.project)
+                return
             if intent.about_documents:
                 text = await self._resolve_text(intent, "")
                 if text is not None:
@@ -580,7 +594,7 @@ class Orchestrator:
             self._set_state(AgentState.IDLE)
 
     def _report_failure(self, exc: Exception) -> None:
-        if not isinstance(exc, (ModelError, PlatformError, AgentError, DocumentError)):
+        if not isinstance(exc, (ModelError, PlatformError, AgentError, DocumentError, ProjectError)):
             log.exception("unexpected error in task")
         self._publish(error_event_for(exc))
         self._finish("error", str(exc) or type(exc).__name__)
@@ -693,6 +707,11 @@ class Orchestrator:
                                private=private)
 
     # ---------------------------------------------------- documents
+
+    def _in_background(self, work: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(work)
+        self._adding.add(task)
+        task.add_done_callback(self._adding.discard)
 
     def publish_library(self) -> None:
         self._publish(LibraryChanged(tuple(
@@ -836,6 +855,42 @@ class Orchestrator:
             log.warning("searching with the words of the question only: %s", exc)
             return ""
         return read_words(reply)
+
+    # ---------------------------------------------------- a folder of code
+
+    async def _show_project(self, folder: str) -> None:
+        try:
+            project = await self._open_project(folder)
+            seen = await asyncio.to_thread(project.overview)
+        except ProjectError as exc:
+            self._publish(ErrorEvent("other", str(exc)))
+            return
+        self._publish(ProjectOpened(folder, seen.name, seen.files, seen.languages, seen.start, seen.more))
+
+    async def _open_project(self, folder: str) -> Project:
+        """The project with its present files. Another folder starts another talk."""
+        project = self._project
+        if project is not None and project.folder == Path(folder).expanduser().resolve():
+            await asyncio.to_thread(project.refresh)
+            return project
+        project = await asyncio.to_thread(Project, Path(folder))
+        self._project, self._project_talk = project, []
+        return project
+
+    async def _run_project(self, text: str, folder: str) -> None:
+        """Let the local model look through the folder. Neither the screen nor an outside agent is used."""
+        self._set_state(AgentState.THINKING)
+        project = await self._open_project(folder)
+
+        def tell(look: Look) -> None:
+            self._publish(ProjectStep(look.kind, look.what, look.count, look.start))
+
+        answer = await answer_about(project, text, self._project_talk, self._model, tell)
+        self._publish(AnswerDone(show_places(answer.text)))
+        if answer.checked or answer.unchecked:
+            self._publish(ProjectSources(answer.checked, answer.unchecked))
+        self._gain_feather()
+        self._project_talk = [*self._project_talk, (text, answer.text)][-_READINGS_KEPT:]
 
     # ---------------------------------------------------- this computer
 

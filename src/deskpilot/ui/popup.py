@@ -40,6 +40,10 @@ from deskpilot.events import (
     LectureReady,
     LessonIntent,
     LibraryChanged,
+    OpenProjectIntent,
+    ProjectOpened,
+    ProjectSources,
+    ProjectStep,
     RemoveDocumentIntent,
     ScamChecked,
     ToolFinished,
@@ -186,6 +190,10 @@ class RecorderLike(Protocol):
     def cancel(self) -> None: ...
 
 
+#: Unread places listed in the warning below an answer.
+_PLACES_SHOWN = 4
+
+
 class Popup(QWidget):
     _event_received = Signal(object)
     #: the hide button; whoever shows the popup also hides it
@@ -243,6 +251,7 @@ class Popup(QWidget):
         self._with_computer = False
         self._with_documents = False
         self._reading_documents = False
+        self._project = ""  # the folder of code that is asked about
         self._strained: set[str] = set()
         self._felt = False
         self._overhang = _OVERHANG if companion else 0
@@ -521,6 +530,10 @@ class Popup(QWidget):
                 self.documents_action.setCheckable(True)
                 self.documents_action.triggered.connect(lambda: self._ask_documents(True))
                 group.addAction(self.documents_action)
+                self.project_action = menu.addAction(self._t("project"))
+                self.project_action.setCheckable(True)
+                self.project_action.triggered.connect(self._pick_project)
+                group.addAction(self.project_action)
         return menu
 
     def _start_with(self, what: str) -> None:
@@ -711,6 +724,72 @@ class Popup(QWidget):
         self._add_documents([url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()])
         event.acceptProposedAction()
 
+    def _pick_project(self) -> None:
+        """Choose a folder of code. The mode begins once its files are known; cancelling changes nothing."""
+        folder = QFileDialog.getExistingDirectory(self, self._t("project_pick"), self._project)
+        self._mark_who_answers()  # the click on the menu already moved the mark
+        if folder:
+            self.conversation.add_line(self._t("project_opening"), MUTED_COLOR)
+            self._send_intent(OpenProjectIntent(folder))
+            self._fit_height()
+
+    def _mark_who_answers(self) -> None:
+        if self._project:
+            action = self.project_action
+        elif self._with_suhail:
+            action = self.suhail_action
+        elif self._with_computer:
+            action = self.computer_action
+        elif self._with_documents:
+            action = self.documents_action
+        else:
+            action = self.agent_actions[self._agent.label if self._agent is not None else self._t("local")]
+        action.setChecked(True)
+
+    def _enter_project(self, opened: ProjectOpened) -> None:
+        self._choose_agent(None)
+        self._project = opened.folder
+        self.project_action.setChecked(True)
+        self.agent_button.setText(self._t("project"))
+        self.folder_button.setText(opened.name[:24])
+        self.folder_button.setToolTip(opened.folder)
+        self.folder_button.show()
+        self.tools_button.hide()
+        self.mode_button.setChecked(False)
+        self.mode_button.hide()
+        self.screens.hide()
+        self.gauges.hide()
+        self.input.setPlaceholderText(self._t("project_ask"))
+        languages = self._t("and").join(f"{language} {count}" for language, count in opened.languages)
+        lines = [self._t("project_files", name=opened.name, n=opened.files) + (f" · {languages}" if languages else "")]
+        if opened.start:
+            lines.append(self._t("project_start", names=self._t("and").join(f"\u2068{name}\u2069" for name in opened.start)))
+        if opened.more:
+            lines.append(self._t("project_more", n=opened.files))
+        for line in lines:
+            self.conversation.add_line(line, MUTED_COLOR)
+        self.conversation.add_line(self._t("project_ready"), OK_COLOR)
+        self._fit_height()
+        self.input.setFocus()
+
+    def _show_step(self, step: ProjectStep) -> None:
+        what = " ".join(step.what.split())
+        what = what if len(what) <= 70 else what[:69] + "…"
+        if step.kind == "read" and step.count:
+            what += f":{step.start}-{step.start + step.count - 1}"
+        self.conversation.add_line(self._t(f"project_{step.kind}", name=what or "/", n=step.count), MUTED_COLOR)
+        self._fit_height()
+
+    def _show_places(self, places: ProjectSources) -> None:
+        if places.checked:
+            self.conversation.add_sources(self._t("sources"), [f"\u2068{place}\u2069" for place in places.checked])
+        if places.unchecked:
+            names = self._t("and").join(f"\u2068{place}\u2069" for place in places.unchecked[:_PLACES_SHOWN])
+            if (more := len(places.unchecked) - _PLACES_SHOWN) > 0:
+                names += f" (+{more})"
+            self.conversation.add_line(self._t("project_unchecked", names=names), WARN_COLOR)
+        self._fit_height()
+
     def _show_sources(self, sources) -> None:
         """Under the answer, so every letter in it can be looked up."""
         names = []
@@ -808,6 +887,7 @@ class Popup(QWidget):
         self.chips.offer(())
         self._leave_computer()
         self._leave_documents()
+        self._project = ""
         self.agent_actions[target.label if target is not None else self._t("local")].setChecked(True)
         self._ask_for_question()
         if self._overhang and getattr(self, "companion", None) is not None:
@@ -819,6 +899,7 @@ class Popup(QWidget):
             self.mode_button.setChecked(False)  # desktop control stays local
         self._offer_control()
         self.folder_button.setVisible(outside)
+        self.folder_button.setToolTip(self._t("folder_tip"))
         self.tools_button.setVisible(not outside)
         self._set_folder(self._folder)
 
@@ -901,7 +982,8 @@ class Popup(QWidget):
         self.screen_button.clicked.connect(lambda: self._set_seeing(not self._sees))
         self.documents_button.clicked.connect(lambda: self._ask_documents(not self._with_documents))
         self.computer_button.clicked.connect(lambda: self._ask_about_computer(not self._with_computer))
-        self.folder_button.clicked.connect(self._pick_folder)
+        self.folder_button.clicked.connect(
+            lambda: self._pick_project() if self._project else self._pick_folder())
         self.approve_button.clicked.connect(self._approve)
         self.reject_button.clicked.connect(lambda: self._send_intent(ApprovalIntent(False)))
         self.mic_button.pressed.connect(self._mic_pressed)
@@ -1057,7 +1139,7 @@ class Popup(QWidget):
     def _about_screen(self) -> bool:
         """Questions go to the local models and concern the screen."""
         return self._agent is None and not (
-            self._with_suhail or self._with_computer or self._with_documents or self._in_lesson)
+            self._with_suhail or self._with_computer or self._with_documents or self._project or self._in_lesson)
 
     @property
     def mode(self) -> Mode:
@@ -1193,7 +1275,7 @@ class Popup(QWidget):
         self._looking = self._agent is not None or self._about_screen
         self.conversation.add_line(text, USER_COLOR)
         self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail, self._with_computer,
-                                     self._with_documents))
+                                     self._with_documents, project=self._project))
 
     def _new_chat(self) -> None:
         # The view is cleared by ChatCleared, after a running answer has really stopped.
@@ -1274,7 +1356,7 @@ class Popup(QWidget):
             self._looking = self._agent is not None or self._about_screen
             self._offer = ("go_on", "again", "quiz", "end") if self._in_lesson else ()
             self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail, self._with_computer,
-                                          self._with_documents, self._in_lesson))
+                                          self._with_documents, self._in_lesson, self._project))
 
     def _cancel_recording(self) -> None:
         if self._recorder is None or not self._recording:
@@ -1330,6 +1412,12 @@ class Popup(QWidget):
                     self._fit_height()
             case AnswerSources(sources=sources):
                 self._show_sources(sources)
+            case ProjectOpened():
+                self._enter_project(event)
+            case ProjectStep():
+                self._show_step(event)
+            case ProjectSources():
+                self._show_places(event)
             case SystemReading(status=status):
                 self._show_reading(status)
             case AgentStatus(text=text):

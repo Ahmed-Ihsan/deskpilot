@@ -7,7 +7,7 @@ import copy
 import pytest
 
 from deskpilot.core.project import Project
-from deskpilot.core.project_agent import MAX_STEPS, Look, answer_about, check_sources
+from deskpilot.core.project_agent import MAX_STEPS, Look, answer_about, check_sources, show_places
 
 
 def call(name, **arguments):
@@ -59,6 +59,15 @@ async def test_a_file_named_without_opening_it_is_asked_about_once(project):
     answer, _ = await ask(project, model)
     assert "src/user.py:1" in model.seen[2][-1]["content"]
     assert answer.checked == ("src/cart.py:2", "src/user.py:1") and not answer.unchecked
+
+
+async def test_an_answer_without_places_is_asked_for_them_once(project):
+    model = Script(call("search", text="pay"), says("In src/cart.py, line 2."), says("[src/cart.py:2]"))
+    answer, _ = await ask(project, model)
+    assert answer.checked == ("src/cart.py:2",)
+    model = Script(call("search", text="stripe"), says("Not used."), says("Not found."))
+    answer, _ = await ask(project, model)
+    assert answer.text == "Not found." and not answer.checked and not answer.unchecked
 
 
 async def test_what_stays_unread_is_pointed_out(project):
@@ -138,3 +147,12 @@ SEEN = {"src/a.py": set(range(1, 50)), "docs/README.md": {3}, "app/[id]/page.tsx
 ])
 def test_sources_are_checked_against_what_was_shown(text, checked, unchecked):
     assert check_sources(text, FILES, SEEN) == (checked, unchecked)
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("في [src/a.py:4]، ثم [src/b.py:1-9].", "في `src/a.py:4`، ثم `src/b.py:1-9`."),
+    ("```\nx = [src/a.py:4]\n```", "```\nx = [src/a.py:4]\n```"),
+    ("[docs](http://a.b:80) and `[a.py:1]` and items[a.b:3]", "[docs](http://a.b:80) and `[a.py:1]` and items[a.b:3]"),
+])
+def test_places_are_written_so_that_they_stay_in_one_piece(text, shown):
+    assert show_places(text) == shown
