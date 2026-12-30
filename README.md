@@ -43,6 +43,7 @@ ollama pull gemma4:e4b                # hears and answers spoken questions
 
 | Command | What it does |
 |---|---|
+| `deskpilot kids` | Scratch, Arduino, chemistry and 3D printing missions for children (6–8, 9–11, 12–15), works offline and without a model |
 | `deskpilot` / `deskpilot run` | Popup app. `Super+Alt+Space` toggles, `Super+Alt+Escape` is the kill switch |
 | `deskpilot toggle` / `stop` / `quit` | Control the running app (bind `toggle` to a GNOME custom shortcut as a fallback) |
 | `deskpilot ask "…" [--image F] [--audio F.wav]` | One question headless, streamed to stdout |
