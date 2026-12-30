@@ -133,8 +133,9 @@ class Child:
 
 
 class ChildStore:
-    def __init__(self, path: Path) -> None:
-        self._path = path
+    def __init__(self, path: Path, first: Child = Child()) -> None:  # noqa: B008 - it is frozen
+        """``first``: what is chosen before the child has chosen anything."""
+        self._path, self._first = path, first
 
     def load(self) -> Child:
         try:
@@ -142,7 +143,7 @@ class ChildStore:
             return Child("leo" if data.get("companion") == "leo" else "luna", "m" if data.get("address") == "m" else "f",
                          data["level"] if data.get("level") in LEVELS else None, tuple(map(str, data.get("done", ()))))
         except FileNotFoundError:
-            return Child()
+            return self._first
         except (OSError, ValueError, TypeError, AttributeError) as exc:
             log.warning("starting again, the saved progress cannot be read: %s", exc)
             return Child()
