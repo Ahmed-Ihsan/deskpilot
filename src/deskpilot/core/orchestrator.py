@@ -43,6 +43,7 @@ from deskpilot.core.documents import (
     cited,
     read_words,
 )
+from deskpilot.core.grammar import Gender, speak
 from deskpilot.core.policy import SafetyPolicy, Verdict
 from deskpilot.core.ports import (
     AgentActivity,
@@ -67,7 +68,9 @@ from deskpilot.core.prompts import (
     format_memory,
 )
 from deskpilot.core.screen_session import Exchange, ScreenSession, ScreenView
+from deskpilot.core import scam, study, text_tools
 from deskpilot.core.speech import is_prompt_echo, screen_names, trim_to_speech
+from deskpilot.core.study_files import AUDIO_FILES
 from deskpilot.core.suhail import (
     DiaryStore,
     Feeling,
@@ -76,6 +79,7 @@ from deskpilot.core.suhail import (
     care_for,
     chapter_for,
     is_called,
+    name_for,
 )
 from deskpilot.core.system_status import SystemMonitor, asks_about_computer, build_system_messages
 from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_private
@@ -85,8 +89,15 @@ from deskpilot.events import (
     AddDocumentsIntent,
     AnswerSources,
     DocumentInfo,
+    LectureIntent,
+    LectureReady,
+    LessonIntent,
     LibraryChanged,
     RemoveDocumentIntent,
+    ScamChecked,
+    ToolFinished,
+    ToolIntent,
+    WorkProgress,
     ActionExecuted,
     ActionProposed,
     AgentState,
@@ -141,7 +152,7 @@ _SCREEN_CHANGING_ACTIONS: frozenset[str] = frozenset(
     {"click", "double_click", "right_click", "type", "key", "open_app"}
 )
 
-_MSG_BUSY = "busy: a task is already running; stop it first / ما زلت أعمل على طلب سابق، أوقفه أولاً"
+_MSG_BUSY = "busy: a task is already running; stop it first / ما زلت أعمل على طلب سابق، ⟨أوقفيه|أوقفه⟩ أولاً"
 _MSG_NO_SPEECH = "no speech heard / لم أسمع كلاماً"
 _MSG_NEED_PERMISSION = "Agent mode needs screen capture and input permission / التحكم بالجهاز يحتاج إذن رؤية الشاشة والتحكم بها"
 _MSG_BAD_AUDIO = "could not understand the audio / لم أفهم التسجيل"
@@ -314,6 +325,7 @@ class Orchestrator:
         library: Library | None = None,
         read_document: Callable[[Path], Document] | None = None,
         picture_of_page: Callable[[Path, int], bytes] | None = None,
+        read_audio: Callable[[Path], Awaitable[list[bytes]]] | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -350,6 +362,14 @@ class Orchestrator:
         self._readings: list[tuple[str, str]] = []  # questions about the documents
         self._adding: set[asyncio.Task[None]] = set()
         self._picture_of_page = picture_of_page
+        self._read_audio = read_audio
+        self._lecture: study.Lecture | None = None  # the last one that was summed up
+        self._lesson: study.Lesson | None = None
+        # How the user is addressed, who speaks, and what the model is told about both.
+        self.address: Gender = "f"
+        self.companion: Gender = "f"
+        self.language = "ar"
+        self.persona = ""
         self._studying: asyncio.Task[None] | None = None  # vectors and scanned pages, in the background
         self._reading_page: asyncio.Task[str] | None = None
         self._by_meaning = True  # False once the embedding model turned out to be missing
@@ -382,6 +402,7 @@ class Orchestrator:
             self._tales.clear()
             self._checkups.clear()
             self._readings.clear()
+            self._lesson = self._lecture = None
             self._shared.clear()
             self._publish(ChatCleared())
         elif isinstance(intent, AddDocumentsIntent):
@@ -403,7 +424,7 @@ class Orchestrator:
         elif isinstance(intent, ApprovalIntent):
             self._attach_screen = intent.attach_screen
             self._resolve_approval(intent.approved)
-        elif isinstance(intent, (TextIntent, AudioIntent)):
+        elif isinstance(intent, (TextIntent, AudioIntent, ToolIntent, LectureIntent, LessonIntent)):
             self._start_task(intent)
         else:
             log.warning("ignoring unknown intent %r", type(intent).__name__)
@@ -455,7 +476,7 @@ class Orchestrator:
 
     # --------------------------------------------------------- intent helpers
 
-    def _start_task(self, intent: TextIntent | AudioIntent) -> None:
+    def _start_task(self, intent: TextIntent | AudioIntent | ToolIntent | LectureIntent | LessonIntent) -> None:
         if self._task is not None and not self._task.done():
             self._publish(ErrorEvent("other", _MSG_BUSY))
             return
@@ -471,12 +492,26 @@ class Orchestrator:
 
     # ------------------------------------------------------------- task shell
 
-    async def _run(self, intent: TextIntent | AudioIntent) -> None:
+    async def _run(self, intent: TextIntent | AudioIntent | ToolIntent | LectureIntent | LessonIntent) -> None:
         try:
+            if isinstance(intent, ToolIntent):
+                await self._run_tool(intent)
+                return
+            if isinstance(intent, LectureIntent):
+                await self._run_lecture(Path(intent.path))
+                return
+            if isinstance(intent, LessonIntent):
+                await self._run_lesson(intent)
+                return
             if intent.mode == "agent":
                 text = await self._resolve_text(intent, "")
                 if text is not None:
                     await self._run_agent(text)
+                return
+            if isinstance(intent, AudioIntent) and intent.in_lesson:
+                text = await self._resolve_text(intent, "")
+                if text is not None:
+                    await self._run_lesson(LessonIntent(text))
                 return
             if intent.to_suhail:  # nothing on the screen concerns him
                 text = await self._resolve_text(intent, "")
@@ -729,17 +764,17 @@ class Orchestrator:
         """Answer from the user's documents, with sources. The screen is not used."""
         self._set_state(AgentState.THINKING)
         if not self._library.documents:
-            raise DocumentError("add a document first / أضف مستنداً أولاً")
+            raise DocumentError("add a document first / ⟨أضيفي|أضف⟩ مستنداً أولاً")
         await self._refresh_documents()
         passages = self._library.everything()
         if not passages and self._library.next_scan() is not None:
             raise DocumentError("the scanned pages are still being read, ask again in a moment / "
-                                "ما زلت أقرأ الصفحات المصوّرة، اسألني بعد قليل")
+                                "ما زلت أقرأ الصفحات المصوّرة، ⟨اسأليني|اسألني⟩ بعد قليل")
         if passages is None and (vectors := await self._question_vectors(text)):
             passages = self._library.find_by_meaning(text, vectors)
         if passages is None:
             passages = self._library.find(text, await self._suggest_words(text, spoken))
-        messages = build_document_messages(text, passages, self._readings[-_READINGS_KEPT:])
+        messages = self._dress(build_document_messages(text, passages, self._readings[-_READINGS_KEPT:]))
         answer = await self._stream_answer(messages, voice=spoken)
         self._publish(AnswerDone(answer))
         if sources := cited(answer, passages):
@@ -787,7 +822,7 @@ class Orchestrator:
             raise PlatformError("this computer's readings are not available / قراءات هذا الجهاز غير متاحة")
         status = await self._system.read()
         self._publish(SystemReading(status))
-        messages = build_system_messages(text, status, self._checkups[-_CHECKUPS_KEPT:])
+        messages = self._dress(build_system_messages(text, status, self._checkups[-_CHECKUPS_KEPT:]))
         answer = await self._stream_answer(messages, voice=spoken)
         self._publish(AnswerDone(answer))
         self._gain_feather()
@@ -813,9 +848,11 @@ class Orchestrator:
     async def _run_suhail(self, text: str) -> None:
         """Talk with the character. Never sees the screen, and nothing said to him is stored."""
         self._set_state(AgentState.THINKING)
-        if (care := care_for(text)) is not None:
+        if (care := care_for(text, self.address)) is not None:
             answer = await self._recite(care, Feeling.SAD, pause=0.0)
-        elif (told := chapter_for(text, self._diary.diary)) is not None:
+        elif (meaning := name_for(text, self.address, self.companion)) is not None:
+            answer = await self._recite(meaning, Feeling.PROUD, pause=_TELLING_PAUSE)
+        elif (told := chapter_for(text, self._diary.diary, self.address, self.companion)) is not None:
             feeling, chapter = told
             answer = await self._recite(chapter, feeling, pause=_TELLING_PAUSE)
             self._diary.save()
@@ -836,7 +873,7 @@ class Orchestrator:
 
     async def _improvise(self, text: str) -> str:
         reader, parts = FeelingReader(), []
-        messages = build_messages(text, self._tales, self._diary.diary)
+        messages = build_messages(text, self._tales, self._diary.diary, self.address, self.companion)
         # Always the voice model: its Arabic and its hold on the story are clearly better.
         async for chunk in self._model.chat_stream(messages, voice=True, temperature=_TALE_TEMPERATURE):
             waiting = not parts
@@ -847,7 +884,7 @@ class Orchestrator:
             self._say_as_suhail(rest, reader, parts, first=True)
         answer = "".join(parts).strip()
         if not answer:
-            raise InvalidModelOutput("Suhail could not find his words; ask him again")
+            raise InvalidModelOutput("⟪Luna|Leo⟫ could not find the words; ask again / ⟪لم تجد لونا كلماتها|لم يجد ليو كلماته⟫، ⟨اسألي|اسأل⟩ مرة أخرى")
         return answer
 
     def _say_as_suhail(self, said: str, reader: FeelingReader, parts: list[str], first: bool) -> None:
@@ -989,9 +1026,9 @@ class Orchestrator:
         if self._memory is not None and screen is not None:
             memory = format_memory(recall, self._memory.now(), content_hash(screen.text))
         if screen is not None and any(e.screen not in (None, screen.number) for e in history):
-            return build_session_messages(text, screen, session.earlier, history, keep,
-                                          memory=memory, spoken=spoken)
-        return build_ask_messages(
+            return self._dress(build_session_messages(text, screen, session.earlier, history, keep,
+                                                      memory=memory, spoken=spoken))
+        return self._dress(build_ask_messages(
             text,
             frame_to_png_b64(screen.frame) if screen is not None else None,
             screen.frame.size if screen is not None else None,
@@ -1000,7 +1037,7 @@ class Orchestrator:
             window_text=screen.text if screen is not None else "",
             memory=memory,
             spoken=spoken,
-        )
+        ))
 
     async def _read_window(self) -> WindowText | None:
         """What the front window says about itself, to go with the screenshot."""
@@ -1023,14 +1060,127 @@ class Orchestrator:
             log.warning("screen capture failed, answering text-only: %s", exc)
             return None
 
-    async def _stream_answer(self, messages: list[Message], voice: bool = False) -> str:
+    async def _stream_answer(self, messages: list[Message], voice: bool = False, model: str = "") -> str:
         parts: list[str] = []
-        async for chunk in self._model.chat_stream(messages, voice=voice):
+        chosen = {"model": model} if model else {}
+        async for chunk in self._model.chat_stream(messages, voice=voice, **chosen):
             if not parts:
                 self._set_state(AgentState.ANSWERING)
             parts.append(chunk)
             self._publish(AnswerChunk(chunk))
         return "".join(parts)
+
+    # ------------------------------------------------------------ copied texts
+
+    async def _run_tool(self, intent: ToolIntent) -> None:
+        """Nothing of a copied text is stored, and it never reaches an outside agent."""
+        self._set_state(AgentState.THINKING)
+        text = intent.text.strip()
+        if intent.kind == "scam":
+            answer = await self._check_for_scam(text)
+        else:
+            answer = ""
+            special = text_tools.build_translategemma_messages(text) if intent.kind == "translate" and intent.model else None
+            translating = intent.kind == "translate"
+            usual = (text_tools.build_translation_messages(text) if translating
+                     else self._dress(text_tools.build_tool_messages(intent.task, text, self.language)))
+            if intent.model and (special or not translating):
+                try:
+                    answer = await self._stream_answer(special or usual, model=intent.model)
+                except ModelMissing as exc:
+                    log.info("the usual model does it: %s", exc)
+            if not answer:
+                answer = await self._stream_answer(usual)
+        self._publish(AnswerDone(answer))
+        if intent.kind != "scam":
+            self._publish(ToolFinished(intent.kind, answer))
+        self._gain_feather()
+
+    async def _check_for_scam(self, text: str) -> str:
+        signs = scam.find_signs(text)
+        opinion, why = "none", []
+        try:
+            reply = await self._model.complete(scam.build_scam_messages(text, self.language), scam.SCHEMA)
+            opinion, why = scam.read_opinion(reply)
+        except ModelError as exc:  # the rules work without it
+            log.warning("the message was judged by its signs only: %s", exc)
+        level = scam.judge(signs, opinion)
+        self._set_state(AgentState.ANSWERING)
+        self._publish(ScamChecked(level))
+        answer = self._say(scam.explain(level, signs, why if level != "none" else [], self.language))
+        self._publish(AnswerChunk(answer))
+        return answer
+
+    # ------------------------------------------------------------ lectures and lessons
+
+    async def _run_lecture(self, path: Path) -> None:
+        """Hear or read a lecture, take notes on its parts if it is long, and sum it up."""
+        self._set_state(AgentState.THINKING)
+        spoken = path.suffix.lower() in AUDIO_FILES
+        text = await (self._hear_lecture(path) if spoken else self._read_lecture(path))
+        if not text.strip():
+            raise DocumentError(f"{path.name}: I found no words in it / لم أجد كلاماً في هذا الملف")
+        lecture = study.Lecture(path.name, text)
+        parts = study.split_lecture(text)
+        if len(parts) > 1:
+            notes = []
+            for number, part in enumerate(parts, 1):
+                self._publish(WorkProgress("noting", number - 1, len(parts)))
+                messages = study.build_notes_messages(part, number, len(parts), self.language)
+                notes.append("".join([chunk async for chunk in self._model.chat_stream(messages)]))
+            lecture.notes = "\n\n".join(notes)
+        self._publish(WorkProgress("", 1, 1))
+        messages = study.build_summary_messages(lecture.material, self.language, bool(lecture.notes), spoken)
+        answer = await self._stream_answer(messages)
+        self._lecture, self._lesson = lecture, None
+        self._publish(AnswerDone(answer))
+        self._publish(ToolFinished("lecture", answer))
+        self._publish(LectureReady(path.name))
+        self._gain_feather()
+
+    async def _hear_lecture(self, path: Path) -> str:
+        if self._read_audio is None:
+            raise DocumentError("recordings cannot be read here / لا يمكن قراءة التسجيلات هنا")
+        pieces = await self._read_audio(path)
+        heard = []
+        for number, piece in enumerate(pieces):
+            self._publish(WorkProgress("hearing", number, len(pieces)))
+            wav = trim_to_speech(piece)  # silence makes the model invent words
+            if wav is None:
+                continue
+            words = (await self._model.transcribe(wav)).strip()
+            if not is_prompt_echo(words, TRANSCRIBE_PROMPT):
+                heard.append(words)
+        return study.join_heard(heard)
+
+    async def _read_lecture(self, path: Path) -> str:
+        if self._read_document is None:
+            raise DocumentError("documents cannot be read here / لا يمكن قراءة المستندات هنا")
+        document = await asyncio.to_thread(self._read_document, path)
+        pages = list(document.pages)
+        scans = document.scans[:study.MAX_SCANS] if self._picture_of_page is not None else ()
+        for number, page in enumerate(scans):
+            self._publish(WorkProgress("reading", number, len(scans)))
+            picture = await asyncio.to_thread(self._picture_of_page, path, page)
+            pages[page] = await self._model.read_page(picture, SCAN_PROMPT)
+        return "\n\n".join(pages)
+
+    async def _run_lesson(self, intent: LessonIntent) -> None:
+        self._set_state(AgentState.THINKING)
+        if intent.start == "lecture" and self._lecture is not None:
+            self._lesson = study.Lesson(self._lecture.material)
+        elif intent.start or self._lesson is None:
+            capture = await self._capture()
+            if capture is None:
+                raise PlatformError("I cannot see the screen, so give me a file with a lecture instead / "
+                                    "لا أرى الشاشة، ⟨فاختاري|فاختر⟩ ملف محاضرة بدلاً منها")
+            self._lesson = study.Lesson(capture.text, capture.frame)
+        lesson = self._lesson
+        messages = self._dress(study.build_lesson_messages(lesson, intent.text, self.language))
+        answer = await self._stream_answer(messages)
+        lesson.remember(intent.text, answer)
+        self._publish(AnswerDone(answer))
+        self._gain_feather()
 
     # ------------------------------------------------------------ agent loop
 
@@ -1369,7 +1519,18 @@ class Orchestrator:
         self._state = state
         self._publish(StateChanged(state))
 
+    def _say(self, message: str) -> str:
+        return speak(message, self.address, self.companion)
+
+    def _dress(self, messages: list[Message]) -> list[Message]:
+        """Tell the model what it specialises in and how to address the user."""
+        if self.persona and messages and messages[0]["role"] == "system":
+            messages[0] = {**messages[0], "content": messages[0]["content"] + self.persona}
+        return messages
+
     def _publish(self, event: Any) -> None:
+        if isinstance(event, ErrorEvent):
+            event = ErrorEvent(event.kind, self._say(event.message))
         self._bus.publish(event)
 
     def _finish(self, reason: str, summary: str) -> None:
@@ -1377,6 +1538,7 @@ class Orchestrator:
         if self._finished:
             return
         self._finished = True
+        summary = self._say(summary)
         self._publish(TaskFinished(reason, summary))  # type: ignore[arg-type]
         self._write({"event": "finished", "reason": reason, "summary": summary})
         self._set_state(AgentState.IDLE)

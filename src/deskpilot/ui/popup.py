@@ -26,13 +26,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from deskpilot.core.grammar import Gender
+from deskpilot.core.specialties import BUILT_IN, GENERAL, TOOLS, QuickAction, Specialty
+from deskpilot.core.study_files import AUDIO_FILES, DOCUMENT_FILES
 from deskpilot.core.suhail import greeting
 from deskpilot.core.system_status import SystemStatus
+from deskpilot.core.text_tools import MAX_CHARACTERS
 from deskpilot.events import (
     AddDocumentsIntent,
     AnswerSources,
+    LectureIntent,
+    LectureReady,
+    LessonIntent,
     LibraryChanged,
     RemoveDocumentIntent,
+    ScamChecked,
+    ToolFinished,
+    ToolIntent,
+    WorkProgress,
     ActionExecuted,
     ActionProposed,
     AgentEvent,
@@ -70,21 +81,23 @@ from deskpilot.ui.place import WindowPlace, keep_inside
 from deskpilot.ui.strings import Language, error_words, one_language, translator
 from deskpilot.ui.theme import (
     AMBER,
-    CYAN,
     FONT_FAMILIES,
     GREEN,
     INK,
     MUTED,
     RED,
     TEXT,
+    accent,
     icon,
     load_fonts,
     stylesheet,
+    use_accent,
 )
 from deskpilot.ui.widgets import (
     Act,
     ActionPreview,
     ActivityLine,
+    ChipRow,
     Companion,
     ConversationView,
     DocumentsPanel,
@@ -114,13 +127,14 @@ POPUP_HEIGHT = 340
 _CONVERSATION_MIN, _CONVERSATION_MAX = 156, 380
 TOP_MARGIN = 40
 
-#: Colour of the running light in each state (None: nothing is running).
+#: Colour of the running light in each state (None: nothing is running; "accent": the companion's own).
+_ACCENT = "accent"
 _STATE_COLOR: dict[AgentState, str | None] = {
     AgentState.IDLE: None,
     AgentState.LISTENING: GREEN,
-    AgentState.THINKING: CYAN,
-    AgentState.ANSWERING: CYAN,
-    AgentState.PROPOSING: CYAN,
+    AgentState.THINKING: _ACCENT,
+    AgentState.ANSWERING: _ACCENT,
+    AgentState.PROPOSING: _ACCENT,
     AgentState.AWAITING_APPROVAL: AMBER,
     AgentState.ACTING: GREEN,
     AgentState.VERIFYING: GREEN,
@@ -162,6 +176,11 @@ class Popup(QWidget):
     quit_requested = Signal()
     #: the user allows a look at the screen
     screen_allowed = Signal()
+    #: the id of a specialty; one to delete; a new one is wanted; the first start is wanted again
+    pack_chosen = Signal(str)
+    pack_removed = Signal(str)
+    pack_wanted = Signal()
+    setup_wanted = Signal()
 
     def __init__(
         self,
@@ -175,12 +194,24 @@ class Popup(QWidget):
         place: WindowPlace | None = None,
         companion: bool = False,
         can_control: bool = True,
+        who: str = "luna",
+        address: Gender = "f",
+        pack: Specialty = GENERAL,
+        custom: Sequence[Specialty] = (),
     ) -> None:
         super().__init__(parent)
+        use_accent(who)
+        self._who, self._address = who, address
+        self._voice: Gender = "m" if who == "leo" else "f"
+        self._pack, self._custom = pack, tuple(custom)
+        self._in_lesson = False
+        self._looking = True  # the question at work is about the screen
+        self._result = ""  # of a text tool, for the copy button
+        self._offer: tuple[str, ...] = ()
         self._language = language
         self._can_control = can_control
         self._told = ""  # the last error, which the end of the task repeats
-        self._t = translator(language)
+        self._t = translator(language, address, self._voice)
         self._place = place or WindowPlace()
         self._send_intent = send_intent
         self._agent: AgentTarget | None = None
@@ -237,7 +268,7 @@ class Popup(QWidget):
     # ------------------------------------------------------------ construction
 
     def _build_ui(self, agents: Sequence[AgentTarget], opacity: float) -> None:
-        card = SkyCard(self, opacity)
+        card = SkyCard(self, opacity, "lion" if self._who == "leo" else "moon")
         card.setObjectName("card")
         self._card = card
         outer = QVBoxLayout(self)
@@ -266,15 +297,19 @@ class Popup(QWidget):
 
         self.conversation = ConversationView()
         self.start = StartView(self._t)
+        self.start.show_pack(self._pack, self._language)
         self.start.chosen.connect(self._start_with)
         self.conversation.set_start(self.start)
         self.conversation.filled.connect(card.set_quiet)
         layout.addWidget(self.conversation, 1)
 
-        self.preview = ActionPreview(self._t, language=self._language)
+        self.preview = ActionPreview(self._t, language=self._language, address=self._address)
         self.approve_button = self.preview.approve_button
         self.reject_button = self.preview.reject_button
         layout.addWidget(self.preview)
+        self.chips = ChipRow(self._t)
+        self.chips.pressed.connect(self._chip_pressed)
+        layout.addWidget(self.chips)
 
         self._build_composer(layout, agents)
         self._choose_agent(None)
@@ -284,7 +319,7 @@ class Popup(QWidget):
         self.companion: Companion | None = None
         if not self._overhang:
             return
-        self.companion = Companion(self)
+        self.companion = Companion(self, who=self._who, outfit=self._pack.outfit)
         self.companion.setToolTip(self._t("pet"))
         self.companion.moved.connect(self._remember_place)
         self.companion.reset.connect(self._reset_place)
@@ -317,6 +352,8 @@ class Popup(QWidget):
         self.computer_button = self._icon_button("gauge", "computer")
         self.memory_button = self._icon_button("memory", "memory")
         self.memory_button.setMenu(self._build_memory_menu())
+        self.settings_button = self._icon_button("settings", "settings")
+        self.settings_button.setMenu(self._build_settings_menu())
         self.new_chat_button = self._icon_button("new", "new_chat")
         self.hide_button = self._icon_button("hide", "hide")
         self.off_button = self._icon_button("power", "quit")
@@ -326,8 +363,8 @@ class Popup(QWidget):
         if self._overhang:
             row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
         row.addWidget(self.status_label, 1)
-        for button in (self.documents_button, self.computer_button, self.memory_button, self.new_chat_button,
-                       self.hide_button, self.off_button):
+        for button in (self.documents_button, self.computer_button, self.memory_button, self.settings_button,
+                       self.new_chat_button, self.hide_button, self.off_button):
             row.addWidget(button)
         layout.addWidget(self.header)
         self.activity = ActivityLine()
@@ -356,6 +393,10 @@ class Popup(QWidget):
         self.agent_button.setToolTip(self._t("who"))
         self.agent_button.setIcon(icon("down", MUTED, 16))
         self.agent_button.setMenu(self._build_agent_menu(agents))
+        self.tools_button = self._chip(self._t("tools"))
+        self.tools_button.setIcon(icon("spark", MUTED, 16))
+        self.tools_button.setToolTip(self._t("tools_tip"))
+        self.tools_button.setMenu(self._build_tools_menu())
         self.folder_button = self._chip("")
         self.folder_button.setIcon(icon("folder", MUTED, 16))
         self.folder_button.setToolTip(self._t("folder_tip"))
@@ -368,7 +409,7 @@ class Popup(QWidget):
             lambda on: self.mode_button.setIcon(icon("pointer", GREEN if on else MUTED, 16)))
         options = QHBoxLayout()
         options.setSpacing(4)
-        for widget in (self.agent_button, self.folder_button, self.edits_box):
+        for widget in (self.agent_button, self.tools_button, self.folder_button, self.edits_box):
             options.addWidget(widget)
         options.addStretch(1)
         options.addWidget(self.mode_button)
@@ -426,14 +467,136 @@ class Popup(QWidget):
 
     def _start_with(self, what: str) -> None:
         """One of the choices of an empty chat."""
-        if what == "documents":
+        self._do(next(action for action in self._pack.actions if action.id == what))
+
+    # ------------------------------------------------------------ specialty and tools
+
+    def _do(self, action: QuickAction) -> None:
+        if action.kind == "documents":
             self._ask_documents(True)
-        elif what == "computer":
+        elif action.kind == "computer":
             self._ask_about_computer(True)
-        elif self._with_suhail or self._with_computer or self._with_documents:
-            self._choose_agent(None)
-            self._fit_height()
+        elif action.kind == "lecture":
+            self._pick_lecture()
+        elif action.kind == "teach":
+            self._start_lesson("screen", self._t("lesson_teach"))
+        elif action.kind in ("text", "translate", "scam"):
+            self._use_copied_text(action)
+        else:
+            if not self._about_screen:
+                self._choose_agent(None)
+                self._fit_height()
+            if action.task is not None:
+                self._ask(self._t.speak(action.task.of(self._language)))
         self.input.setFocus()
+
+    def _use_copied_text(self, action: QuickAction) -> None:
+        """Only read when the user presses the button, and only for the local models."""
+        text = QGuiApplication.clipboard().text().strip()
+        if not text:
+            self.conversation.add_line(self._t("copy_first"), WARN_COLOR)
+            self._fit_height()
+            return
+        shown = " ".join(text.split())
+        shown = shown if len(shown) <= 80 else shown[:79] + "…"
+        self.chips.offer(())
+        label = self._t.speak(action.label.of(self._language)).rstrip("?؟")
+        self.conversation.add_line(f"{label}: «{shown}»", USER_COLOR)
+        if len(text) > MAX_CHARACTERS:
+            self.conversation.add_line(self._t("too_long"), MUTED_COLOR)
+        self._looking = False
+        self._send_intent(ToolIntent(action.kind, text, action.task.of(self._language) if action.task else "",
+                                     self._pack.special_model if action.special else ""))
+
+    def _pick_lecture(self) -> None:
+        kinds = " ".join(f"*{ending}" for ending in sorted(AUDIO_FILES | DOCUMENT_FILES))
+        path, _ = QFileDialog.getOpenFileName(self, self._t("lecture_pick"), "", f"{self._t('lecture_files')} ({kinds})")
+        if path:
+            self.sum_up(path)
+
+    def sum_up(self, path: str) -> None:
+        self._choose_agent(None)
+        self.chips.offer(())
+        name = path.replace("\\", "/").rsplit("/", 1)[-1]
+        self.conversation.add_line(self._t("lecture_start", name=name), USER_COLOR)
+        self._looking = False
+        self._send_intent(LectureIntent(path))
+        self._fit_height()
+
+    def _start_lesson(self, about: str, words: str) -> None:
+        self._choose_agent(None)
+        self._in_lesson = True
+        self.agent_button.setText(self._t("lesson"))
+        self.mode_button.hide()
+        self.input.setPlaceholderText(self._t("lesson_ask"))
+        self._say_in_lesson(words, about)
+
+    def _say_in_lesson(self, words: str, start: str = "") -> None:
+        self.chips.offer(())
+        self._offer = ("go_on", "again", "quiz", "end")
+        self.conversation.add_line(words, USER_COLOR)
+        self._looking = start == "screen"
+        self._send_intent(LessonIntent(words, start))  # type: ignore[arg-type]
+
+    def _chip_pressed(self, name: str) -> None:
+        if name == "copy":
+            QGuiApplication.clipboard().setText(self._result)
+            self.chips.chips["copy"].setText(self._t("copied"))
+        elif name == "end":
+            self._choose_agent(None)
+            self.conversation.add_line(self._t("lesson_over"), MUTED_COLOR)
+        elif self._in_lesson:
+            self._say_in_lesson(self._t(f"lesson_{name}"))
+        else:
+            self._start_lesson("lecture", self._t(f"lesson_{name}"))
+        self._fit_height()
+        self.input.setFocus()
+
+    def _offer_next(self) -> None:
+        """Once everything is quiet, show what can follow."""
+        if self._offer:
+            self.chips.offer(self._offer)
+            self._offer = ()
+            self._fit_height()
+
+    def _build_tools_menu(self) -> QMenu:
+        menu = QMenu(self)
+        for action in TOOLS:
+            entry = menu.addAction(icon(action.icon, TEXT, 18), self._t.speak(action.label.of(self._language)))
+            entry.triggered.connect(lambda _=False, chosen=action: self._do(chosen))
+        return menu
+
+    def _build_settings_menu(self) -> QMenu:
+        menu = QMenu(self)
+        packs = menu.addMenu(self._t("specialty"))
+        group = QActionGroup(packs)
+        self.pack_actions = {}
+        for pack in (GENERAL, *BUILT_IN, *self._custom):
+            entry = packs.addAction(pack.name.of(self._language))
+            entry.setCheckable(True)
+            entry.setChecked(pack.id == self._pack.id)
+            entry.triggered.connect(lambda _=False, chosen=pack.id: self.pack_chosen.emit(chosen))
+            group.addAction(entry)
+            self.pack_actions[pack.id] = entry
+        packs.addSeparator()
+        packs.addAction(self._t("specialty_new")).triggered.connect(self.pack_wanted)
+        for pack in self._custom:
+            packs.addAction(self._t("specialty_remove", name=pack.name.of(self._language))).triggered.connect(
+                lambda _=False, chosen=pack.id: self.pack_removed.emit(chosen))
+        menu.addAction(self._t("change_companion")).triggered.connect(self.setup_wanted)
+        return menu
+
+    def set_pack(self, pack: Specialty, custom: Sequence[Specialty]) -> None:
+        """Another specialty: other clothes and other buttons. The chat goes on."""
+        changed = pack.id != self._pack.id
+        self._pack, self._custom = pack, tuple(custom)
+        self.settings_button.setMenu(self._build_settings_menu())
+        self.start.show_pack(pack, self._language)
+        if changed and self.companion is not None:
+            self.companion.wear(pack.outfit)
+        if changed and self.conversation.content_height():
+            self.conversation.add_line(self._t("specialty_now", name=pack.name.of(self._language)), MUTED_COLOR)
+        self._fit_height()
 
     def _ask_documents(self, on: bool) -> None:
         """Ask the added documents, or go back to the screen."""
@@ -444,7 +607,7 @@ class Popup(QWidget):
             self._with_documents = True
             self.documents_action.setChecked(True)
             self.agent_button.setText(self._t("documents"))
-            self.documents_button.setIcon(icon("document", CYAN))
+            self.documents_button.setIcon(icon("document", accent()))
             self.mode_button.setChecked(False)
             self.mode_button.hide()
             self.screens.hide()
@@ -502,7 +665,7 @@ class Popup(QWidget):
             self._with_computer = True
             self.computer_action.setChecked(True)
             self.agent_button.setText(self._t("computer"))
-            self.computer_button.setIcon(icon("gauge", CYAN))
+            self.computer_button.setIcon(icon("gauge", accent()))
             self.mode_button.setChecked(False)
             self.mode_button.hide()
             self.screens.hide()
@@ -564,7 +727,7 @@ class Popup(QWidget):
             self.screens.hide()
             self.input.setPlaceholderText(self._t("suhail_ask"))
             self.companion.setToolTip(self._t("pet_back"))
-            self.conversation.add_line(greeting(self._language))
+            self.conversation.add_line(greeting(self._language, None, self._address, self._voice))
             self.conversation.add_line(self._t("suhail_empty"), MUTED_COLOR)
             self._send_intent(PrepareIntent(voice=True, screen=False))  # he speaks with the voice model
         self._fit_height()
@@ -574,6 +737,9 @@ class Popup(QWidget):
         """Who answers from now on. The local models are the only ones that keep it all here."""
         self._agent = target
         self._with_suhail = False
+        self._in_lesson = False
+        self._offer = ()
+        self.chips.offer(())
         self._leave_computer()
         self._leave_documents()
         self.agent_actions[target.label if target is not None else self._t("local")].setChecked(True)
@@ -587,6 +753,7 @@ class Popup(QWidget):
             self.mode_button.setChecked(False)  # desktop control stays local
         self.mode_button.setVisible(not outside and self._can_control)
         self.folder_button.setVisible(outside)
+        self.tools_button.setVisible(not outside)
         self._set_folder(self._folder)
 
     def _set_folder(self, folder: str) -> None:
@@ -680,7 +847,8 @@ class Popup(QWidget):
     @property
     def _about_screen(self) -> bool:
         """Questions go to the local models and concern the screen."""
-        return self._agent is None and not (self._with_suhail or self._with_computer or self._with_documents)
+        return self._agent is None and not (
+            self._with_suhail or self._with_computer or self._with_documents or self._in_lesson)
 
     @property
     def mode(self) -> Mode:
@@ -773,7 +941,16 @@ class Popup(QWidget):
         if not text:
             return
         self.input.clear()
+        self._ask(text)
+
+    def _ask(self, text: str) -> None:
         self._last_question = text
+        if self._in_lesson:
+            self._say_in_lesson(text)
+            return
+        self._offer = ()
+        self.chips.offer(())
+        self._looking = self._agent is not None or self._about_screen
         self.conversation.add_line(text, USER_COLOR)
         self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail, self._with_computer,
                                      self._with_documents))
@@ -853,8 +1030,11 @@ class Popup(QWidget):
             self.conversation.add_line(f"{self._t('recording_failed')}: {exc}", ERROR_COLOR)
             return
         if wav:
+            self.chips.offer(())
+            self._looking = self._agent is not None or self._about_screen
+            self._offer = ("go_on", "again", "quiz", "end") if self._in_lesson else ()
             self._send_intent(AudioIntent(wav, self.mode, self.agent, self._with_suhail, self._with_computer,
-                                     self._with_documents))
+                                          self._with_documents, self._in_lesson))
 
     def _cancel_recording(self) -> None:
         if self._recorder is None or not self._recording:
@@ -877,6 +1057,8 @@ class Popup(QWidget):
             case ChatCleared():
                 self.conversation.clear_all()
                 self._chunks_seen = False
+                if self._in_lesson or self.chips.chips:
+                    self._choose_agent(None)
                 self.screens.hide()
                 self._fit_height()
             case ShareProposed():
@@ -912,6 +1094,18 @@ class Popup(QWidget):
                 self.conversation.add_line(f"… {text}", MUTED_COLOR)
             case NotesForgotten(count=count):
                 self.conversation.add_line(self._t("forgot", n=count), MUTED_COLOR)
+            case WorkProgress(what=what, done=done, total=total):
+                if what:
+                    self.status_label.setText(self._t(what, done=done + 1, total=total))
+                self.activity.show_share(done / total if what and total else None)
+            case ToolFinished(result=result):
+                self._result = result
+                self._offer = ("copy",)
+            case LectureReady():
+                self._offer = ("teach", "quiz", "copy")
+            case ScamChecked(level=level):
+                self._felt = True
+                self._pending_act = {"scam": Act.SAD, "careful": Act.TILT}.get(level, Act.HAPPY)
             case ScreenContext(current=current, earlier=earlier, notes=notes):
                 self.gauges.hide()
                 self.screens.show_screens(current, earlier, notes)
@@ -946,19 +1140,21 @@ class Popup(QWidget):
             case TaskFinished(reason=reason, summary=summary):
                 color = MUTED_COLOR if reason == "done" else WARN_COLOR
                 if summary and summary != self._told:
-                    self.conversation.add_line(one_language(summary, self._language), color)
+                    self.conversation.add_line(one_language(summary, self._language, self._address, self._voice), color)
                 self._told = ""
                 self.preview.hide()
                 self._fit_height()
             case ErrorEvent(kind=kind, message=message):
                 self._react(Act.SAD)
                 self._told = message
-                self.conversation.add_line(error_words(kind, message, self._language), ERROR_COLOR)
+                self.conversation.add_line(error_words(kind, message, self._language, self._address, self._voice), ERROR_COLOR)
                 self._fit_height()
 
     def _apply_state(self, state: AgentState) -> None:
         color = _STATE_COLOR[state]
-        self.status_label.setText(self._t(state.value))
+        color = accent() if color == _ACCENT else color
+        words = "thinking_quietly" if state is AgentState.THINKING and not self._looking else state.value
+        self.status_label.setText(self._t(words))
         self.status_label.setStyleSheet(f"color: {color or TEXT};")
         self.activity.show_activity(color)
         self._card.set_light(color)
@@ -969,6 +1165,9 @@ class Popup(QWidget):
             if self._pending_act is not None and state is AgentState.IDLE:
                 self.companion.play(self._pending_act)
             self._pending_act = None
+        if state is AgentState.IDLE:
+            self.activity.show_share(None)
+            self._offer_next()
         busy = state not in (AgentState.IDLE, AgentState.LISTENING)
         self.send_button.setVisible(not busy)
         self.stop_button.setVisible(busy)

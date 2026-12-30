@@ -1,4 +1,4 @@
-"""Suhail: his story, who he answers, how he feels, and what stays private."""
+"""Luna: her story, her name, who she answers, how she feels, and what stays private."""
 
 import json
 import re
@@ -9,6 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from test_orchestrator import FakeModel, make
 
+from deskpilot.core.grammar import speak
 from deskpilot.core.suhail import (
     CHAPTERS,
     Diary,
@@ -20,6 +21,7 @@ from deskpilot.core.suhail import (
     chapter_for,
     count_feathers,
     is_called,
+    name_for,
 )
 from deskpilot.events import (
     AnswerChunk,
@@ -41,11 +43,11 @@ def test_the_story_goes_on_chapter_by_chapter_and_can_start_again():
     diary = Diary(feathers=12)
     told = [chapter_for("احكِ لي قصتك", diary)] + [chapter_for("أكمل", diary) for _ in CHAPTERS[1:]]
     for chapter, (feeling, text) in zip(CHAPTERS, told, strict=True):
-        assert text.startswith(f"**{chapter.title['ar']}**") and feeling is chapter.feeling
+        assert text.startswith(f"**{speak(chapter.title['ar'])}**") and feeling is chapter.feeling
     assert "12 ريشة" in told[-1][1] and "من البداية" in told[-1][1]
-    assert CHAPTERS[0].title["en"] in chapter_for("tell me your story", diary)[1]
+    assert speak(CHAPTERS[0].title["en"]) in chapter_for("tell me your story", diary)[1]
     chapter_for("go on", diary)
-    assert CHAPTERS[0].title["ar"] in chapter_for("من البداية", diary)[1]
+    assert speak(CHAPTERS[0].title["ar"]) in chapter_for("من البداية", diary)[1]
 
 
 def test_every_chapter_exists_in_both_languages():
@@ -54,15 +56,39 @@ def test_every_chapter_exists_in_both_languages():
         assert re.findall(r"{\w+}", chapter.text["ar"]) == re.findall(r"{\w+}", chapter.text["en"])
 
 
-@pytest.mark.parametrize("text", ["ما اسم الموظف سهيل؟", "لخص قصة المستند", "what is the story about?", "Suhaila called",
+@pytest.mark.parametrize("text", ["ما اسم الموظفة لونا؟", "لخص قصة المستند", "what is the story about?", "Lunar base called",
                                   "ما الخطأ هنا؟"])
 def test_ordinary_questions_do_not_call_him(text):
     assert not is_called(text) and chapter_for(text, Diary()) is None
 
 
-@pytest.mark.parametrize("text", ["يا سهيل كيف حالك", "سُهيل، لماذا ترتجف؟", "مرحبا يا سهيل", "Hey Suhail!", "suhail, hi"])
+@pytest.mark.parametrize("text", ["يا لونا كيف حالك", "لُونا، لماذا ترتجفين؟", "مرحبا يا لونا", "Hey Luna!", "luna, hi"])
 def test_he_answers_to_his_name(text):
     assert is_called(text)
+
+
+@pytest.mark.parametrize("text", ["ما معنى اسمكِ؟", "شنو معنى اسمج", "لونا شنو يعني؟", "ليش اسمج لونا؟", "what does your name mean?",
+                                  "What does Luna mean?"])
+def test_she_tells_what_her_name_means(text):
+    assert ("القمر" in name_for(text)) or ("the moon" in name_for(text))
+
+
+@pytest.mark.parametrize("text", ["ما معنى هذا الخطأ؟", "ما اسمي؟", "what does this error mean?", "احكي لي قصتكِ"])
+def test_other_questions_are_not_about_her_name(text):
+    assert name_for(text) is None
+
+
+@pytest.mark.parametrize("text", ["احكي لي قصتكِ", "شنو قصتج", "احجيلي قصتج", "سولفيلي قصتج"])
+def test_the_story_is_understood_in_the_feminine(text):
+    assert chapter_for(text, Diary()) is not None
+    diary = Diary(chapter=1)
+    assert chapter_for("أكملي", diary) is not None and diary.chapter == 2
+
+
+async def test_the_name_is_told_without_the_model():
+    h = suhail()
+    await h.run(TextIntent("يا لونا، شنو معنى اسمج؟"))
+    assert h.model.calls == [] and "لونا تعني القمر" in h.of(AnswerDone)[0].text
 
 
 def test_go_on_means_nothing_before_the_story_began():
@@ -136,8 +162,8 @@ async def test_he_never_sees_the_screen_and_speaks_with_the_voice_model():
 
 async def test_calling_his_name_reaches_him_from_the_screen_mode():
     h = suhail()
-    await h.run(TextIntent("يا سهيل، كيف حالك؟"))
-    assert h.of(SuhailFeels) and "Suhail" in h.model.chat_messages[0][0]["content"]
+    await h.run(TextIntent("يا لونا، كيف حالكِ؟"))
+    assert h.of(SuhailFeels) and "Luna" in h.model.chat_messages[0][0]["content"]
 
 
 async def test_a_chapter_is_told_word_for_word_without_the_model():
@@ -145,7 +171,7 @@ async def test_a_chapter_is_told_word_for_word_without_the_model():
     await h.run(TextIntent("احكِ لي قصتك", to_suhail=True))
     assert h.model.calls == []
     assert "".join(c.text for c in h.of(AnswerChunk)) == h.of(AnswerDone)[0].text
-    assert CHAPTERS[0].text["ar"] in h.of(AnswerDone)[0].text
+    assert speak(CHAPTERS[0].text["ar"]) in h.of(AnswerDone)[0].text
 
 
 async def test_danger_is_answered_without_the_model():
@@ -194,13 +220,13 @@ def window():
 def test_a_click_turns_to_him_and_another_goes_back(window):
     QTest.mouseClick(window.companion, Qt.MouseButton.LeftButton)
     assert window.sent == [PrepareIntent(voice=True, screen=False)]  # his model loads while the user types
-    assert window.input.placeholderText() == "تحدّث مع سهيل" and window.mode_button.isHidden()
-    assert "احكِ لي قصتك" in window.conversation.toPlainText()
+    assert window.input.placeholderText() == "تحدّثي مع لونا" and window.mode_button.isHidden()
+    assert "احكي لي قصتكِ" in window.conversation.toPlainText()
     QTest.keyClicks(window.input, "hi")
     QTest.keyClick(window.input, Qt.Key.Key_Return)
     assert window.sent[1:] == [TextIntent("hi", "ask", to_suhail=True)]
     QTest.mouseClick(window.companion, Qt.MouseButton.LeftButton)
-    assert window.input.placeholderText() == "اسأل عن شاشتك" and not window.mode_button.isHidden()
+    assert window.input.placeholderText() == "اسألي عن شاشتكِ" and not window.mode_button.isHidden()
     window.input.setText("x")
     window.send_button.click()
     assert window.sent[-1] == TextIntent("x", "ask")
@@ -208,7 +234,7 @@ def test_a_click_turns_to_him_and_another_goes_back(window):
 
 def test_the_menu_offers_him_and_marks_who_answers(window):
     window.suhail_action.trigger()
-    assert window.suhail_action.isChecked() and window.agent_button.text() == "سهيل وحكايته"
+    assert window.suhail_action.isChecked() and window.agent_button.text() == "لونا وحكايتها"
     window.agent_actions["على هذا الجهاز"].trigger()
     assert not window.suhail_action.isChecked() and not window._with_suhail
 

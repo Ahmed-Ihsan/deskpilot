@@ -6,39 +6,54 @@ import os
 import re
 import subprocess
 import sys
-from collections.abc import Callable
-from typing import Literal
+from typing import Literal, Protocol
+
+from deskpilot.core.grammar import Gender, speak
 
 Language = Literal["en", "ar"]
-Translate = Callable[..., str]
+
+
+class Translate(Protocol):
+    def __call__(self, key: str, **values: object) -> str: ...
+
+    def speak(self, text: str) -> str:
+        """A text with the marks of ``grammar``, for this user and companion."""
+
 
 _WORDS: dict[str, tuple[str, str]] = {
     # states
-    "idle": ("Ready", "جاهز"),
+    "idle": ("Ready",
+        "⟪جاهزة|جاهز⟫"),
     "listening": ("Listening", "أستمع"),
     "thinking": ("Reading the screen", "أقرأ الشاشة"),
+    "thinking_quietly": ("Thinking", "أفكّر"),
     "answering": ("Answering", "أجيب"),
     "proposing": ("Choosing a step", "أختار الخطوة"),
-    "awaiting_approval": ("Waiting for you", "بانتظارك"),
+    "awaiting_approval": ("Waiting for you",
+        "⟨بانتظاركِ|بانتظارك⟩"),
     "acting": ("Working", "أنفّذ"),
     "verifying": ("Checking", "أتحقق"),
     # window
-    "drag": ("Drag to move. Double-click to move back to the top.", "اسحب للتحريك، وانقر مرتين للعودة إلى الأعلى."),
-    "pet": ("Suhail. Click to talk with him, drag to move.", "سهيل. انقره لتتحدث معه، واسحبه للتحريك."),
-    "pet_back": ("Click Suhail to go back to your screen.", "انقر سهيل للعودة إلى شاشتك."),
-    "suhail": ("Suhail and his story", "سهيل وحكايته"),
-    "suhail_ask": ("Talk with Suhail", "تحدّث مع سهيل"),
-    "suhail_empty": (
-        "Say \"tell me your story\", or ask about his goggles, his scarf, or why a falcon fears heights.",
-        "قل له «احكِ لي قصتك»، أو اسأله عن نظارته أو وشاحه، أو لماذا يخاف صقرٌ المرتفعات.",
-    ),
-    "back": ("Back to your screen.", "عدنا إلى شاشتك."),
+    "drag": ("Drag to move. Double-click to move back to the top.",
+        "⟨اسحبي|اسحب⟩ للتحريك، ⟨وانقري|وانقر⟩ مرتين للعودة إلى الأعلى."),
+    "pet": ("⟪Luna|Leo⟫. Click to talk with ⟪her|him⟫, drag to move.",
+        "⟪لونا، ومعناها القمر|ليو، ومعناه الأسد⟫. ⟨انقريها لتتحدثي|انقر لتتحدث⟩ ⟪معها|معه⟫، ⟨واسحبي|واسحب⟩ للتحريك."),
+    "pet_back": ("Click ⟪Luna|Leo⟫ to go back to your screen.",
+        "⟨انقري|انقر⟩ ⟪لونا|ليو⟫ للعودة إلى ⟨شاشتكِ|شاشتك⟩."),
+    "suhail": ("⟪Luna and her|Leo and his⟫ story",
+        "⟪لونا وحكايتها|ليو وحكايته⟫"),
+    "suhail_ask": ("Talk with ⟪Luna|Leo⟫",
+        "⟨تحدّثي|تحدّث⟩ مع ⟪لونا|ليو⟫"),
+    "suhail_empty": ("Say \"tell me your story\", or ask what ⟪her|his⟫ name means, about ⟪her|his⟫ scarf, or why an owl fears heights.",
+        "⟨قولي|قل⟩ ⟪لها|له⟫ «⟨احكي|احكِ⟩ لي ⟪قصتكِ|قصتك⟫»، أو ⟨اسألي|اسأل⟩ عن معنى ⟪اسمها أو وشاحها|اسمه أو وشاحه⟫، أو لماذا ⟪تخاف بومةٌ|يخاف بومٌ⟫ المرتفعات."),
+    "back": ("Back to your screen.",
+        "عدنا إلى ⟨شاشتكِ.|شاشتك.⟩"),
     # documents
     "documents": ("My documents", "مستنداتي"),
-    "documents_ask": ("Ask your documents", "اسأل مستنداتك"),
-    "documents_empty": (
-        "Drop files here or press Add: PDF (also scanned), Word, Excel, PowerPoint, web pages and text. They stay on this computer.",
-        "أفلت ملفاتك هنا، أو اضغط «إضافة»: PDF (حتى الممسوح ضوئياً) وWord وExcel وPowerPoint وصفحات الويب والنصوص. تبقى كلها على جهازك."),
+    "documents_ask": ("Ask your documents",
+        "⟨اسألي مستنداتكِ|اسأل مستنداتك⟩"),
+    "documents_empty": ("Drop files here or press Add: PDF (also scanned), Word, Excel, PowerPoint, web pages and text. They stay on this computer.",
+        "⟨أفلتي ملفاتكِ|أفلت ملفاتك⟩ هنا، أو ⟨اضغطي|اضغط⟩ «إضافة»: PDF (حتى الممسوح ضوئياً) وWord وExcel وPowerPoint وصفحات الويب والنصوص. تبقى كلها على ⟨جهازكِ.|جهازك.⟩"),
     "documents_scanning": (
         "Some pages are pictures. I am reading them in the background, about 6 seconds a page.",
         "بعض الصفحات مصوّرة. أقرؤها في الخلفية، نحو 6 ثوانٍ لكل صفحة."),
@@ -48,28 +63,37 @@ _WORDS: dict[str, tuple[str, str]] = {
     "documents_scans": ("scanned, read: {done} of {n}", "ممسوح، قُرئ {done} من {n}"),
     "documents_add": ("Add", "إضافة"),
     "documents_pick": ("Documents to read", "المستندات التي يقرؤها"),
-    "documents_reading": ("Reading: {n}", "يقرأ الملفات: {n}"),
-    "documents_ready": ("Ready. Ask about them.", "جاهز. اسأل عنها."),
+    "documents_reading": ("Reading: {n}",
+        "⟪تقرأ|يقرأ⟫ الملفات: {n}"),
+    "documents_ready": ("Ready. Ask about them.",
+        "⟪جاهزة|جاهز⟫. ⟨اسألي|اسأل⟩ عنها."),
     "documents_remove": ("Remove {name}", "إزالة {name}"),
     "documents_remove_tip": ("Remove from the list. The file stays.", "إزالة من القائمة، ويبقى الملف نفسه."),
     "sources": ("Sources: {list}", "المصادر: {list}"),
     "source_page": ("{name}, page {n}", "{name}، صفحة {n}"),
     # warnings
-    "alert_title": ("Suhail noticed something", "لاحظ سهيل شيئاً"),
-    "alert_open": ("Show the gauges", "اعرض العدّادات"),
-    "advice_memory": ("Save your work and close what you don't need.", "احفظ عملك، وأغلق ما لا تحتاجه."),
-    "advice_swap": ("Save your work and close what you don't need.", "احفظ عملك، وأغلق ما لا تحتاجه."),
-    "advice_disk": ("Free some space before it runs out.", "حرّر بعض المساحة قبل أن تنفد."),
-    "advice_cpu_heat": ("Let it breathe: check that the vents are clear.", "دعه يتنفس: تأكد أن فتحات التهوية غير مسدودة."),
-    "advice_gpu_heat": ("Let it breathe: check that the vents are clear.", "دعه يتنفس: تأكد أن فتحات التهوية غير مسدودة."),
-    "advice_battery": ("Plug it in soon.", "اوصله بالكهرباء قريباً."),
+    "alert_title": ("⟪Luna|Leo⟫ noticed something",
+        "⟪لاحظت لونا|لاحظ ليو⟫ شيئاً"),
+    "alert_open": ("Show the gauges",
+        "عرض العدّادات"),
+    "advice_memory": ("Save your work and close what you don't need.",
+        "⟨احفظي عملكِ، وأغلقي|احفظ عملك، وأغلق⟩ ما لا ⟨تحتاجينه.|تحتاجه.⟩"),
+    "advice_swap": ("Save your work and close what you don't need.",
+        "⟨احفظي عملكِ، وأغلقي|احفظ عملك، وأغلق⟩ ما لا ⟨تحتاجينه.|تحتاجه.⟩"),
+    "advice_disk": ("Free some space before it runs out.",
+        "⟨حرّري|حرّر⟩ بعض المساحة قبل أن تنفد."),
+    "advice_cpu_heat": ("Let it breathe: check that the vents are clear.",
+        "⟨دعيه|دعه⟩ يتنفس: ⟨تأكدي|تأكد⟩ أن فتحات التهوية غير مسدودة."),
+    "advice_gpu_heat": ("Let it breathe: check that the vents are clear.",
+        "⟨دعيه|دعه⟩ يتنفس: ⟨تأكدي|تأكد⟩ أن فتحات التهوية غير مسدودة."),
+    "advice_battery": ("Plug it in soon.",
+        "⟨أوصليه|أوصله⟩ بالكهرباء قريباً."),
     # this computer
     "computer": ("This computer's gauges", "عدّادات الجهاز"),
-    "computer_ask": ("Ask about this computer", "اسأل عن جهازك"),
-    "computer_empty": (
-        "Ask why it is slow or hot, what uses the memory, or how much space is left.",
-        "اسأل لماذا جهازك بطيء أو ساخن، أو ما الذي يستهلك الذاكرة، أو كم بقي من المساحة.",
-    ),
+    "computer_ask": ("Ask about this computer",
+        "⟨اسألي|اسأل⟩ عن ⟨جهازكِ|جهازك⟩"),
+    "computer_empty": ("Ask why it is slow or hot, what uses the memory, or how much space is left.",
+        "⟨اسألي|اسأل⟩ لماذا ⟨جهازكِ|جهازك⟩ بطيء أو ساخن، أو ما الذي يستهلك الذاكرة، أو كم بقي من المساحة."),
     "dial_cpu": ("Processor", "المعالج"),
     "dial_memory": ("Memory", "الذاكرة"),
     "dial_gpu": ("Graphics", "الرسوميات"),
@@ -96,63 +120,185 @@ _WORDS: dict[str, tuple[str, str]] = {
     "new_chat": ("New chat. Notes about windows are kept.", "محادثة جديدة، مع بقاء ملاحظات النوافذ."),
     "stop": ("Stop (Esc)", "إيقاف (Esc)"),
     "send": ("Send", "إرسال"),
-    "mic": ("Hold to talk", "اضغط مطولاً للتحدث"),
+    "mic": ("Hold to talk",
+        "⟨اضغطي|اضغط⟩ مطولاً للتحدث"),
     "no_mic": ("Microphone unavailable", "الميكروفون غير متاح"),
-    "ask": ("Ask about your screen", "اسأل عن شاشتك"),
-    "empty": (
-        "Ask about anything you can see.\nHold the microphone to talk, or press ↑ to edit your last question.",
-        "اسأل عن أي شيء تراه أمامك.\nاضغط مطولاً على الميكروفون للتحدث، أو ↑ لتعديل آخر سؤال.",
-    ),
+    "ask": ("Ask about your screen",
+        "⟨اسألي|اسأل⟩ عن ⟨شاشتكِ|شاشتك⟩"),
+    "empty": ("Ask about anything you can see.\nHold the microphone to talk, or press ↑ to edit your last question.",
+        "⟨اسألي|اسأل⟩ عن أي شيء ⟨ترينه أمامكِ.\nاضغطي|تراه أمامك.\nاضغط⟩ مطولاً على الميكروفون للتحدث، أو ↑ لتعديل آخر سؤال."),
     "start_screen": ("My screen", "شاشتي"),
     "start_documents": ("My documents", "مستنداتي"),
     "start_computer": ("This computer", "جهازي"),
     # permission to see the screen
     "see_ask": ("May I look at your screen? Only while you write or talk to me, and it stays on this computer.",
-                "هل تسمح لي برؤية شاشتك؟ فقط حين تكتب لي أو تكلمني، وتبقى على جهازك."),
+        "هل ⟨تسمحين|تسمح⟩ لي برؤية ⟨شاشتكِ؟|شاشتك؟⟩ فقط حين ⟨تكتبين|تكتب⟩ لي أو ⟨تكلمينني،|تكلمني،⟩ وتبقى على ⟨جهازكِ.|جهازك.⟩"),
     "see_allow": ("Allow", "السماح"),
     "see_restart": ("Turn DeskPilot (or Terminal) on in the settings that opened, then close DeskPilot and start it again.",
-                    "فعّل DeskPilot (أو Terminal) في الإعدادات التي فُتحت، ثم أغلق DeskPilot وشغّله من جديد."),
+        "⟨فعّلي|فعّل⟩ DeskPilot (أو Terminal) في الإعدادات التي فُتحت، ثم ⟨أغلقي|أغلق⟩ DeskPilot ⟨وشغّليه|وشغّله⟩ من جديد."),
     "see_open": ("Open settings", "فتح الإعدادات"),
-    "see_ready": ("I can see your screen now. Ask about it.", "صرت أرى شاشتك. اسأل عنها."),
+    "see_ready": ("I can see your screen now. Ask about it.",
+        "صرت أرى ⟨شاشتكِ. اسألي|شاشتك. اسأل⟩ عنها."),
     # menu bar and tray
     "tray_show": ("Show or hide", "إظهار أو إخفاء"),
     "quit": ("Quit DeskPilot", "إغلاق DeskPilot"),
     # what went wrong, by kind of error
-    "error_ollama_down": ("Ollama is not running. Start it with: ollama serve", "Ollama غير مشغّل. شغّله بالأمر: ollama serve"),
-    "error_model_missing": ("The model is not installed yet. Run: {command}", "الموديل غير منصّب بعد. نفّذ: {command}"),
-    "error_model_output": ("I did not understand the model's reply. Try again.", "لم أفهم رد الموديل. حاول مرة أخرى."),
+    "error_ollama_down": ("The engine for the models is not running. Open Choices, then Companion, language and models.",
+        "محرّك النماذج لا يعمل. ⟨افتحي|افتح⟩ الخيارات، ثم «الرفيق واللغة والنماذج»."),
+    "error_model_missing": ("A model is missing: {name}. Open Choices, then Companion, language and models, to download it.",
+        "ينقصني نموذج: {name}. ⟨افتحي|افتح⟩ الخيارات، ثم «الرفيق واللغة والنماذج» لتنزيله."),
+    "error_model_output": ("I did not understand the model's reply. Try again.",
+        "لم أفهم رد الموديل. ⟨حاولي|حاول⟩ مرة أخرى."),
     # screens
     "screen": ("Screen {n}", "الشاشة {n}"),
-    "earlier": ("Also remembers: {name}", "يتذكر أيضاً: {name}"),
-    "notes": ("Using notes from earlier chats: {n}", "يستعين بملاحظات سابقة: {n}"),
+    "earlier": ("Also remembers: {name}",
+        "⟪تتذكر|يتذكر⟫ أيضاً: {name}"),
+    "notes": ("Using notes from earlier chats: {n}",
+        "⟪تستعين|يستعين⟫ بملاحظات سابقة: {n}"),
     # memory
     "memory": ("Memory", "الذاكرة"),
-    "forget_window": ("Forget this window", "انسَ هذه النافذة"),
-    "forget_all": ("Forget everything", "انسَ كل شيء"),
-    "pause_memory": ("Pause memory", "أوقف التذكر مؤقتاً"),
+    "forget_window": ("Forget this window",
+        "⟨انسي|انسَ⟩ هذه النافذة"),
+    "forget_all": ("Forget everything",
+        "⟨انسي|انسَ⟩ كل شيء"),
+    "pause_memory": ("Pause memory",
+        "⟨أوقفي|أوقف⟩ التذكر مؤقتاً"),
     "memory_off": ("Memory is paused", "التذكر متوقف"),
     "forgot": ("Notes forgotten: {n}", "ملاحظات نُسيت: {n}"),
     # who answers
     "local": ("On this computer", "على هذا الجهاز"),
     "who": ("Who answers", "من يجيب"),
     "control": ("Control the desktop", "التحكم بالجهاز"),
-    "control_tip": ("Let it click and type, one approved step at a time", "اسمح له بالنقر والكتابة، خطوة بخطوة بموافقتك"),
-    "folder": ("Choose a folder", "اختر مجلداً"),
+    "control_tip": ("Let ⟪her|him⟫ click and type, one approved step at a time",
+        "⟨اسمحي|اسمح⟩ ⟪لها|له⟫ بالنقر والكتابة، خطوة بخطوة ⟨بموافقتكِ|بموافقتك⟩"),
+    "folder": ("Choose a folder",
+        "⟨اختاري|اختر⟩ مجلداً"),
     "folder_tip": ("The only folder it may read", "المجلد الوحيد الذي يمكنه قراءته"),
     "edits": ("May edit", "يمكنه التعديل"),
     # approval
     "approve": ("Approve", "موافقة"),
     "reject": ("Reject", "رفض"),
     "share": ("Send", "إرسال"),
-    "share_not": ("Don't send", "لا ترسل"),
-    "leaves": ("This leaves your computer", "هذا يخرج من جهازك"),
+    "share_not": ("Don't send",
+        "لا ⟨ترسلي|ترسل⟩"),
+    "leaves": ("This leaves your computer",
+        "هذا يخرج من ⟨جهازكِ|جهازك⟩"),
     "to": ("To {name}", "إلى {name}"),
-    "share_question": ("Your question", "سؤالك"),
+    "share_question": ("Your question",
+        "⟨سؤالكِ|سؤالك⟩"),
     "share_window": ("Text of “{name}” ({n} characters)", "نص «{name}» ({n} حرفاً)"),
     "share_earlier": ("Earlier questions and answers: {n}", "أسئلة وأجوبة سابقة: {n}"),
     "share_read": ("It may read the files in {folder}", "يمكنه قراءة الملفات في {folder}"),
     "share_edit": ("It may read and change the files in {folder}", "يمكنه قراءة الملفات وتغييرها في {folder}"),
-    "attach": ("Send the screenshot too", "أرسل لقطة الشاشة أيضاً"),
+    "attach": ("Send the screenshot too",
+        "⟨أرسلي|أرسل⟩ لقطة الشاشة أيضاً"),
+    # specialties and tools
+    "start_title": ("How can I help with {field}?", "كيف ⟨أساعدكِ|أساعدك⟩ في {field}؟"),
+    "start_tip": ("Pick one, or write your question. For a text: copy it first.",
+                  "⟨اختاري واحدة أو اكتبي سؤالكِ|اختر واحدة أو اكتب سؤالك⟩. وللنصوص: ⟨انسخي|انسخ⟩ النص أولاً."),
+    "tools": ("Tools", "أدوات"),
+    "tools_tip": ("For a text you copied, a lecture, or a lesson", "لنصٍّ منسوخ أو محاضرة أو درس"),
+    "copy_first": ("Copy the text first, then press this again.", "⟨انسخي|انسخ⟩ النص أولاً، ثم ⟨اضغطي|اضغط⟩ هنا مرة أخرى."),
+    "too_long": ("That is a long text; I work on its beginning.", "النص طويل، سأعمل على أوله."),
+    "settings": ("Choices", "الخيارات"),
+    "specialty": ("Specialty", "التخصص"),
+    "specialty_new": ("New specialty…", "تخصص جديد…"),
+    "specialty_remove": ("Remove “{name}”", "حذف «{name}»"),
+    "specialty_now": ("Now specialised in: {name}", "صار تخصصي: {name}"),
+    "change_companion": ("Companion, language and models…", "الرفيق واللغة والنماذج…"),
+    # lectures and lessons
+    "lecture_pick": ("A lecture: document or recording", "محاضرة: مستند أو تسجيل"),
+    "lecture_files": ("Lectures", "محاضرات"),
+    "lecture_start": ("Lecture: {name}", "محاضرة: {name}"),
+    "hearing": ("Heard {done} of {total}", "أسمع {done} من {total}"),
+    "reading": ("Page {done} of {total}", "أقرأ {done} من {total}"),
+    "noting": ("Notes {done} of {total}", "أدوّن {done} من {total}"),
+    "lesson": ("Lesson", "الدرس"),
+    "lesson_ask": ("Answer, or ask your teacher", "⟨أجيبي أو اسألي|أجب أو اسأل⟩"),
+    "lesson_teach": ("Teach me this, step by step.", "⟪علّميني|علّمني⟫ هذا خطوة بخطوة."),
+    "lesson_quiz": ("Test me on this.", "⟪اختبريني|اختبرني⟫ في هذا."),
+    "lesson_go_on": ("I understood. Go on.", "فهمت، ⟪أكملي|أكمل⟫."),
+    "lesson_again": ("I did not understand. Explain it another way.", "لم أفهم، ⟪اشرحيها|اشرحها⟫ بطريقة أخرى."),
+    "lesson_over": ("The lesson is over.", "انتهى الدرس."),
+    "chip_teach": ("Teach me", "⟪علّميني|علّمني⟫"),
+    "chip_quiz": ("Test me", "اختبار"),
+    "chip_go_on": ("Got it, go on", "فهمت، نكمل"),
+    "chip_again": ("Another way", "بطريقة أخرى"),
+    "chip_end": ("End", "إنهاء"),
+    "chip_copy": ("Copy", "نسخ"),
+    "copied": ("Copied", "نُسخ"),
+    # first start
+    "setup_who": ("Who keeps you company?", "من يرافقك؟"),
+    "setup_luna": ("Luna", "لونا"),
+    "setup_luna_means": ("It means the moon", "ومعناها القمر"),
+    "setup_leo": ("Leo", "ليو"),
+    "setup_leo_means": ("It means the lion", "ومعناه الأسد"),
+    "setup_address": ("How shall I address you?", "كيف أخاطبك؟"),
+    "setup_f": ("As a woman", "أنتِ"),
+    "setup_m": ("As a man", "أنتَ"),
+    "setup_next": ("Next", "التالي"),
+    "setup_back": ("Back", "رجوع"),
+    "setup_what": ("What shall I specialise in?", "ما تخصصي؟"),
+    "setup_other": ("Something else", "تخصص آخر"),
+    "setup_other_hint": ("Describe your work, for example: I am a pharmacist and compare medicines",
+                         "⟨اكتبي مجالكِ|اكتب مجالك⟩، مثل: صيدلانية وأقارن بين الأدوية"),
+    "setup_later": ("You can change this at any time.", "يمكن تغيير كل هذا في أي وقت."),
+    "setup_prepare": ("One button, and I am ready", "زر واحد وأكون ⟪جاهزة|جاهزاً⟫"),
+    "setup_machine": ("This computer: {memory} GB of memory, {free} GB free",
+                      "⟨جهازكِ|جهازك⟩: ذاكرة {memory} GB، والمساحة الفارغة {free} GB"),
+    "setup_small": ("A light model suits it: quick, and good for everyday questions.",
+                    "يناسبه نموذج خفيف: سريع، وجيد للأسئلة اليومية."),
+    "setup_medium": ("A medium model suits it: a good balance.", "يناسبه نموذج متوسط: توازن جيد بين السرعة والدقة."),
+    "setup_large": ("The full models suit it: the most exact answers.", "تناسبه النماذج الكاملة: أدق الإجابات."),
+    "setup_size": ("Download: about {size} GB, once. Afterwards I work without the internet.",
+                   "التنزيل: نحو {size} GB مرة واحدة، وبعدها أعمل من دون إنترنت."),
+    "setup_nothing": ("Everything is here already.", "كل شيء موجود على الجهاز."),
+    "setup_deaf": ("Voice questions need a computer with more memory; typing works.",
+                   "الأسئلة الصوتية تحتاج ذاكرة أكبر، والكتابة تعمل."),
+    "setup_go": ("Prepare everything", "تجهيز كل شيء"),
+    "setup_skip": ("Later", "لاحقاً"),
+    "setup_engine": ("The engine that runs the models", "المحرّك الذي يشغّل النماذج"),
+    "setup_model": ("The model that answers", "النموذج الذي يجيب"),
+    "setup_voice": ("The model that hears you", "النموذج الذي ⟨يسمعكِ|يسمعك⟩"),
+    "setup_embed": ("Search in your files", "البحث في ⟨ملفاتكِ|ملفاتك⟩"),
+    "setup_special": ("The model for your specialty", "نموذج خاص ⟨بتخصصكِ|بتخصصك⟩"),
+    "setup_done_part": ("ready", "جاهز"),
+    "setup_of": ("{done} of {total} GB", "{done} من {total} GB"),
+    "setup_free": ("You can go on working. If it stops, it continues from the same place.",
+                   "⟨يمكنكِ|يمكنك⟩ متابعة العمل. وإن انقطع التنزيل، يكمل من حيث توقف."),
+    "setup_again": ("Try again", "إعادة المحاولة"),
+    "setup_open_page": ("Open the page", "فتح الصفحة"),
+    "setup_network": ("The download stopped. Check the internet, then try again.",
+                      "توقف التنزيل. ⟨تأكدي|تأكد⟩ من الإنترنت ثم ⟨أعيدي|أعد⟩ المحاولة."),
+    "setup_disk": ("There is not enough space on the disk: {need} GB are needed.",
+                   "المساحة على القرص لا تكفي، والمطلوب {need} GB."),
+    "setup_engine_start": ("The engine did not start. Try again, or restart the computer.",
+                           "لم يعمل المحرّك. ⟨أعيدي المحاولة أو أعيدي|أعد المحاولة أو أعد⟩ تشغيل الجهاز."),
+    "setup_engine_check": ("The downloaded file was damaged, so I deleted it. Try again.",
+                           "وصل الملف تالفاً فحذفته. ⟨أعيدي|أعد⟩ المحاولة."),
+    "setup_engine_page": ("Install Ollama from its page: download, open, done. I go on by myself as soon as it runs.",
+                          "بقيت خطوة واحدة: ⟨نزّلي|نزّل⟩ Ollama من صفحته ⟨وافتحيه|وافتحه⟩، وسأكمل وحدي حين يعمل."),
+    "setup_failed_model": ("One model could not be downloaded. Try again.", "تعذر تنزيل أحد النماذج. ⟨أعيدي|أعد⟩ المحاولة."),
+    "setup_ready": ("Ready!", "⟪جاهزة!|جاهز!⟫"),
+    "setup_ready_text": ("Everything stays on this computer. Ask me about your screen, or press one of the ready-made buttons.",
+                         "كل شيء يبقى على ⟨جهازكِ|جهازك⟩. ⟨اسأليني عن شاشتكِ، أو اضغطي|اسألني عن شاشتك، أو اضغط⟩ أحد الأزرار الجاهزة."),
+    "setup_start": ("Start", "لنبدأ"),
+    # a specialty written for the user
+    "pack_title": ("A new specialty", "تخصص جديد"),
+    "pack_text": ("Describe your work in a sentence or two. I prepare buttons and a way of answering for it, and you see them before "
+                  "they are used.",
+                  "⟨صفي مجالكِ|صف مجالك⟩ بجملة أو جملتين. سأجهّز له أزراراً وطريقة إجابة، ⟨وترينها|وتراها⟩ قبل أن تعمل."),
+    "pack_build": ("Prepare it", "تجهيز"),
+    "pack_building": ("Preparing it…", "أجهّزه الآن…"),
+    "pack_review": ("Does this fit?", "هل يناسبك هذا؟"),
+    "pack_how": ("How I answer", "طريقة إجابتي"),
+    "pack_rules": ("In medicine, law, money and safety I help you learn; I do not replace a professional.",
+                   "في الطب والقانون والمال والسلامة أساعد على الفهم، ولا أغني عن المختص."),
+    "pack_accept": ("Use it", "اعتماد"),
+    "pack_retry": ("Prepare it again", "إعادة التجهيز"),
+    "pack_failed": ("That did not work. Describe it in other words.", "لم ينجح هذا. ⟨صفيه|صفه⟩ بكلمات أخرى."),
+    "pack_no_model": ("The models have to be installed first.", "يجب تجهيز النماذج أولاً."),
+    "cancel": ("Cancel", "إلغاء"),
     "recording_failed": ("Recording failed", "فشل التسجيل"),
 }
 #: Keyboard layouts that mean the user writes Arabic.
@@ -160,19 +306,22 @@ _ARABIC_LAYOUTS = re.compile(r"\b(ara|iq|eg|sy|ma|dz)\b")
 _ARABIC_LETTER = re.compile("[ء-ي]")
 
 
-def translator(language: Language) -> Translate:
+def translator(language: Language, address: Gender = "f", companion: Gender = "f") -> Translate:
+    """``address``: how the user is spoken to; ``companion``: who speaks."""
     index = 1 if language == "ar" else 0
 
     def translate(key: str, **values: object) -> str:
         if language == "ar":  # keeps names and paths readable inside a right-to-left sentence
             values = {k: f"\u2068{v}\u2069" if isinstance(v, str) else v for k, v in values.items()}
-        return _WORDS[key][index].format(**values)
+        return speak(_WORDS[key][index], address, companion).format(**values)
 
-    return translate
+    translate.speak = lambda text: speak(text, address, companion)  # type: ignore[attr-defined]
+    return translate  # type: ignore[return-value]
 
 
-def one_language(message: str, language: Language) -> str:
+def one_language(message: str, language: Language, address: Gender = "f", companion: Gender = "f") -> str:
     """The core writes a few messages as "English / عربي"; keep the half the user reads."""
+    message = speak(message, address, companion)
     english, slash, arabic = message.partition(" / ")
     if not slash or _ARABIC_LETTER.search(english) or not _ARABIC_LETTER.search(arabic):
         return message
@@ -181,7 +330,7 @@ def one_language(message: str, language: Language) -> str:
 
 #: Why the policy asks or refuses, in Arabic. The core writes it in English, as the audit log keeps it.
 _REASONS: tuple[tuple[str, str], ...] = (
-    (r"approval required for every step", "كل خطوة تحتاج موافقتك"),
+    (r"approval required for every step", "كل خطوة تحتاج ⟨موافقتكِ|موافقتك⟩"),
     (r"typing a long or multi-line text", "كتابة نص طويل أو من عدة أسطر"),
     (r"submits typed text", "يرسل النص المكتوب"),
     (r"destructive shortcut (.+)", "اختصار قد يغلق شيئاً أو يحذفه: {}"),
@@ -190,19 +339,19 @@ _REASONS: tuple[tuple[str, str], ...] = (
     (r"replaces the field's current text", "يستبدل النص الموجود في الحقل"),
     (r"allowed by policy", "مسموح"),
     (r"(\w+) is a read/terminal action", "لا يغيّر شيئاً على الجهاز"),
-    (r"dangerous shell command; the user must run it themselves", "أمر خطر، نفّذه بنفسك إن أردت"),
-    (r"typing into a password field; the user must enter it themselves", "حقل كلمة مرور، أدخلها بنفسك"),
-    (r"system settings or security app; the user must change it themselves", "إعدادات النظام أو تطبيق أمان، غيّرها بنفسك"),
+    (r"dangerous shell command; the user must run it themselves", "أمر خطر، ⟨نفّذيه بنفسكِ|نفّذه بنفسك⟩ إن ⟨أردتِ|أردت⟩"),
+    (r"typing into a password field; the user must enter it themselves", "حقل كلمة مرور، ⟨أدخليها بنفسكِ|أدخلها بنفسك⟩"),
+    (r"system settings or security app; the user must change it themselves", "إعدادات النظام أو تطبيق أمان، ⟨غيّريها بنفسكِ|غيّرها بنفسك⟩"),
     (r"(.+) is a system settings or security app; the user must change it themselves",
-     "{} من إعدادات النظام أو تطبيقات الأمان، غيّرها بنفسك"),
+     "{} من إعدادات النظام أو تطبيقات الأمان، ⟨غيّريها بنفسكِ|غيّرها بنفسك⟩"),
     (r"the target is DeskPilot's own window", "الهدف نافذة DeskPilot نفسها"),
     (r"element (.+) is not in the current UI list", "العنصر {} لم يعد في النافذة"),
     (r"missing coordinates|missing element id|missing text to set|empty .+", "الخطوة ناقصة"),
 )
-_DECISIONS = {"auto": "تلقائي", "confirm": "يحتاج موافقتك", "deny": "ممنوع"}
+_DECISIONS = {"auto": "تلقائي", "confirm": "يحتاج ⟨موافقتكِ|موافقتك⟩", "deny": "ممنوع"}
 
 
-def decision_words(decision: str, reason: str, language: Language) -> str:
+def decision_words(decision: str, reason: str, language: Language, address: Gender = "f") -> str:
     """The line that says what the policy decided and why. A reason without a translation stays as it is."""
     if language == "ar":
         decision = _DECISIONS.get(decision, decision)
@@ -210,16 +359,16 @@ def decision_words(decision: str, reason: str, language: Language) -> str:
             if found := re.fullmatch(pattern, reason):
                 reason = words.format(*(f"\u2068{part}\u2069" for part in found.groups()))
                 break
-    return f"{decision}: {reason}" if reason else decision
+    return speak(f"{decision}: {reason}" if reason else decision, address)
 
 
-def error_words(kind: str, message: str, language: Language) -> str:
+def error_words(kind: str, message: str, language: Language, address: Gender = "f", companion: Gender = "f") -> str:
     """An error for people. Kinds without words of their own bring a message in both languages."""
-    if kind == "model_missing" and (found := re.search(r"ollama pull \S+", message)):
-        return translator(language)("error_model_missing", command=found[0])
+    if kind == "model_missing" and (found := re.search(r"ollama pull (\S+)", message)):
+        return translator(language, address, companion)("error_model_missing", name=found[1])
     if kind in ("ollama_down", "model_output"):
-        return translator(language)(f"error_{kind}")
-    return one_language(message, language)
+        return translator(language, address, companion)(f"error_{kind}")
+    return one_language(message, language, address, companion)
 
 
 def detect_language(setting: str = "auto") -> Language:

@@ -321,6 +321,7 @@ async def test_a_notification_only_when_the_window_is_hidden(monkeypatch, visibl
     from deskpilot.app import DeskPilotApp
     from deskpilot.config import Config
     from deskpilot.events import ComputerAlert
+    from deskpilot.profile import Profile
 
     shown = []
 
@@ -332,6 +333,7 @@ async def test_a_notification_only_when_the_window_is_hidden(monkeypatch, visibl
     app = DeskPilotApp.__new__(DeskPilotApp)
     app.cfg, app.bus, app.popup = Config(), EventBus(), FakeWindow(visible)
     app.cfg.ui.language = "ar"
+    app.profile = Profile()
     app.toggle = lambda: setattr(app.popup, "visible", True)
     heard = []
     app.bus.subscribe(heard.append)

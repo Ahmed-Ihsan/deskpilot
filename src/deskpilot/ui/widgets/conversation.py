@@ -12,7 +12,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
-from deskpilot.ui.theme import AMBER, CYAN, GREEN, MUTED, RED, TEXT
+from deskpilot.ui.theme import AMBER, CYAN, GREEN, MUTED, RED, TEXT, accent
 
 from .bidi import text_direction
 from .richtext import CODE, PLAIN, insert_markdown
@@ -27,7 +27,6 @@ MUTED_COLOR = MUTED
 _LINE_HEIGHT = 112  # percent; Arabic marks need the room
 #: ``userState`` of a block that holds a question; ``richtext`` marks code the same way.
 _QUESTION = 2
-_BUBBLE = QColor(143, 220, 240, 40)
 _CODE_PANEL = QColor(13, 14, 40, 215)
 
 
@@ -39,6 +38,7 @@ class ConversationView(QTextBrowser):
         super().__init__(parent)
         self.setReadOnly(True)
         self.setOpenLinks(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # everything wraps
         self.document().setDocumentMargin(8)  # room for the bubble of the first question
         self.setOpenExternalLinks(False)
         self._has_content = False
@@ -47,6 +47,8 @@ class ConversationView(QTextBrowser):
         self._answer_start = 0
         self._question_start = 0
         self._start: StartView | None = None
+        self._bubble = QColor(accent())
+        self._bubble.setAlpha(46)
 
     def set_start(self, start: StartView) -> None:
         """What to show while nothing was said yet."""
@@ -98,7 +100,7 @@ class ConversationView(QTextBrowser):
                     for line in shown[1:]:
                         text = text.united(line)
                     text.translate(block.layout().position())
-                    found.append((text.adjusted(-12, -6, 12, 7), _BUBBLE))
+                    found.append((text.adjusted(-12, -6, 12, 7), self._bubble))
             before, block = state, block.next()
         return found
 

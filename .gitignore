@@ -25,3 +25,6 @@ audit.jsonl
 .idea/
 *.swp
 .DS_Store
+
+# Made by packaging/build.py
+packaging/luna.*

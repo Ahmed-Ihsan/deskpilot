@@ -1,7 +1,7 @@
-"""The window's background: Suhail's sky, with the wind tower he comes from.
+"""The window's background: the companion's sky, with the old wind tower.
 
 Night above, dusk at the horizon, and sand under the question field. The light at the horizon and the
-star take the colour of the state, like his scarf. GNOME cannot blur what is behind a window, so
+moon or stars take the colour of the state, like the scarf. GNOME cannot blur what is behind a window, so
 nothing here pretends to be frosted glass. The scene is painted once per size and colour.
 """
 
@@ -14,7 +14,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient
 from PySide6.QtWidgets import QFrame, QStyle, QWidget
 
-from deskpilot.ui.theme import CYAN, DUSK, NIGHT, SAND, SAND_FAR, SKY, clamp_opacity
+from deskpilot.ui.theme import DUSK, NIGHT, SAND, SAND_FAR, SKY, accent, clamp_opacity
 
 RADIUS = 20.0
 #: Room under the horizon: the question field stands on the sand.
@@ -23,10 +23,12 @@ _STARS = 46
 
 
 class SkyCard(QFrame):
-    def __init__(self, parent: QWidget | None = None, opacity: float = 0.88) -> None:
+    def __init__(self, parent: QWidget | None = None, opacity: float = 0.88, emblem: str = "moon") -> None:
         super().__init__(parent)
         self._opacity = clamp_opacity(opacity)
-        self._light = QColor(CYAN)
+        self._calm = accent()
+        self._emblem = emblem  # "moon" for Luna, "lion" for Leo
+        self._light = QColor(self._calm)
         self._scene: QPixmap | None = None
         self._quiet = False
         self._turn = QVariantAnimation(self)
@@ -41,7 +43,7 @@ class SkyCard(QFrame):
 
     def set_light(self, color: str | None) -> None:
         """``color`` of the state; None when idle."""
-        wanted = QColor(color or CYAN)
+        wanted = QColor(color or self._calm)
         if wanted == self.light:
             return
         self._turn.stop()
@@ -99,10 +101,14 @@ class SkyCard(QFrame):
         self._paint_dunes(p, w, h, horizon, x)
         p.setOpacity(0.4 if self._quiet else 1.0)
         self._paint_tower(p, x, horizon + 3)
-        self._paint_suhail(p, QPointF(x + (24 if left else 14), horizon - 96))
+        if self._emblem == "lion":
+            self._paint_lion(p, QPointF(x + (62 if left else -62), horizon - 104), mirrored=not left)
+        else:
+            self._paint_moon(p, QPointF(x + (24 if left else 14), horizon - 96))
 
         p.setOpacity(1.0)
         p.setClipping(False)
+        p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(QColor(255, 255, 255, 40), 1))
         p.drawPath(card)
 
@@ -169,20 +175,45 @@ class SkyCard(QFrame):
             p.fillPath(opening, light)
         p.restore()
 
-    def _paint_suhail(self, p: QPainter, at: QPointF) -> None:
-        """The star that the bird is named after."""
-        halo = QRadialGradient(at, 17)
-        near, far = QColor(self._light), QColor(self._light)
-        near.setAlphaF(0.55)
-        far.setAlphaF(0.0)
-        halo.setColorAt(0, near)
-        halo.setColorAt(1, far)
+    def _paint_moon(self, p: QPainter, at: QPointF) -> None:
+        """The moon that Luna is named after."""
+        halo = QRadialGradient(at, 30)
+        for stop, alpha in ((0.0, 0.50), (0.45, 0.22), (1.0, 0.0)):
+            shade = QColor(self._light)
+            shade.setAlphaF(alpha)
+            halo.setColorAt(stop, shade)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(halo)
-        p.drawEllipse(at, 17, 17)
-        star = QPainterPath(at + QPointF(0, -8))
-        for i in range(1, 9):
-            reach = 8 if i % 2 == 0 else 1.7
-            turn = math.pi / 4 * i
-            star.lineTo(at + QPointF(math.sin(turn) * reach, -math.cos(turn) * reach))
-        p.fillPath(star, QColor("#ffffff"))
+        p.drawEllipse(at, 30, 30)
+        full, shadow = QPainterPath(), QPainterPath()
+        full.addEllipse(at, 12, 12)
+        shadow.addEllipse(at + QPointF(6, -4), 10.5, 10.5)
+        p.fillPath(full.subtracted(shadow), QColor("#fff6e6"))
+
+    def _paint_lion(self, p: QPainter, at: QPointF, mirrored: bool) -> None:
+        """The stars of the Lion, which Leo is named after: the sickle of the head, the back and the tail."""
+        stars = ((-30, 4, 2.6), (-30, -7, 1.7), (-22, -14, 2.2), (-24, -23, 1.5), (-32, -27, 1.6), (18, -10, 1.8), (32, 1, 2.2),
+                 (16, 1, 1.7))
+        lines = ((0, 1), (1, 2), (2, 3), (3, 4), (2, 5), (5, 6), (6, 7), (7, 0))
+        p.save()
+        p.translate(at)
+        if mirrored:
+            p.scale(-1, 1)
+        thread = QColor(self._light)
+        thread.setAlphaF(0.55)
+        p.setPen(QPen(thread, 0.9))
+        for a, b in lines:
+            p.drawLine(QPointF(*stars[a][:2]), QPointF(*stars[b][:2]))
+        p.setPen(Qt.PenStyle.NoPen)
+        for x, y, size in stars:
+            halo = QRadialGradient(QPointF(x, y), size * 4)
+            glow = QColor(self._light)
+            glow.setAlphaF(0.6)
+            halo.setColorAt(0, glow)
+            glow.setAlphaF(0.0)
+            halo.setColorAt(1, glow)
+            p.setBrush(halo)
+            p.drawEllipse(QPointF(x, y), size * 4, size * 4)
+            p.setBrush(QColor("#fffaf0"))
+            p.drawEllipse(QPointF(x, y), size, size)
+        p.restore()

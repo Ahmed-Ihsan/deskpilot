@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from deskpilot.core.system_status import Finding, SystemStatus, findings, size
 from deskpilot.ui.strings import Translate
-from deskpilot.ui.theme import AMBER, CYAN, MUTED, RED, TEXT
+from deskpilot.ui.theme import AMBER, MUTED, RED, TEXT, accent
 
 _LEVEL_COLOR = {"warn": AMBER, "bad": RED}
 #: Inner width of the window, for before the panel is laid out.
@@ -35,7 +35,7 @@ class Dial(QWidget):
         self.label = label
         self.value: float | None = None
         self.note = ""
-        self.color = CYAN
+        self.color = accent()
         self._shown = 0.0
         self._glide = QVariantAnimation(self)
         self._glide.setDuration(450)
@@ -132,7 +132,7 @@ class SystemPanel(QWidget):
 
         def color(dial: str) -> str:
             found = [f.level for f in strain if f.kind in levels[dial]]
-            return _LEVEL_COLOR["bad" if "bad" in found else "warn"] if found else CYAN
+            return _LEVEL_COLOR["bad" if "bad" in found else "warn"] if found else accent()
 
         def heat(value: float | None) -> str:
             return f"{value:.0f}°" if value is not None else ""

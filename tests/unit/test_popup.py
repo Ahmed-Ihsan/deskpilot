@@ -224,8 +224,8 @@ def test_errors_are_words_for_people_and_told_once():
                   TaskFinished("error", "too many failed steps")):
         bus.publish(event)
     lines = popup.conversation.toPlainText().splitlines()
-    assert len(lines) == 4 and "11434" not in lines[0] and "ollama serve" in lines[0]
-    assert "ollama pull x" in lines[1] and lines[2] == "يحتاج إذناً" and lines[3] == "too many failed steps"
+    assert len(lines) == 4 and "11434" not in lines[0] and "محرّك" in lines[0]
+    assert "\u2068x\u2069" in lines[1] and lines[2] == "يحتاج إذناً" and lines[3] == "too many failed steps"
     popup.close()
 
 
@@ -680,7 +680,7 @@ def test_arabic_window_is_right_to_left_and_speaks_one_language():
     bus.publish(ErrorEvent("other", "no speech heard / لم أسمع كلاماً"))
     QApplication.processEvents()
     assert popup.layoutDirection() == Qt.LayoutDirection.RightToLeft
-    assert popup.status_label.text() == "جاهز"
+    assert popup.status_label.text() == "جاهزة"
     text = popup.conversation.toPlainText()
     assert "لم أسمع كلاماً" in text and "no speech" not in text
     popup.close()

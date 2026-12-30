@@ -213,7 +213,37 @@ class ChatCleared:
     """A new chat started: nothing before this event belongs to it."""
 
 
+@dataclass(frozen=True)
+class WorkProgress:
+    """A long piece of work, such as hearing a lecture. ``what`` is "hearing", "reading" or "noting"."""
+
+    what: str
+    done: int
+    total: int
+
+
+@dataclass(frozen=True)
+class LectureReady:
+    """The lecture was summed up and can be taught or asked about."""
+
+    name: str
+
+
+@dataclass(frozen=True)
+class ToolFinished:
+    """A text tool is done; ``result`` is what the user may want to copy."""
+
+    tool: str
+    result: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class ScamChecked:
+    level: Literal["none", "careful", "scam"]
+
+
 AgentEvent = Union[
+    WorkProgress, LectureReady, ToolFinished, ScamChecked,
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
     ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert,
     LibraryChanged, AnswerSources, TranscriptReady, AnswerChunk, AnswerDone,
@@ -248,6 +278,35 @@ class AudioIntent:
     about_computer: bool = False
     #: ask about the documents the user added
     about_documents: bool = False
+    #: the user talks to the teacher
+    in_lesson: bool = False
+
+
+@dataclass(frozen=True)
+class ToolIntent:
+    """Work on a text the user copied. The screen is not looked at."""
+
+    #: "translate", "scam" or "text", which follows ``task``
+    kind: str
+    text: str = field(repr=False)
+    task: str = ""
+    #: a model that is better at this; the usual one is used if it is not installed
+    model: str = ""
+
+
+@dataclass(frozen=True)
+class LectureIntent:
+    """Sum up a document or a recording."""
+
+    path: str
+
+
+@dataclass(frozen=True)
+class LessonIntent:
+    """What the user says in a lesson. ``start`` begins a new one, about the screen or the last lecture."""
+
+    text: str
+    start: Literal["", "screen", "lecture"] = ""
 
 
 @dataclass(frozen=True)
@@ -309,7 +368,7 @@ class PrepareIntent:
     screen: bool = True
 
 
-UserIntent = Union[TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
+UserIntent = Union[ToolIntent, LectureIntent, LessonIntent, TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
                    ForgetIntent, PauseMemoryIntent, PrepareIntent, WatchComputerIntent,
                    AddDocumentsIntent, RemoveDocumentIntent]
 

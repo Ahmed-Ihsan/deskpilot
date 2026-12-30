@@ -8,6 +8,16 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- For everyone, not only for people who write software: the first start asks who keeps you company, how to address you and
+  what to specialise in, looks at the memory and disk, and downloads the engine (Ollama) and fitting models with one
+  button. The engine comes from Ollama's own releases and must match its published SHA-256.
+- Two companions: Luna and her brother Leo, each with a colour, a sky, a name and a story. Arabic addresses a woman or a man.
+- Specialties: studying, code and security, writing, office work. Each brings an outfit, four actions, a way of answering and,
+  on computers with enough memory, a model of its own. For another field the local model writes a pack, which only changes
+  words, and the user sees it before it is used.
+- Tools: sum up a lecture (document or recording), be taught step by step and tested, translate, simplify, proofread, rephrase,
+  draft a reply, and check whether a message is a scam. Copied text is read only when a tool is pressed and stays here.
+- `packaging/`: a .dmg for macOS and an installer for Windows (not signed yet), and a workflow that builds them by hand.
 - An off button in the window's header closes DeskPilot completely, next to the button that only hides it.
 - macOS and Windows: DeskPilot asks for permission to see the screen, then answers about it. The gauges read the computer
   there too, and an icon in the menu bar or tray shows, hides and quits it. Controlling the desktop, exact window text
