@@ -242,11 +242,46 @@ class ScamChecked:
     level: Literal["none", "careful", "scam"]
 
 
+@dataclass(frozen=True)
+class ProjectOpened:
+    """A folder of code can be asked about."""
+
+    folder: str
+    name: str
+    files: int
+    #: (language, number of files), most used first
+    languages: tuple[tuple[str, int], ...] = ()
+    #: files to start reading from
+    start: tuple[str, ...] = ()
+    #: there are more files than are looked at
+    more: bool = False
+
+
+@dataclass(frozen=True)
+class ProjectStep:
+    """The local model looked into the project."""
+
+    kind: Literal["search", "read", "list"]
+    what: str
+    #: matches, lines or files
+    count: int
+    #: first line that was read
+    start: int = 0
+
+
+@dataclass(frozen=True)
+class ProjectSources:
+    """Places named in the answer, like "src/app.py:42": those that were read, and those that were not."""
+
+    checked: tuple[str, ...]
+    unchecked: tuple[str, ...] = ()
+
+
 AgentEvent = Union[
     WorkProgress, LectureReady, ToolFinished, ScamChecked,
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
     ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert,
-    LibraryChanged, AnswerSources, TranscriptReady, AnswerChunk, AnswerDone,
+    LibraryChanged, AnswerSources, ProjectOpened, ProjectStep, ProjectSources, TranscriptReady, AnswerChunk, AnswerDone,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -265,6 +300,8 @@ class TextIntent:
     about_computer: bool = False
     #: ask about the documents the user added
     about_documents: bool = False
+    #: ask about the code in this folder ("": none)
+    project: str = ""
 
 
 @dataclass(frozen=True)
@@ -280,6 +317,8 @@ class AudioIntent:
     about_documents: bool = False
     #: the user talks to the teacher
     in_lesson: bool = False
+    #: ask about the code in this folder ("": none)
+    project: str = ""
 
 
 @dataclass(frozen=True)
@@ -339,6 +378,13 @@ class AddDocumentsIntent:
 
 
 @dataclass(frozen=True)
+class OpenProjectIntent:
+    """Look at a folder of code, to ask about it."""
+
+    folder: str
+
+
+@dataclass(frozen=True)
 class RemoveDocumentIntent:
     """Take a document out of the library. The file itself is not touched."""
 
@@ -370,7 +416,7 @@ class PrepareIntent:
 
 UserIntent = Union[ToolIntent, LectureIntent, LessonIntent, TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
                    ForgetIntent, PauseMemoryIntent, PrepareIntent, WatchComputerIntent,
-                   AddDocumentsIntent, RemoveDocumentIntent]
+                   AddDocumentsIntent, OpenProjectIntent, RemoveDocumentIntent]
 
 
 # ---------------------------------------------------------------- bus

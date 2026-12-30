@@ -66,6 +66,19 @@ ollama pull bge-m3
 
 Without it the search is by words. Another model can be set as `embed_model` under `[documents]` in the config.
 
+### A code project
+
+Choose "A code project" in the menu under the input, then a folder, and ask: "أين يُحفظ سجل التدقيق؟", "how does Stop reach the
+agent?". The local model searches and reads in up to 12 steps, shown as it goes, and names file and line; below the answer stand
+the places it really read. Nothing leaves the computer and nothing is changed. Files that usually hold secrets, installed
+packages and what `.gitignore` leaves out are not read. PDF and Word files belong in "My documents".
+
+Tried with qwen3.5:9b and gemma4:e4b: 5 to 60 seconds a question on an 8 GB GPU. qwen3.5:9b reads more thoroughly. The smaller
+models have not been tried. The check of sources shows that a line was read, not that the model understood it.
+
+It is good at "where is" and "how does this work". It sees parts of a project, not all of it at once, so for a review
+of a whole large project Claude Code or OpenCode is the better choice.
+
 ### This computer
 
 The gauge button shows live dials for processor, memory, graphics and disk. Ask about them ("لماذا جهازي بطيء؟", "what uses my memory?"). It only looks: it never closes or changes anything. NVIDIA cards are read through `nvidia-smi`; other cards are not shown.

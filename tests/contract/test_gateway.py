@@ -441,3 +441,33 @@ async def test_a_proxy_from_the_environment_never_sees_the_requests(monkeypatch)
         with pytest.raises(OllamaUnavailable):
             await gateway.preload()
     assert seen == []
+
+
+# --- tools -------------------------------------------------------------------
+
+async def test_tools_are_offered_and_calls_come_back(fake, gateway):
+    call = {"function": {"name": "search", "arguments": {"text": "pay"}}}
+    fake.chat = lambda body: httpx.Response(200, json={"message": {"role": "assistant", "content": "", "tool_calls": [call]}})
+    tools = [{"type": "function", "function": {"name": "search"}}]
+    message = await gateway.chat_with_tools([{"role": "user", "content": "q"}], tools)
+    assert message == {"role": "assistant", "content": "", "tool_calls": [call]}
+    body = fake.bodies("/api/chat")[-1]
+    assert body["tools"] == tools and body["options"]["num_ctx"] == 16384 and body["options"]["num_predict"]
+
+
+async def test_a_long_answer_arrives_in_pieces(fake, gateway):
+    fake.chat = lambda body: ndjson({"message": {"content": "It is "}}, {"message": {"content": "here"}}, {"done": True})
+    assert (await gateway.chat_with_tools([{"role": "user", "content": "q"}], []))["content"] == "It is here"
+    assert fake.bodies("/api/chat")[-1]["stream"] is True
+
+
+async def test_a_model_without_tools_is_named(fake, gateway):
+    fake.chat = lambda body: httpx.Response(400, json={"error": "qwen does not support tools"})
+    with pytest.raises(ModelError, match="cannot look into files"):
+        await gateway.chat_with_tools([{"role": "user", "content": "q"}], [{}])
+
+
+async def test_without_tools_the_model_can_only_answer(fake, gateway):
+    message = await gateway.chat_with_tools([{"role": "user", "content": "q"}], [])
+    assert message == {"role": "assistant", "content": "ok"}
+    assert "tools" not in fake.bodies("/api/chat")[-1]

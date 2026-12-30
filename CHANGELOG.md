@@ -8,6 +8,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- "A code project" in the menu of who answers: choose a folder and ask about its code. The local model searches and reads in
+  up to 12 steps, each shown, and names file and line. Places it names without having read them are pointed out. It
+  changes nothing, runs nothing, and never sees secrets or what `.gitignore` leaves out.
 - The text of the window can be made larger or smaller, from 80% to 200%: Ctrl and +, - or 0, or "Text size" in the
   settings menu. Buttons, icons and the width of the window follow, the chat stays, and the size is kept.
 - The window can be resized by dragging its sides, its bottom edge or a lower corner. A chosen size is kept: long answers

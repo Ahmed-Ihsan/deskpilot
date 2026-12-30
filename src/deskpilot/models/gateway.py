@@ -38,6 +38,8 @@ LOCAL_HOSTNAMES: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 _TRANSPORT_ERRORS = (httpx.TimeoutException, httpx.ConnectError, httpx.ReadError, httpx.RemoteProtocolError)
 _MAX_ERROR_CHARS = 200
 _ALL_LAYERS = 99
+#: Longest answer about a project; with what it read before, it must fit into the context.
+_TOOL_TOKENS = 1800
 _EMBED_CTX = 2048  # a passage has at most about 500 tokens
 _PAGE_TOKENS = 2500  # a full page has about 1200; more is the model repeating itself
 
@@ -332,6 +334,38 @@ class OllamaGateway:
         body = self._chat_body(messages, temperature=0.0, stream=False, voice=voice, response_format=schema)
         body["options"]["num_predict"] = max_tokens
         return _message_content(await self._post_json("/api/chat", body))
+
+    async def chat_with_tools(self, messages: list[Message], tools: list[dict[str, Any]]) -> Message:
+        """The model's next message: an answer in ``content``, or ``tool_calls``.
+
+        Streamed, so the timeout is for the wait between two pieces and not for a whole long answer.
+        """
+        body = self._chat_body(messages, temperature=self._temperature_agent, stream=True)
+        body["options"]["num_predict"] = _TOOL_TOKENS
+        if tools:
+            body["tools"] = tools
+        for attempt in (1, 2):
+            content, calls = "", []
+            try:
+                async with self._client.stream("POST", "/api/chat", json=body) as response:
+                    if response.status_code >= 400:
+                        await response.aread()
+                        if "does not support tools" in response.text:
+                            raise ModelError(f"{self.model} cannot look into files; choose another model / "
+                                             f"الموديل {self.model} لا يستطيع البحث في الملفات، ويلزم موديل آخر")
+                        _raise_for_status(response.status_code, response.text, self.model)
+                    async for line in response.aiter_lines():
+                        content += self._parse_stream_line(line)[0]
+                        data = json.loads(line) if line.strip() else {}
+                        calls += (data.get("message") or {}).get("tool_calls") or []
+                        if data.get("done"):
+                            log.info("tool step: %s tokens read, %s written", data.get("prompt_eval_count"), data.get("eval_count"))
+                return {"role": "assistant", "content": content, **({"tool_calls": calls} if calls else {})}
+            except _TRANSPORT_ERRORS as exc:
+                log.warning("Ollama tool step failed (attempt %d/2): %s", attempt, exc)
+                if attempt == 2 or content:
+                    raise self._transport_failure(exc) from exc
+        raise AssertionError("unreachable")  # pragma: no cover
 
     # --- documents -------------------------------------------------------
 
