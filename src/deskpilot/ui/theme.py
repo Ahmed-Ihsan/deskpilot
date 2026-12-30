@@ -25,6 +25,8 @@ SLATE = SKY
 INK = "#1c1530"
 TEXT = "#f4f2fb"
 MUTED = "#c3c4de"
+#: Quieter than TEXT, for quotes and sources: they can stand on the pink of the horizon.
+SOFT = "#e0dff0"
 #: What the user set, and the companion at rest: Luna's pink or Leo's blue. See ``accent``.
 CYAN = "#f7a8d8"
 _ACCENTS = {"luna": (CYAN, "#fcc9e6"), "leo": ("#8fdcf0", "#b9eaf7")}
@@ -48,6 +50,11 @@ def use_accent(companion: str) -> None:
 
 def accent() -> str:
     return _ACCENTS[_accent][0]
+
+
+def link_color() -> str:
+    """The lighter tone of the companion: it has to be read as text, also above the pink horizon."""
+    return _ACCENTS[_accent][1]
 
 
 @cache

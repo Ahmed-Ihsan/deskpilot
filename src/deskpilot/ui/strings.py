@@ -69,7 +69,10 @@ _WORDS: dict[str, tuple[str, str]] = {
         "⟪جاهزة|جاهز⟫. ⟨اسألي|اسأل⟩ عنها."),
     "documents_remove": ("Remove {name}", "إزالة {name}"),
     "documents_remove_tip": ("Remove from the list. The file stays.", "إزالة من القائمة، ويبقى الملف نفسه."),
-    "sources": ("Sources: {list}", "المصادر: {list}"),
+    "sources": ("Sources", "المصادر"),
+    "code_copy": ("Copy", "نسخ"),
+    "code_copied": ("Copied", "نُسخ"),
+    "code_plain": ("Code", "كود"),
     "source_page": ("{name}, page {n}", "{name}، صفحة {n}"),
     # warnings
     "alert_title": ("⟪Luna|Leo⟫ noticed something",

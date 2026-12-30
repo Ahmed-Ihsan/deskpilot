@@ -300,6 +300,7 @@ class Popup(QWidget):
         self.setAcceptDrops(True)
 
         self.conversation = ConversationView()
+        self.conversation.set_words(self._t("code_copy"), self._t("code_copied"), self._t("code_plain"))
         self.start = StartView(self._t)
         self.start.show_pack(self._pack, self._language)
         self.start.chosen.connect(self._start_with)
@@ -663,7 +664,7 @@ class Popup(QWidget):
             where = self._t("source_page", name=name, n=page) if page else f"\u2068{name}\u2069"
             # Without the mark, the Latin letter turns an Arabic entry around.
             names.append(f"{mark}[{label}] {where}")
-        self.conversation.add_line(self._t("sources", list="\u2069 | \u2068".join(names)), MUTED_COLOR)
+        self.conversation.add_sources(self._t("sources"), names)
         self._fit_height()
 
     def _ask_about_computer(self, on: bool) -> None:
@@ -1092,6 +1093,8 @@ class Popup(QWidget):
         match event:
             case StateChanged(state=state):
                 self._state = state
+                if state is AgentState.IDLE:
+                    self.conversation.close_assistant()  # also after a stop, with all that arrived
                 self._apply_state(state)
             case ChatCleared():
                 self.conversation.clear_all()
@@ -1159,7 +1162,7 @@ class Popup(QWidget):
                 self._fit_height()
             case AnswerDone(text=text):
                 if not self._chunks_seen and text:
-                    self.conversation.add_line(text)
+                    self.conversation.add_answer(text)
                 self._chunks_seen = False
                 self.conversation.close_assistant()
                 if not self._felt:  # Suhail already showed how he feels about it
