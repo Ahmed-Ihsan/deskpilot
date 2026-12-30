@@ -326,10 +326,11 @@ class OllamaGateway:
             raise ModelError(str(data["error"]))
         return _message_content(data), bool(data.get("done"))
 
-    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False) -> str:
-        """A short JSON reply that follows ``schema``."""
+    async def complete(self, messages: list[Message], schema: dict[str, Any], voice: bool = False,
+                       max_tokens: int = 300) -> str:
+        """A JSON reply that follows ``schema``. One longer than ``max_tokens`` is cut off and cannot be read."""
         body = self._chat_body(messages, temperature=0.0, stream=False, voice=voice, response_format=schema)
-        body["options"]["num_predict"] = 300
+        body["options"]["num_predict"] = max_tokens
         return _message_content(await self._post_json("/api/chat", body))
 
     # --- documents -------------------------------------------------------
