@@ -145,6 +145,13 @@ async def test_the_app_asks_first_and_then_sees_the_screen(desktop, system):
     assert await running == 0
 
 
+async def test_the_off_button_ends_the_app(desktop):
+    app, _, running = await desktop("darwin", Access())
+    app.popup.off_button.click()
+    async with asyncio.timeout(10):
+        assert await running == 0
+
+
 async def test_macos_needs_a_restart_after_the_switch_in_its_settings(desktop):
     app, _, running = await desktop("darwin", Access(gives=False))
     app.popup.permission.button.click()

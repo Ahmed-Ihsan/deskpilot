@@ -158,6 +158,8 @@ class Popup(QWidget):
     _event_received = Signal(object)
     #: the hide button; whoever shows the popup also hides it
     hide_requested = Signal()
+    #: the off button; the app ends, it does not only hide
+    quit_requested = Signal()
     #: the user allows a look at the screen
     screen_allowed = Signal()
 
@@ -317,13 +319,15 @@ class Popup(QWidget):
         self.memory_button.setMenu(self._build_memory_menu())
         self.new_chat_button = self._icon_button("new", "new_chat")
         self.hide_button = self._icon_button("hide", "hide")
+        self.off_button = self._icon_button("power", "quit")
         row = QHBoxLayout(self.header)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
         if self._overhang:
             row.addSpacing(Companion.SIZE.width() + 4)  # it stands here
         row.addWidget(self.status_label, 1)
-        for button in (self.documents_button, self.computer_button, self.memory_button, self.new_chat_button, self.hide_button):
+        for button in (self.documents_button, self.computer_button, self.memory_button, self.new_chat_button,
+                       self.hide_button, self.off_button):
             row.addWidget(button)
         layout.addWidget(self.header)
         self.activity = ActivityLine()
@@ -627,6 +631,7 @@ class Popup(QWidget):
         self.input.returnPressed.connect(self._submit_text)
         self.send_button.clicked.connect(self._submit_text)
         self.hide_button.clicked.connect(self.hide_requested)
+        self.off_button.clicked.connect(self.quit_requested)
         self.header.moved.connect(self._remember_place)
         self.header.reset.connect(self._reset_place)
         self.input.textEdited.connect(self._typing)
