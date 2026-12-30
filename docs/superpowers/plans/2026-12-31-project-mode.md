@@ -23,21 +23,21 @@ Read only; at most 12 steps; no symbolic links; secrets, `.git` and ignored file
 
 ### Task 1: The folder
 Files: `core/secret_files.py`, `core/project.py`, `platform/read_documents.py` (shares the secret rule), `tests/unit/test_project.py`
-- [ ] Tests, then `holds_secrets(name: str) -> bool`; `Project(folder)` with `files`, `overview()`, `folder_map()`,
+- [x] Tests, then `holds_secrets(name: str) -> bool`; `Project(folder)` with `files`, `overview()`, `folder_map()`,
   `list_files(path)`, `search(text, path)`, `read(path, start)`; each returns `Found(text, count, lines)`, where `lines` are the
   shown lines by path
-- [ ] Commit
+- [x] Commit
 
 ### Task 2: The loop
 Files: `core/project_agent.py`, `core/ports.py`, `models/gateway.py`, `tests/unit/test_project_agent.py`, `tests/contract/test_gateway.py`
-- [ ] Tests, then `ModelClient.chat_with_tools(messages, tools) -> Message` and
+- [x] Tests, then `ModelClient.chat_with_tools(messages, tools) -> Message` and
   `answer_about(project, question, history, model, tell) -> ProjectAnswer(text, checked, unchecked)`
-- [ ] Commit
+- [x] Commit
 
 ### Task 3: The mode
 Files: `events.py`, `core/orchestrator.py`, `ui/popup.py`, `ui/strings.py`, tests of both, `README.md`, `CHANGELOG.md`
-- [ ] Tests, then `OpenProjectIntent`, `ProjectOpened`, `ProjectStep`, `ProjectSources`, `project` on the text and audio intents
-- [ ] Commit
+- [x] Tests, then `OpenProjectIntent`, `ProjectOpened`, `ProjectStep`, `ProjectSources`, `project` on the text and audio intents
+- [x] Commit
 
 ### Task 4: Check
-- [ ] All tests, a real run with qwen3.5:9b, a picture of the window
+- [x] All tests, a real run with qwen3.5:9b, a picture of the window

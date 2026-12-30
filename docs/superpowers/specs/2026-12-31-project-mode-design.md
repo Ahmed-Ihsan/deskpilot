@@ -29,5 +29,11 @@ here, but holds 200 files and searches once per question, which is too little to
 it guessed one step and named `core/policy.py`, which it had not opened. Hence the check of sources by program, with one
 request to correct them.
 
+## What later trials changed
+- An answer from search matches alone made up how the code goes on, so it is sent back once to read, with 4 more steps.
+- Asked for a place after every fact, the model made up files. It now names places only for lines it was shown; places in files
+  that do not exist are taken out, and "(?)" follows those it did not read.
+- gemma4:e4b works too, but reads less and may slip into English.
+
 ## Not now
 Documents (PDF, Word) in the folder, search by meaning, edits, a review of a whole large project.

@@ -885,12 +885,13 @@ class Orchestrator:
         def tell(look: Look) -> None:
             self._publish(ProjectStep(look.kind, look.what, look.count, look.start))
 
-        answer = await answer_about(project, text, self._project_talk, self._model, tell)
+        answer = await answer_about(project, text, self._project_talk, self._model, tell, self.persona)
         self._publish(AnswerDone(show_places(answer.text)))
         if answer.checked or answer.unchecked:
             self._publish(ProjectSources(answer.checked, answer.unchecked))
         self._gain_feather()
-        self._project_talk = [*self._project_talk, (text, answer.text)][-_READINGS_KEPT:]
+        if self._project is project:  # another folder may have been opened meanwhile
+            self._project_talk = [*self._project_talk, (text, answer.text)][-_READINGS_KEPT:]
 
     # ---------------------------------------------------- this computer
 

@@ -90,6 +90,20 @@ async def test_stop_works_while_the_model_thinks(folder):
     assert [e.reason for e in h.of(TaskFinished)] == ["stopped"] and not h.of(AnswerDone)
 
 
+async def test_a_late_answer_does_not_enter_the_talk_about_another_folder(folder, tmp_path_factory):
+    other = tmp_path_factory.mktemp("other")
+    (other / "x.py").write_text("x")
+    h = make(model=Coder())
+    h.model.hold = asyncio.Event()
+    await h.orch.handle(TextIntent("Where is pay?", project=folder))
+    while not h.model.asked:
+        await asyncio.sleep(0.01)
+    await opened(h, str(other))
+    h.model.hold.set()
+    await h.orch.wait_idle()
+    assert h.of(AnswerDone) and h.orch._project_talk == []
+
+
 # ---------------------------------------------------------------- the window
 
 @pytest.fixture

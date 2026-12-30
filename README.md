@@ -73,6 +73,9 @@ agent?". The local model searches and reads in up to 12 steps, shown as it goes,
 the places it really read. Nothing leaves the computer and nothing is changed. Files that usually hold secrets, installed
 packages and what `.gitignore` leaves out are not read. PDF and Word files belong in "My documents".
 
+Tried with qwen3.5:9b and gemma4:e4b: 5 to 60 seconds a question on an 8 GB GPU. qwen3.5:9b reads more thoroughly. The smaller
+models have not been tried. The check of sources shows that a line was read, not that the model understood it.
+
 It is good at "where is" and "how does this work". It sees parts of a project, not all of it at once, so for a review
 of a whole large project Claude Code or OpenCode is the better choice.
 
