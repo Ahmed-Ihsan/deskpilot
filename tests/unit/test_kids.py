@@ -9,7 +9,7 @@ from deskpilot.core.grammar import speak
 from deskpilot.kids.course import CATEGORIES, LEVELS, Child, ChildStore, load_courses
 from deskpilot.kids.drawing import Film
 from deskpilot.kids.scenes import SCENES
-from deskpilot.kids.window import KidsWindow, picture
+from deskpilot.kids.window import KidsWindow, Speaker, picture
 
 COURSES = load_courses()
 SCRATCH, ARDUINO, CHEMISTRY, PRINTING = COURSES
@@ -133,6 +133,30 @@ def test_a_wrong_answer_is_no_failure_and_a_right_one_earns_one_feather(tmp_path
     assert store.load().done == ("middle/keys",) and shown.plan.stations[1].state == "now"
 
 
+def test_the_place_of_an_answer_does_not_give_it_away():
+    voice = Voice()
+    shown = window(Child(level="small"), voice=voice)
+    mission, places = shown.missions[0], set()
+    for _ in range(40):
+        shown.open(mission)
+        shown.ask_check()
+        texts = shown._shown_options()
+        assert sorted(texts) == sorted(button.text() for button in shown.options)
+        assert voice.said[-1].endswith(". ".join(texts))  # read in the order that is seen
+        places.add(texts.index(shown.options[mission.check.right].text()))
+    assert places == {0, 1, 2}
+
+
+def test_a_wrong_answer_speaks_of_no_program_where_there_is_none():
+    shown = window(Child(level="middle", done=finished("middle", SCRATCH, ARDUINO)))
+    shown.enter(CHEMISTRY)
+    mission = CHEMISTRY.levels["middle"][0]
+    ready(shown, mission)
+    shown.done.click()
+    shown.options[mission.check.right - 1].click()
+    assert shown._rung.text() == "قريب!" and "البرنامج" not in shown._talk.text()
+
+
 def test_only_the_youngest_hear_everything_without_asking():
     for level, spoken in (("small", 3), ("big", 0)):
         voice = Voice()
@@ -211,6 +235,12 @@ def test_damaged_progress_starts_again(tmp_path):
     for damaged in ("nonsense", "[]", '{"level": "huge", "done": 3}'):
         path.write_text(damaged)
         assert ChildStore(path).load() == Child()
+
+
+def test_the_voice_of_the_computer_loads(caplog):
+    caplog.set_level("INFO")
+    Speaker()  # it may have no Arabic, but with conda's Python it could not even be loaded
+    assert "no voice" not in caplog.text
 
 
 def test_all_films_blocks_and_the_emblem_are_drawn():

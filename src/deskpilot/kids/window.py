@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import random
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -39,6 +40,7 @@ from deskpilot.kids.drawing import (
     grid,
     paint_scene,
 )
+from deskpilot.platform.conda import load_kerberos
 from deskpilot.ui.theme import DISPLAY_FAMILY, FONT_FAMILIES, load_fonts, use_accent
 from deskpilot.ui.widgets import Act, Companion
 
@@ -106,6 +108,7 @@ class Speaker:
 
     def __init__(self) -> None:
         self._engine = None
+        load_kerberos()
         try:
             from PySide6.QtCore import QLocale
             from PySide6.QtTextToSpeech import QTextToSpeech
@@ -720,7 +723,7 @@ class KidsWindow(QWidget):
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
             words.addWidget(label)
-        self.options: list[QPushButton] = []
+        self.options: list[QPushButton] = []  # as in the mission; shown in another order
         self._option_box = QVBoxLayout()
         self._option_box.setSpacing(8)
         words.addLayout(self._option_box)
@@ -824,7 +827,11 @@ class KidsWindow(QWidget):
 
     def _read_aloud(self) -> None:
         care = self.care.text() if self._go_on == self._start_mission else ""
-        self.speaker.say(". ".join(filter(None, [self._talk.text(), care, *(b.text() for b in self.options)])))
+        self.speaker.say(". ".join(filter(None, [self._talk.text(), care, *self._shown_options()])))
+
+    def _shown_options(self) -> list[str]:
+        """The answers from top to bottom."""
+        return [self._option_box.itemAt(i).widget().text() for i in range(self._option_box.count())]
 
     def _show_hint(self, hint: Hint | None) -> None:
         long = hint is not None and hint.code.count("\n") > 12  # a program needs the whole column
@@ -884,10 +891,9 @@ class KidsWindow(QWidget):
         self.help.hide()
         self.done.hide()
         self.care.hide()
-        for i, words in enumerate(check.options):
-            button = self._button(self.say(words), "", lambda chosen=i: self.answer(chosen))
+        self.options = [self._button(self.say(words), "", lambda chosen=i: self.answer(chosen)) for i, words in enumerate(check.options)]
+        for button in random.sample(self.options, len(self.options)):  # the place says nothing about the answer
             self._option_box.addWidget(button)
-            self.options.append(button)
         self.owl.play(Act.TILT)
         if self.level == "small":
             self._read_aloud()
@@ -897,7 +903,7 @@ class KidsWindow(QWidget):
         check = self.mission.check
         if chosen != check.right:
             self.options[chosen].setEnabled(False)
-            self._tell("قريب!", "⟨شغّلي|شغّل⟩ البرنامج مرة أخرى و⟨انظري|انظر⟩ جيداً. " + check.question)
+            self._tell("قريب!", "⟨فكّري|فكّر⟩ مرة أخرى، و⟨انظري|انظر⟩ إلى النتيجة جيداً. " + check.question)
             self.owl.play(Act.LOVE)
             return
         new = not self.child.finished(self.level, self.mission)
