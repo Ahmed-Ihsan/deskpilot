@@ -1,21 +1,39 @@
 """Read-only conversation view.
 
 All text is inserted with ``QTextCursor.insertText`` (never ``insertHtml``), so model and
-user text is never interpreted as markup. Each message is its own block whose layout
-direction follows its first strong character, so Arabic and English lines both read
-correctly.
+user text is never interpreted as markup. Each line is a block of its own whose layout
+direction follows its words, so Arabic and English lines both read correctly.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QTextBlockFormat, QTextCharFormat, QTextCursor
+import re
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+
+from PySide6.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QTextBlock, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
-from deskpilot.ui.theme import AMBER, CYAN, GREEN, MUTED, RED, TEXT, accent
+from deskpilot.ui.theme import AMBER, CYAN, FONT_FAMILIES, GREEN, MUTED, RED, SOFT, TEXT, accent, icon
 
-from .bidi import text_direction
-from .richtext import CODE, PLAIN, insert_markdown
+from .markdown import reads_rtl
+from .richtext import (
+    CODE,
+    CODE_HEADER,
+    CODE_LANGUAGE,
+    CODE_PADDING,
+    CODE_SOURCE,
+    INLINE_CODE,
+    PLAIN,
+    QUESTION,
+    QUOTE,
+    RULE,
+    SOURCES,
+    characters,
+    insert_markdown,
+    paragraph,
+)
 from .start_view import StartView
 
 USER_COLOR = CYAN
@@ -24,10 +42,14 @@ OK_COLOR = GREEN
 WARN_COLOR = AMBER
 ERROR_COLOR = RED
 MUTED_COLOR = MUTED
-_LINE_HEIGHT = 112  # percent; Arabic marks need the room
-#: ``userState`` of a block that holds a question; ``richtext`` marks code the same way.
-_QUESTION = 2
 _CODE_PANEL = QColor(13, 14, 40, 215)
+_INLINE_PANEL = QColor(13, 14, 40, 120)
+_LINE = QColor(255, 255, 255, 60)
+_QUESTION_WIDTH = 0.86  # of the window, so that a long question still looks like one
+_ANSWER_TOP, _QUESTION_TOP = 8, 24
+_COPIED_MS = 1600
+_NEAR_THE_END = 24
+_ISOLATES = re.compile("[\u2066-\u2069\u2060]")
 
 
 class ConversationView(QTextBrowser):
@@ -38,18 +60,31 @@ class ConversationView(QTextBrowser):
         super().__init__(parent)
         self.setReadOnly(True)
         self.setOpenLinks(False)
+        self.setOpenExternalLinks(False)
+        self.anchorClicked.connect(_open_address)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # everything wraps
         self.horizontalScrollBar().rangeChanged.connect(self._stay_in_place)
         self.document().setDocumentMargin(8)  # room for the bubble of the first question
-        self.setOpenExternalLinks(False)
         self._has_content = False
         self._assistant_open = False
         self._answer = ""
         self._answer_start = 0
-        self._question_start = 0
+        self._answer_top = 0
         self._start: StartView | None = None
         self._bubble = QColor(accent())
         self._bubble.setAlpha(46)
+        self._words = {"copy": "Copy", "copied": "Copied", "code": "Code"}
+        self._copied: str | None = None  # the code that was just copied
+        self._pressed: str | None = None
+        self._icons = {"copy": icon("copy", MUTED, 15), "check": icon("check", GREEN, 15)}
+        #: Stay at the end while an answer arrives, until the user scrolls away from it.
+        self._following = True
+        self._changing = False
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
+
+    def set_words(self, copy: str, copied: str, code: str) -> None:
+        """What stands above a piece of code."""
+        self._words = {"copy": copy, "copied": copied, "code": code}
 
     def set_start(self, start: StartView) -> None:
         """What to show while nothing was said yet."""
@@ -59,7 +94,8 @@ class ConversationView(QTextBrowser):
         start.show()
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
-        super().resizeEvent(event)
+        with self._keeping_place():
+            super().resizeEvent(event)
         if self._start is not None:
             self._start.setGeometry(self.viewport().geometry())
 
@@ -71,75 +107,261 @@ class ConversationView(QTextBrowser):
         """The height the window gives it, instead of Qt's fixed 192 pixels."""
         return QSize(super().sizeHint().width(), self.minimumHeight())
 
+    # ------------------------------------------------------------ drawing
+
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
-        """Panels behind questions and code; the document's own backgrounds have no round corners."""
+        """What the document cannot draw itself: round panels, the bar of a quote, thin rules."""
         painter = QPainter(self.viewport())
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.translate(0, -self.verticalScrollBar().value())
-        for area, color in self._panels():
-            painter.setBrush(color)
-            painter.drawRoundedRect(area, 11, 11)
+        top = self.verticalScrollBar().value()
+        painter.translate(0, -top)
+        shown = QRectF(0, top, self.viewport().width(), self.viewport().height())
+        shapes = [(area, color, 11) for area, color in self._panels()] + self._marks()
+        for area, color, radius in shapes:
+            if area.intersects(shown):
+                painter.setBrush(color)
+                painter.drawRoundedRect(area, radius, radius)
+        for area, block in self._code_panels():
+            if area.intersects(shown):
+                self._paint_code_header(painter, area, block)
         painter.end()
         super().paintEvent(event)
 
-    def _panels(self) -> list[tuple[QRectF, QColor]]:
-        found: list[tuple[QRectF, QColor]] = []
-        block, before = self.document().begin(), PLAIN
+    def _paint_code_header(self, painter: QPainter, area: QRectF, block: QTextBlock) -> None:
+        source = block.blockFormat().property(CODE_SOURCE)
+        done = source == self._copied
+        button = self._copy_button(area)
+        middle = Qt.AlignmentFlag.AlignVCenter
+        font = QFont(FONT_FAMILIES)
+        font.setPixelSize(12)
+        painter.save()
+        painter.setFont(font)
+        painter.fillRect(QRectF(area.left(), area.top() + CODE_HEADER - 1, area.width(), 1), QColor(255, 255, 255, 26))
+        if source == self._pressed:
+            painter.setBrush(QColor(255, 255, 255, 30))
+            painter.drawRoundedRect(button.adjusted(0, 3, 0, -4), 6, 6)
+        painter.setPen(QColor(MUTED))
+        painter.drawText(area.adjusted(12, 0, 0, CODE_HEADER - 1 - area.height()), Qt.AlignmentFlag.AlignLeft | middle,
+                         block.blockFormat().property(CODE_LANGUAGE) or self._words["code"])
+        painter.setPen(QColor(GREEN if done else MUTED))
+        painter.drawText(button.adjusted(0, 0, -29, -1), Qt.AlignmentFlag.AlignRight | middle,
+                         self._words["copied" if done else "copy"])
+        pixmap = self._icons["check" if done else "copy"].pixmap(QSize(15, 15), self.devicePixelRatioF())
+        painter.drawPixmap(QPointF(button.right() - 23, button.center().y() - 8), pixmap)
+        painter.restore()
+
+    @staticmethod
+    def _copy_button(panel: QRectF) -> QRectF:
+        return QRectF(panel.right() - 94, panel.top(), 90, CODE_HEADER)
+
+    def _blocks(self) -> Iterator[QTextBlock]:
+        block = self.document().begin()
         while block.isValid():
-            state = block.userState()
-            if state in (_QUESTION, CODE):
-                lines = block.layout().boundingRect().translated(block.layout().position())
-                if state == CODE:
-                    area = QRectF(2, lines.top() - 6, self.viewport().width() - 4, lines.height() + 12)
-                    if before == CODE:  # one panel for all lines
-                        area = found.pop()[0].united(area)
-                    found.append((area, _CODE_PANEL))
-                else:
-                    shown = [block.layout().lineAt(i).naturalTextRect() for i in range(block.layout().lineCount())]
-                    text = shown[0]
-                    for line in shown[1:]:
-                        text = text.united(line)
-                    text.translate(block.layout().position())
-                    found.append((text.adjusted(-12, -6, 12, 7), self._bubble))
-            before, block = state, block.next()
+            yield block
+            block = block.next()
+
+    def _area(self, block: QTextBlock) -> QRectF:
+        """Where the lines of ``block`` are, also inside a table."""
+        return self.document().documentLayout().blockBoundingRect(block)
+
+    def _lines(self, block: QTextBlock) -> QRectF:
+        """What the words of ``block`` really cover."""
+        layout = block.layout()
+        covered = QRectF()
+        for number in range(layout.lineCount()):
+            covered = covered.united(layout.lineAt(number).naturalTextRect())
+        return covered.translated(self._area(block).topLeft())
+
+    def _panels(self) -> list[tuple[QRectF, QColor]]:
+        """The bubbles of the questions and the panels of code."""
+        found = [(self._lines(block).adjusted(-12, -6, 12, 7), self._bubble)
+                 for block in self._blocks() if block.userState() == QUESTION]
+        return found + [(area, _CODE_PANEL) for area, _ in self._code_panels()]
+
+    def _code_panels(self) -> list[tuple[QRectF, QTextBlock]]:
+        """One panel for all lines of a piece of code, with the first of them."""
+        found: list[tuple[QRectF, QTextBlock]] = []
+        for block in self._blocks():
+            if block.userState() != CODE:
+                continue
+            lines = self._area(block)
+            area = QRectF(2, lines.top(), self.viewport().width() - 4, lines.height() + CODE_PADDING)
+            if block.blockFormat().hasProperty(CODE_SOURCE):
+                found.append((area.adjusted(0, -CODE_HEADER - 6, 0, 0), block))
+            elif found:
+                found[-1] = (found[-1][0].united(area), found[-1][1])
         return found
+
+    def _marks(self) -> list[tuple[QRectF, QColor, float]]:
+        """The bars of quotes, the rules, and the ground of code inside sentences."""
+        found: list[tuple[QRectF, QColor, float]] = []
+        width, before, bar = self.viewport().width(), PLAIN, QColor(accent())
+        quote_bar = QRectF()
+        for block in self._blocks():
+            state, area = block.userState(), self._area(block)
+            if state == QUOTE:
+                rtl = block.blockFormat().layoutDirection() == Qt.LayoutDirection.RightToLeft
+                line = QRectF(width - 11 if rtl else 8, area.top() + 2, 3, area.height() - 2)
+                if before == QUOTE and quote_bar.left() == line.left():
+                    found.remove((quote_bar, bar, 1.5))
+                    line = quote_bar.united(line)
+                quote_bar = line
+                found.append((line, bar, 1.5))
+            elif state in (RULE, SOURCES):
+                # The line of a rule is flat, and Qt puts the top of its letters above it.
+                y = area.top() - block.layout().lineAt(0).y() if state == RULE else area.top() - 9
+                found.append((QRectF(8, y, width - 16, 1), _LINE, 0))
+            found += [(ground, _INLINE_PANEL, 5) for ground in self._inline_code(block, area)]
+            before = state
+        return found
+
+    @staticmethod
+    def _inline_code(block: QTextBlock, area: QRectF) -> Iterator[QRectF]:
+        pieces = block.begin()
+        while not pieces.atEnd():
+            piece = pieces.fragment()
+            pieces += 1
+            if not piece.charFormat().hasProperty(INLINE_CODE):
+                continue
+            begin = piece.position() - block.position()
+            follows = block.text()[begin + piece.length():].lstrip("\u2069")[:1]
+            edge = 3 if not follows.strip() else 1  # a full stop stands close to the letters
+            for number in range(block.layout().lineCount()):
+                line = block.layout().lineAt(number)
+                low = max(begin, line.textStart())
+                high = min(begin + piece.length(), line.textStart() + line.textLength())
+                if low >= high:
+                    continue
+                covered = QRectF()
+                for run in line.glyphRuns(low, high - low):
+                    covered = covered.united(run.boundingRect())
+                if not covered.isEmpty():
+                    middle = line.y() + line.ascent() - 4.5
+                    yield QRectF(covered.left() - edge, middle - 9.5, covered.width() + 2 * edge, 20).translated(area.topLeft())
+
+    # ------------------------------------------------------------ the mouse
+
+    def _code_at(self, point: QPointF) -> str | None:
+        """The code whose copy button is at ``point`` of the viewport."""
+        point = point + QPointF(0, self.verticalScrollBar().value())
+        for area, block in self._code_panels():
+            if self._copy_button(area).contains(point):
+                return block.blockFormat().property(CODE_SOURCE)
+        return None
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._pressed = self._code_at(event.position()) if event.button() == Qt.MouseButton.LeftButton else None
+        if self._pressed is None:
+            super().mousePressEvent(event)
+        self.viewport().update()
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt override
+        pressed, self._pressed = self._pressed, None
+        if pressed is None:
+            super().mouseReleaseEvent(event)
+        elif self._code_at(event.position()) == pressed:
+            QGuiApplication.clipboard().setText(pressed)
+            self._copied = pressed
+            QTimer.singleShot(_COPIED_MS, self, self._forget_copied)
+        self.viewport().update()
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if self._pressed is None:
+            super().mouseMoveEvent(event)
+        if self._code_at(event.position()) is not None:
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+        elif not self.anchorAt(event.position().toPoint()):
+            self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
+
+    def _forget_copied(self) -> None:
+        self._copied = None
+        self.viewport().update()
+
+    def createMimeDataFromSelection(self) -> QMimeData:  # noqa: N802 - Qt override
+        """Without the invisible marks around code, which break a command that is pasted."""
+        data = super().createMimeDataFromSelection()
+        text = data.text()
+        if not any("\u0590" <= sign <= "\u08ff" for sign in text):
+            data.setText(_ISOLATES.sub("", text))
+        return data
 
     # ------------------------------------------------------------ messages
 
     def add_line(self, text: str, color: str = ASSISTANT_COLOR) -> None:
         """Append a complete message as a new paragraph."""
-        self._assistant_open = False
-        cursor = self._begin_block(text)
-        self._question_start = cursor.position()
-        cursor.insertText(text, self._char_format(color))
-        if color == USER_COLOR:
-            self._mark_question(cursor)
-        self._scroll_to_end()
+        self.close_assistant()
+        question, rtl = color == USER_COLOR, reads_rtl(text)
+        if color in (USER_COLOR, ERROR_COLOR):
+            self._following = True
+        shape = paragraph(rtl, bottom=6)
+        if question:
+            free = round(self.viewport().width() * (1 - _QUESTION_WIDTH))
+            shape.setTopMargin(_QUESTION_TOP if self._has_content else 6)
+            shape.setBottomMargin(16)
+            shape.setLeftMargin(free if rtl else 12)  # Qt does not mirror margins
+            shape.setRightMargin(12 if rtl else free)
+        with self._keeping_place():
+            cursor = self._begin_block()
+            cursor.setBlockFormat(shape)
+            block = cursor.block()
+            cursor.insertText(text, characters(TEXT if question else color))
+            while block.isValid():
+                block.setUserState(QUESTION if question else PLAIN)
+                block = block.next()
+
+    def add_answer(self, text: str) -> None:
+        """Append an answer that arrived in one piece."""
+        self.close_assistant()
+        self.append_assistant(text)
+        self.close_assistant()
+
+    def add_sources(self, title: str, sources: Sequence[str]) -> None:
+        """Where the answer above comes from, one source to a line."""
+        self.close_assistant()
+        with self._keeping_place():
+            for number, text in enumerate([title, *sources]):
+                cursor = self._begin_block()
+                cursor.setBlockFormat(paragraph(reads_rtl(text), 0 if number else 20, 2))
+                cursor.block().setUserState(PLAIN if number else SOURCES)
+                style = characters(SOFT if number else TEXT, 13)
+                if not number:
+                    style.setFontWeight(QFont.Weight.DemiBold)
+                cursor.insertText(text, style)
 
     def append_assistant(self, chunk: str) -> None:
         """Append to the open assistant message, starting one if needed."""
         if not self._assistant_open:
-            self._assistant_open = True
             self._answer = ""
-            self._answer_start = self._begin_block(chunk).position()
+            self._answer_top = _ANSWER_TOP if self._has_content else 0
+            with self._keeping_place():
+                self._answer_start = self._begin_block().position()
+            self._assistant_open = True
         self._answer += chunk
-        # Formatting depends on what follows ("**" opens and closes), so the answer is redone.
-        cursor = self.textCursor()
-        cursor.setPosition(self._answer_start)
-        cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
-        cursor.removeSelectedText()
-        insert_markdown(cursor, self._answer, self._block_format(self._answer))
-        self._scroll_to_end()
+        self._write_answer(finished=False)
 
     def close_assistant(self) -> None:
-        self._assistant_open = False
+        if self._assistant_open:
+            self._assistant_open = False
+            self._write_answer(finished=True)  # with what was held back
+
+    def _write_answer(self, finished: bool) -> None:
+        # Formatting depends on what follows ("**" opens and closes), so the answer is redone.
+        with self._keeping_place():
+            cursor = self.textCursor()
+            cursor.setPosition(self._answer_start)
+            cursor.beginEditBlock()
+            cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+            insert_markdown(cursor, self._answer, self._answer_top, finished)
+            cursor.endEditBlock()
 
     def clear_all(self) -> None:
+        self._assistant_open = False
         self.clear()
         self._has_content = False
+        self._following = True
         self.filled.emit(False)
-        self._assistant_open = False
         if self._start is not None:
             self._start.show()
 
@@ -149,54 +371,34 @@ class ConversationView(QTextBrowser):
 
     # ------------------------------------------------------------ internals
 
-    def _end_cursor(self) -> QTextCursor:
+    def _begin_block(self) -> QTextCursor:
+        """A cursor in a new, empty block at the end."""
         cursor = self.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
-        return cursor
-
-    def _begin_block(self, text: str) -> QTextCursor:
-        cursor = self._end_cursor()
-        block = self._block_format(text)
         if self._has_content:
-            cursor.insertBlock(block)
+            cursor.insertBlock(paragraph(False), characters())
         else:
-            cursor.setBlockFormat(block)
             self._has_content = True
             self.filled.emit(True)
             if self._start is not None:
                 self._start.hide()
+        cursor.block().setUserState(PLAIN)
         return cursor
 
-    def _mark_question(self, cursor: QTextCursor) -> None:
-        """Room for the bubble that ``paintEvent`` draws around every line of the question."""
-        cursor.setPosition(self._question_start)
-        while True:
-            block = cursor.blockFormat()
-            block.setLeftMargin(12)
-            block.setRightMargin(12)
-            block.setTopMargin(10)
-            block.setBottomMargin(16)
-            cursor.setBlockFormat(block)
-            cursor.block().setUserState(_QUESTION)
-            if not cursor.movePosition(QTextCursor.MoveOperation.NextBlock):
-                return
+    @contextmanager
+    def _keeping_place(self) -> Iterator[None]:
+        """While the text changes: stay at the end, or where the user is reading."""
+        bar = self.verticalScrollBar()
+        place, before, self._changing = bar.value(), self._changing, True
+        try:
+            yield
+        finally:
+            bar.setValue(bar.maximum() if self._following else place)
+            self._changing = before
 
-    @staticmethod
-    def _block_format(text: str) -> QTextBlockFormat:
-        block = QTextBlockFormat()
-        block.setLayoutDirection(text_direction(text))
-        block.setBottomMargin(6)
-        block.setLineHeight(_LINE_HEIGHT, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
-        return block
-
-    @staticmethod
-    def _char_format(color: str) -> QTextCharFormat:
-        fmt = QTextCharFormat()
-        fmt.setForeground(QColor(color))
-        if color == USER_COLOR:
-            fmt.setForeground(QColor(TEXT))
-            fmt.setFontWeight(QFont.Weight.DemiBold)  # a question heads its answer
-        return fmt
+    def _scrolled(self, value: int) -> None:
+        if not self._changing:
+            self._following = value >= self.verticalScrollBar().maximum() - _NEAR_THE_END
 
     def _stay_in_place(self, _low: int, high: int) -> None:
         """Never scroll sideways, not even invisibly.
@@ -207,6 +409,7 @@ class ConversationView(QTextBrowser):
         if high:
             self.horizontalScrollBar().setRange(0, 0)
 
-    def _scroll_to_end(self) -> None:
-        bar = self.verticalScrollBar()
-        bar.setValue(bar.maximum())
+
+def _open_address(address: QUrl) -> None:
+    if address.scheme() in ("http", "https"):
+        QDesktopServices.openUrl(address)

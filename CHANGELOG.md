@@ -8,6 +8,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Answers are easier to read: headings in two sizes, tables that follow the direction of their language, quotes with a bar,
+  lists whose marks have a column of their own, code with its language and a copy button, and one line for each source.
+  Web links open in the browser and show their real address first. While an answer arrives, unfinished marks stay hidden,
+  and the chat no longer jumps to the end when you have scrolled up.
 - An eye in the window's header turns the look at the screen off and on. While it is off, no picture is taken, no window
   text is read, desktop control is hidden, and GNOME no longer shows the screen as shared. The choice is kept.
 - `deskpilot kids`: a window for children of the Little Engineer courses. They choose Luna or Leo, how to be addressed and
