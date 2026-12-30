@@ -117,12 +117,20 @@ class MemoryConfig:
 
 
 @dataclass
+class PhoneConfig:
+    """Linked phones ask over the local network. The switch for it is in the window, not here."""
+
+    port: int = 47800
+
+
+@dataclass
 class Config:
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     documents: DocumentsConfig = field(default_factory=DocumentsConfig)
     computer: ComputerConfig = field(default_factory=ComputerConfig)
     agents: AgentsConfig = field(default_factory=AgentsConfig)
+    phone: PhoneConfig = field(default_factory=PhoneConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
     agent: AgentConfig = field(default_factory=AgentConfig)
@@ -136,6 +144,7 @@ SECTION_TYPES: dict[str, type[Any]] = {
     "voice": VoiceConfig,
     "documents": DocumentsConfig,
     "memory": MemoryConfig,
+    "phone": PhoneConfig,
     "model": ModelConfig,
     "capture": CaptureConfig,
     "agent": AgentConfig,
@@ -234,6 +243,8 @@ def load_config(path: Path | None = None) -> Config:
     }
     config = Config(**sections)
     _check_loopback_host(config.model.host)
+    if not 1024 <= config.phone.port <= 65535:
+        raise ConfigError(f"[phone].port must be from 1024 to 65535, got {config.phone.port}")
     return config
 
 

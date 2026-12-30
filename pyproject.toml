@@ -17,6 +17,9 @@ dependencies = [
     "numpy>=1.26",
     "sounddevice>=0.4",
     "psutil>=6; sys_platform != 'linux'",
+    "h11>=0.14",
+    "cryptography>=42",
+    "segno>=1.6",
 ]
 
 [project.optional-dependencies]
