@@ -76,6 +76,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- Recordings can be read when DeskPilot runs with conda's Python on Linux; before, every one of them failed to open.
 - Errors in the window are sentences for people, in its language, and are told once. Technical details go to the log.
 - Damaged Office files are reported and no longer stop the files after them.
 - Files such as `id_card.pdf` can be added; only private SSH keys are refused.
