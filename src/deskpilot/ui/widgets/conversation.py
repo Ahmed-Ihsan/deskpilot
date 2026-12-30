@@ -39,6 +39,7 @@ class ConversationView(QTextBrowser):
         self.setReadOnly(True)
         self.setOpenLinks(False)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # everything wraps
+        self.horizontalScrollBar().rangeChanged.connect(self._stay_in_place)
         self.document().setDocumentMargin(8)  # room for the bubble of the first question
         self.setOpenExternalLinks(False)
         self._has_content = False
@@ -196,6 +197,15 @@ class ConversationView(QTextBrowser):
             fmt.setForeground(QColor(TEXT))
             fmt.setFontWeight(QFont.Weight.DemiBold)  # a question heads its answer
         return fmt
+
+    def _stay_in_place(self, _low: int, high: int) -> None:
+        """Never scroll sideways, not even invisibly.
+
+        Qt counts the indent of a right-to-left list twice, takes the text for wider than the window
+        and moves all of it, away from the panels behind it.
+        """
+        if high:
+            self.horizontalScrollBar().setRange(0, 0)
 
     def _scroll_to_end(self) -> None:
         bar = self.verticalScrollBar()

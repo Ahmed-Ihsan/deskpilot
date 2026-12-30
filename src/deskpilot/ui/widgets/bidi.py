@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from PySide6.QtCore import Qt
+
+
+#: Isolated pieces, such as formulas, say nothing about the line around them.
+_ISOLATED = re.compile("[\u2066-\u2068][^\u2069]*\u2069")
 
 
 def is_rtl_text(text: str) -> bool:
@@ -13,7 +18,7 @@ def is_rtl_text(text: str) -> bool:
     Leading digits, punctuation, emoji and whitespace are skipped so that a line like
     "🎤 ماذا يعني" is still treated as RTL.
     """
-    for ch in text:
+    for ch in _ISOLATED.sub("", text):
         kind = unicodedata.bidirectional(ch)
         if kind in ("R", "AL"):
             return True
