@@ -615,6 +615,7 @@ class KidsWindow(QWidget):
 
     def _choose(self, **choice: str) -> None:
         self.child = replace(self.child, **choice)  # type: ignore[arg-type]
+        self._save()
         self._build("start")
         self.owls[self.child.companion].play(Act.WAVE if "companion" in choice else Act.HOP)
 
@@ -935,15 +936,23 @@ class KidsWindow(QWidget):
         return super().event(event)
 
 
+def child_store() -> ChildStore:
+    """Where the choices of the child are kept. The first time they are those made in DeskPilot itself."""
+    from deskpilot.config import state_dir
+    from deskpilot.profile import ProfileStore
+
+    known = ProfileStore(state_dir() / "profile.json").load()
+    return ChildStore(state_dir() / "little-engineer.json", Child(known.companion, known.address))
+
+
 def run_kids() -> int:
     """``deskpilot kids``: only the missions; no model, screen or microphone is used."""
     from PySide6.QtWidgets import QApplication
 
-    from deskpilot.config import state_dir
     from deskpilot.kids.course import load_courses
 
     app = QApplication.instance() or QApplication([])
-    store = ChildStore(state_dir() / "little-engineer.json")
+    store = child_store()
     window = KidsWindow(store.load(), load_courses(), store)
     window.show()
     return app.exec()

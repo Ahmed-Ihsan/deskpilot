@@ -81,6 +81,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The default model is `qwen3.5:9b` (was `gemma4:e4b`).
 
 ### Fixed
+- `deskpilot kids` begins with the companion and form of address chosen in DeskPilot, and keeps every choice at once; closing
+  the window before beginning lost them.
 - `deskpilot kids`: the answers of the last question come in a different order each time (the right one was nearly always
   first), a wrong answer no longer speaks of a program where there is none, and reading aloud works with conda's Python.
 - Closing the setup early keeps the companion, form of address, language and specialty chosen so far; they were lost.

@@ -88,6 +88,28 @@ def test_a_child_chooses_helper_form_and_age_and_begins(tmp_path):
     assert set(json.loads((tmp_path / "child.json").read_text())) == {"companion", "address", "level", "done"}  # no age, no name
 
 
+def test_every_choice_is_kept_at_once(tmp_path):
+    store = ChildStore(tmp_path / "child.json")
+    store.save(Child("luna", "m", "middle", ("middle/keys",)))
+    shown = window(store.load(), store)
+    shown.change.click()
+    shown.companions["leo"].click()
+    shown.close()  # without "let's begin"
+    assert store.load() == Child("leo", "m", "middle", ("middle/keys",))
+
+
+def test_the_first_time_begins_with_the_companion_of_deskpilot(tmp_path, monkeypatch):
+    from deskpilot.kids.window import child_store
+    from deskpilot.profile import Profile, ProfileStore
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    assert child_store().load() == Child()
+    ProfileStore(tmp_path / "deskpilot" / "profile.json").save(Profile(companion="leo", address="m"))
+    assert child_store().load() == Child("leo", "m")
+    child_store().save(Child("luna", "f", "small"))  # the child's own choice counts from then on
+    assert child_store().load() == Child("luna", "f", "small")
+
+
 def test_words_are_larger_for_the_youngest():
     sizes = [int(re.search(r"QLabel#talk \{ font-size: (\d+)", window(Child(level=level)).styleSheet())[1]) for level in LEVELS]
     assert sizes == sorted(sizes, reverse=True) and len(set(sizes)) == 3
