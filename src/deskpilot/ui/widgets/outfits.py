@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 
 #: Outfits that take the place of the goggles.
-HATS = frozenset({"graduate", "headset", "beret", "chef", "helmet"})
+HATS = frozenset({"graduate", "headset", "beret", "chef", "helmet", "engineer"})
 
 _CAP, _CAP_LIGHT = QColor("#2b2f63"), QColor("#454b8f")
 _GOLD, _GOLD_DARK = QColor("#f6c263"), QColor("#d99a35")
@@ -15,7 +17,7 @@ _GOLD, _GOLD_DARK = QColor("#f6c263"), QColor("#d99a35")
 def draw_hat(p: QPainter, outfit: str) -> None:
     p.save()
     p.setPen(Qt.PenStyle.NoPen)
-    {"graduate": _graduate, "headset": _headset, "beret": _beret, "chef": _chef, "helmet": _helmet}[outfit](p)
+    {"graduate": _graduate, "headset": _headset, "beret": _beret, "chef": _chef, "helmet": _helmet, "engineer": _engineer}[outfit](p)
     p.restore()
 
 
@@ -118,17 +120,36 @@ def _chef(p: QPainter) -> None:
     p.drawPath(_curve((35, 25), (50, 21), (65, 25)))
 
 
+def _engineer(p: QPainter) -> None:
+    """The helmet of the Engineer Scientific Club: white, with its blue and a gear."""
+    _shell(p, QColor("#ffffff"), QColor("#cfdaf2"), QColor("#1a3b9d"), QColor("#b4c4ea"))
+    teeth = QPainterPath()
+    for i in range(16):
+        far = 5.0 if i % 4 in (0, 1) else 3.7
+        angle = math.pi * i / 8
+        point = QPointF(50 + far * math.cos(angle), 15 + far * math.sin(angle))
+        teeth.lineTo(point) if i else teeth.moveTo(point)
+    teeth.closeSubpath()
+    p.fillPath(teeth, QColor("#1a3b9d"))
+    p.setBrush(QColor("#ffffff"))
+    p.drawEllipse(QPointF(50, 15), 1.7, 1.7)
+
+
 def _helmet(p: QPainter) -> None:
+    _shell(p, QColor("#ffd77a"), _GOLD_DARK, _GOLD, _GOLD_DARK)
+
+
+def _shell(p: QPainter, bright: QColor, dark: QColor, brim: QColor, ridge: QColor) -> None:
     shell = QPainterPath(QPointF(28, 28))
     shell.cubicTo(28, 3, 72, 3, 72, 28)
     shell.quadTo(50, 21, 28, 28)
     light = QLinearGradient(28, 6, 72, 28)
-    light.setColorAt(0, QColor("#ffd77a"))
-    light.setColorAt(1, _GOLD_DARK)
+    light.setColorAt(0, bright)
+    light.setColorAt(1, dark)
     p.fillPath(shell, light)
-    p.strokePath(_curve((25, 29), (50, 20.5), (75, 29)), QPen(_GOLD, 4.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-    p.strokePath(_curve((44, 9), (42, 15), (42, 21)), QPen(_GOLD_DARK, 1.6))
-    p.strokePath(_curve((56, 9), (58, 15), (58, 21)), QPen(_GOLD_DARK, 1.6))
+    p.strokePath(_curve((25, 29), (50, 20.5), (75, 29)), QPen(brim, 4.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    p.strokePath(_curve((44, 9), (42, 15), (42, 21)), QPen(ridge, 1.6))
+    p.strokePath(_curve((56, 9), (58, 15), (58, 21)), QPen(ridge, 1.6))
 
 
 def _tie(p: QPainter) -> None:

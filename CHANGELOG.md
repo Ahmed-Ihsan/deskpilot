@@ -8,6 +8,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `deskpilot kids`: a window for children of the Little Engineer courses. They choose Luna or Leo, how to be addressed and
+  one of three age groups, then follow Scratch missions on a blueprint. Help comes in steps and never gives the whole
+  solution. It needs no model, account or internet and keeps only the choices and finished missions. The missions are
+  drafts until a teacher has reviewed them.
 - For everyone, not only for people who write software: the first start asks who keeps you company, how to address you and
   what to specialise in, looks at the memory and disk, and downloads the engine (Ollama) and fitting models with one
   button. The engine comes from Ollama's own releases and must match its published SHA-256.

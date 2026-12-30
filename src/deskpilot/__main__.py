@@ -1,6 +1,7 @@
 """DeskPilot command line.
 
     deskpilot [run]                 start the popup app (default)
+    deskpilot kids                  the missions of the Little Engineer course
     deskpilot toggle | stop | quit  control the running app over its Unix socket
     deskpilot ask QUESTION [--image F] [--audio F]   one question, headless, streamed to stdout
     deskpilot plan GOAL --image F   one agent planning step, headless (nothing is executed)
@@ -25,6 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-v", "--verbose", action="store_true")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("run", help="start the popup app")
+    sub.add_parser("kids", help="missions of the Little Engineer course, for children")
     for name in ("toggle", "stop", "quit"):
         sub.add_parser(name, help=f"send '{name}' to the running app")
     ask = sub.add_parser("ask", help="ask one question headless")
@@ -55,6 +57,10 @@ def main(argv: list[str] | None = None) -> int:
     command = args.command or "run"
     if command in ("toggle", "stop", "quit"):
         return _control(command)
+    if command == "kids":
+        from deskpilot.kids.window import run_kids
+
+        return run_kids()
     if command == "run":
         from deskpilot.app import run_gui
 
