@@ -46,8 +46,8 @@ _HERE = Path(__file__).parent
 SIZE = QSize(1040, 720)
 #: How large words and blocks are for each age.
 _BIG: dict[Level, float] = {"small": 1.28, "middle": 1.08, "big": 0.96}
-_AGES: dict[Level, tuple[str, str]] = {"small": ("6 إلى 8", "صور وصوت"), "middle": ("9 إلى 11", "مهمات أكبر"),
-                                       "big": ("12 إلى 15", "كود حقيقي")}
+_AGES: dict[Level, tuple[str, str]] = {"small": ("6 إلى 8", "صور وكلام كبير"), "middle": ("9 إلى 11", "مهمات أكبر"),
+                                       "big": ("12 إلى 15", "شروط ومتغيرات")}
 #: Keeps "!" and "؟" on the left end of a button's words.
 _RTL = "\u200f"
 _LADDER = {"question": "سؤال", "hint": "تلميح", "example": "مثال مشابه", "step": "الخطوة التالية"}
@@ -477,7 +477,7 @@ class KidsWindow(QWidget):
         right.addSpacing(14)
         right.addWidget(self._ask("كم عمرك؟"))
         ages, age_group = QHBoxLayout(), QButtonGroup(page)
-        ages.setSpacing(12)
+        ages.setSpacing(10)
         self.ages: dict[str, QPushButton] = {}
         for i, level in enumerate(LEVELS):
             pick = Pick(*_AGES[level], Gears(i + 1))
