@@ -26,6 +26,7 @@ NAME = "deskpilot-searxng"
 READY_S = 30.0
 _SEARCH_S = 25.0
 _PORT_TAKEN = ("already in use", "already allocated", "listen on requested ports", "ports are not available")
+_NAME_TAKEN = "container name"
 _NO_IMAGE = ("image not known", "no such image", "unable to find image", "not present locally", "does not exist locally")
 
 #: Arguments of a command to its exit code and output
@@ -41,6 +42,7 @@ class SearxNG:
         self._run = run or _run
         self._which = which
         self._started = False
+        self._starting = asyncio.Lock()
         self._client = httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", timeout=_SEARCH_S, trust_env=False,
                                          transport=transport)
 
@@ -49,13 +51,29 @@ class SearxNG:
         await self.start()
 
     async def update(self) -> None:
+        old, _ = await self._image(IMAGE)
         await self._pull()
         if self._started:
             self._started = False
             await self.start()  # removes the old one
+        await self._remove_image(old)
+
+    async def clean_up(self) -> None:
+        """Remove what a crash of an earlier run left running."""
+        async with self._starting:
+            if self._started:
+                return
+            try:
+                await self._remove()
+            except SearchError:
+                log.info("neither Podman nor Docker is there, so no search service is left running")
 
     async def start(self) -> None:
         """Make sure it answers."""
+        async with self._starting:
+            await self._start()
+
+    async def _start(self) -> None:
         if self._started and await self._ready():
             return
         program = self._program()
@@ -114,6 +132,20 @@ class SearxNG:
             log.warning("the download of SearXNG failed: %s", output[-300:])
             raise SearchError("the download of the search service failed / تعذر تنزيل خدمة البحث")
 
+    async def _image(self, name: str) -> tuple[str, int]:
+        """Its id and how many names it has; ("", 0) if it is not there."""
+        code, output = await self._run(self._program(), "image", "inspect", "--format", "{{.Id}} {{len .RepoTags}}", name)
+        found = output.split()
+        return (found[0], int(found[1])) if not code and len(found) == 2 and found[1].isdecimal() else ("", 0)
+
+    async def _remove_image(self, old: str) -> None:
+        """Free the space of a download that a newer one replaced, unless something else uses it."""
+        if not old or (await self._image(IMAGE))[0] in ("", old) or await self._image(old) != (old, 0):
+            return
+        code, output = await self._run(self._program(), "rmi", old)
+        if code:
+            log.warning("the old search service was not deleted: %s", output[-300:])
+
     async def _remove(self) -> None:
         program = self._program()
         soon = ("-t", "2") if Path(program).stem == "podman" else ()  # Docker does not wait at all
@@ -142,6 +174,9 @@ class SearxNG:
     def _why(self, output: str) -> SearchError:
         log.warning("SearXNG did not start: %s", output[-300:])
         said = output.lower()
+        if _NAME_TAKEN in said:  # before the port, which is "already in use" too
+            return SearchError(f'the container "{NAME}" is in the way, remove it and try again / '
+                               f"الحاوية «{NAME}» تعيق البدء، ⟨احذفيها وحاولي|احذفها وحاول⟩ مجدداً")
         if any(words in said for words in _PORT_TAKEN):
             return SearchError(f"port {self._port} is taken by another program, set another one under [web] in the config / "
                                f"المنفذ {self._port} يستعمله برنامج آخر، حدّد غيره تحت [web] في الإعدادات")

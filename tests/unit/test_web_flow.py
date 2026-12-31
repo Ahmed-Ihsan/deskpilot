@@ -283,3 +283,19 @@ async def test_names_on_the_screen_do_not_reach_the_search(h, monkeypatch):
     monkeypatch.setattr(orchestrator, "screen_names", lambda text: ("Secret-Client",))
     await h.run(AudioIntent(b"RIFFfake"))
     assert heard == [("Secret-Client",), ()] and h.of(SourcesFound)[0].request == "records"
+
+
+async def test_a_page_title_loses_its_direction_marks(h):
+    async def fetch(url):
+        copy = await h.web.fetch(url)
+        return Fetched(copy.path, "Page\u202e txt\u2069", copy.url)
+    h.orch._web._fetch = fetch
+    await searched(h)
+    await h.run(AddSourcesIntent((0,)))
+    assert h.orch._library.documents[0].name == "Page txt"
+
+
+async def test_a_spoken_request_also_works_in_my_computer(h):
+    h.model.transcript = "Search the web for records."
+    await h.run(AudioIntent(b"RIFFfake", about_computer=True))
+    assert h.of(SourcesFound)[0].request == "records"

@@ -33,7 +33,7 @@ from deskpilot.core.study_files import AUDIO_FILES, DOCUMENT_FILES
 from deskpilot.core.suhail import greeting
 from deskpilot.core.system_status import SystemStatus
 from deskpilot.core.text_tools import MAX_CHARACTERS
-from deskpilot.core.web_search import asks_for_web
+from deskpilot.core.web_search import asks_for_web, only_begins_to_ask
 from deskpilot.events import (
     AddDocumentsIntent,
     AddSourcesIntent,
@@ -752,13 +752,14 @@ class Popup(QWidget):
         """Search for what is typed, or begin the request that is still missing."""
         typed = self.input.text().strip()
         request = asks_for_web(typed) or typed
-        if not request or request == self._t("web_prefix").strip():
+        if not request or only_begins_to_ask(request):
             self.input.setText(self._t("web_prefix"))
             self.input.setFocus()
             return
         self.input.clear()
         self._looking = False
-        self.conversation.add_line(self._t("web_prefix") + request, USER_COLOR)
+        self._last_question = self._t("web_prefix") + request
+        self.conversation.add_line(self._last_question, USER_COLOR)
         self._send_intent(SearchWebIntent(request))
         self._fit_height()
 

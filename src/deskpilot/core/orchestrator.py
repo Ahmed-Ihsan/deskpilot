@@ -590,7 +590,9 @@ class Orchestrator:
                 return
             if intent.about_computer:
                 text = await self._resolve_text(intent, "")
-                if text is not None:
+                if text is not None and (request := self._web_request(text)):
+                    await self._run_web(SearchWebIntent(request))
+                elif text is not None:
                     await self._run_checkup(text, spoken=isinstance(intent, AudioIntent))
                 return
             # The screen is checked while the speech is transcribed; names come from the capture

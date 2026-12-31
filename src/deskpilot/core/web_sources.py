@@ -12,7 +12,7 @@ from typing import Any
 
 from deskpilot.core.documents import Document, DocumentError, Library
 from deskpilot.core.ports import Fetched, WebSearch
-from deskpilot.core.web_search import Completing, Source, find_sources
+from deskpilot.core.web_search import Completing, Source, find_sources, one_line
 from deskpilot.events import AgentEvent, ErrorEvent, SourcesAdded, SourcesFound, WebSetupNeeded, WebStep
 
 log = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ class WebSources:
         copy = await self._fetch(source.url)
         try:
             document = await asyncio.to_thread(read, copy.path)
-            name = " ".join(copy.title.split())[:120] or source.site
+            name = one_line(copy.title, 120) or source.site
             library.add(replace(document, name=name, url=source.url, fetched=datetime.date.today().isoformat()))
         except DocumentError as exc:
             raise DocumentError(str(exc).replace(copy.path.name, source.site)) from exc  # the copy's name says nothing
