@@ -1,6 +1,6 @@
 # DeskPilot
 
-A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voice, sees your screen and answers, all through local [Ollama](https://ollama.com) models. Nothing leaves the machine. Agent mode acts on the computer (click/type), with your approval on every step.
+A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voice, sees your screen and answers, all through local [Ollama](https://ollama.com) models. Nothing leaves the machine, unless you link your phone or choose an outside agent. Agent mode acts on the computer (click/type), with your approval on every step.
 
 **Status:** MVP (HLD phases P1 + P2) built; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) for what is verified. Current version: see [`VERSION`](VERSION).
 
@@ -84,6 +84,25 @@ of a whole large project Claude Code or OpenCode is the better choice.
 The gauge button shows live dials for processor, memory, graphics and disk. Ask about them ("لماذا جهازي بطيء؟", "what uses my memory?"). It only looks: it never closes or changes anything. NVIDIA cards are read through `nvidia-smi`; other cards are not shown.
 
 While DeskPilot runs, it also warns you once when memory or a disk is nearly full, the battery is almost empty or the computer is very hot. `[computer] alerts = false` in the config turns that off.
+
+### Your phone
+
+"Phones…" in the settings menu lets an Android phone ask the models of this computer over your local network, also without
+internet: by text, by voice, about a photo, or about "My documents". Switch it on, then scan the code with the app
+([mobile/](mobile/README.md)). It is off until you do.
+
+- The computer has to be awake with DeskPilot running, and both on one network. Networks that keep their devices apart (many
+  universities and cafés) do not work; the hotspot of the phone does.
+- A phone never sees the screen or the chat on the computer, controls nothing and does not reach Claude Code or OpenCode. One
+  question is answered at a time, whoever asks. Remove a phone in the same window.
+- The connection is encrypted, and the app accepts only the certificate from the code. Photos and recordings are not stored.
+- The port is 47800 (TCP and UDP), `[phone] port` changes it. If a firewall blocks it (Fedora Workstation's does not):
+
+```bash
+sudo firewall-cmd --permanent --add-port=47800/tcp --add-port=47800/udp && sudo firewall-cmd --reload
+```
+
+`scripts/phone_check.py` asks the way the app does, for testing without a phone.
 
 ### Suhail
 

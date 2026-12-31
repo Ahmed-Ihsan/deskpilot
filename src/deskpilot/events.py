@@ -277,7 +277,15 @@ class ProjectSources:
     unchecked: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class PhoneActivity:
+    """A linked phone is being answered, or no longer. What it asks and gets is not told here."""
+
+    active: bool
+
+
 AgentEvent = Union[
+    PhoneActivity,
     WorkProgress, LectureReady, ToolFinished, ScamChecked,
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
     ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert,

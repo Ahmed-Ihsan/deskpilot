@@ -8,6 +8,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- "Phones…" in the settings menu: link an Android phone by QR code and ask the models of this computer from it over the local
+  network, without internet, by text, voice or photo, or about "My documents". Off until switched on. A phone never sees the
+  screen or the chat, and controls nothing.
 - "A code project" in the menu of who answers: choose a folder and ask about its code. The local model searches and reads in
   up to 12 steps, each shown, and names file and line. Places it names without having read them are pointed out. It
   changes nothing, runs nothing, and never sees secrets or what `.gitignore` leaves out.

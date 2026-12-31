@@ -82,6 +82,7 @@ class DeskPilotApp:
         self.gateway = make_gateway(self.cfg)
         self.engine = Engine(state_dir(), self.cfg.model.host)
         self._setup_window = None
+        self._phone_window = None
         self.popup: Popup | None = None
         self._portal_lock = asyncio.Lock()
         ui_tree, monitor = self._make_platform()
@@ -104,6 +105,7 @@ class DeskPilotApp:
             picture_of_page=picture_of_page,
             ui_tree=ui_tree,
         )
+        self.phones = self._make_phones()
         control = ControlServer({"toggle": self.toggle, "stop": self.stop, "quit": self._quit.set})
         try:
             await control.start()
@@ -124,11 +126,13 @@ class DeskPilotApp:
         else:
             self._start_desktop()
         self.toggle()
+        await self.phones.resume()
         if self.cfg.computer.alerts:
             self._spawn(self._watch_computer(monitor()))
         try:
             await self._quit.wait()
         finally:
+            await self.phones.close()
             await self.orch.stop()
             await self.orch.stop_studying()
             for task in list(self._tasks):
@@ -159,16 +163,13 @@ class DeskPilotApp:
     def _make_popup(self) -> None:
         from deskpilot.audio.capture import PushToTalkRecorder
         from deskpilot.headless import agent_targets
-        from deskpilot.setup.plan import hears_speech
         from deskpilot.ui.place import WindowPlace
         from deskpilot.ui.popup import Popup
         from deskpilot.ui.strings import detect_language
 
         old, choice = self.popup, self.profile
-        # The smallest model cannot hear, so there is no microphone with it.
-        deaf = bool(choice.voice_model) and self.cfg.voice.model == choice.voice_model and not hears_speech(choice.voice_model)
         popup = self.popup = Popup(
-            self.bus, self._send_intent, None if deaf else PushToTalkRecorder(), agents=agent_targets(self.cfg),
+            self.bus, self._send_intent, PushToTalkRecorder() if self._hears() else None, agents=agent_targets(self.cfg),
             language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
             place=WindowPlace(state_dir() / "window.json"), companion=self.cfg.ui.companion, can_control=SYSTEM == "linux",
             who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom,
@@ -181,6 +182,7 @@ class DeskPilotApp:
         popup.pack_removed.connect(self._remove_pack)
         popup.pack_wanted.connect(lambda: self._open_setup("pack"))
         popup.setup_wanted.connect(lambda: self._open_setup("who"))
+        popup.phones_wanted.connect(self._open_phones)
         self.orch.publish_library()
         if old is not None:
             old.hide()
@@ -191,6 +193,60 @@ class DeskPilotApp:
             if SYSTEM != "linux" and choice.see_screen and not self.access.granted():
                 popup.ask_for_screen(True)
             self.toggle()
+
+    def _hears(self) -> bool:
+        """The smallest model cannot hear, so there is no microphone with it."""
+        from deskpilot.setup.plan import hears_speech
+
+        chosen = self.profile.voice_model
+        return not chosen or self.cfg.voice.model != chosen or hears_speech(chosen)
+
+    # ------------------------------------------------------------ phones
+
+    def _make_phones(self):
+        import socket
+        from importlib.metadata import PackageNotFoundError, version
+
+        from deskpilot.phone.access import PhoneAccess
+
+        try:
+            own_version = version("deskpilot")
+        except PackageNotFoundError:  # the packaged program
+            own_version = ""
+        return PhoneAccess(state_dir() / "phone", self.orch, self.cfg.phone.port, computer=socket.gethostname(),
+                           hears=self._hears, version=own_version, changed=self._show_phones)
+
+    def _open_phones(self) -> None:
+        from deskpilot.ui.phone_window import PhoneWindow
+        from deskpilot.ui.strings import detect_language
+
+        if self._phone_window is None:
+            window = self._phone_window = PhoneWindow(
+                detect_language(self.cfg.ui.language), self.profile.address, self.profile.companion)
+            window.switched.connect(lambda on: self._spawn(self._change_phones(self.phones.switch(on))))
+            window.removed.connect(lambda phone: self._spawn(self._change_phones(self.phones.remove(phone))))
+            window.code_wanted.connect(self._show_phones)
+            window.closed.connect(self._close_phones)
+            self._show_phones()
+        self._phone_window.show()
+        self._phone_window.raise_()
+        self._phone_window.activateWindow()
+
+    async def _change_phones(self, change) -> None:
+        await change
+        self._show_phones()
+
+    def _show_phones(self) -> None:
+        """Bring the open window up to date, with a fresh code."""
+        if self._phone_window is not None:
+            self._phone_window.show_state(
+                self.phones.running, self.phones.phones, self.phones.new_link(), self.phones.problem)
+
+    def _close_phones(self) -> None:
+        window, self._phone_window = self._phone_window, None
+        self.phones.end_link()
+        if window is not None:
+            window.deleteLater()
 
     def _change_pack(self, pack_id: str) -> None:
         self._keep(replace(self.profile, specialty=pack_id))

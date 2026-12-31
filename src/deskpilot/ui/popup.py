@@ -71,6 +71,7 @@ from deskpilot.events import (
     PrepareIntent,
     ScreenContext,
     ShareProposed,
+    PhoneActivity,
     StateChanged,
     StopIntent,
     SuhailFeels,
@@ -209,6 +210,8 @@ class Popup(QWidget):
     pack_removed = Signal(str)
     pack_wanted = Signal()
     setup_wanted = Signal()
+    #: link phones, or remove them
+    phones_wanted = Signal()
 
     def __init__(
         self,
@@ -229,6 +232,7 @@ class Popup(QWidget):
         sees: bool = True,
     ) -> None:
         super().__init__(parent)
+        self._phone_active = False  # a linked phone is being answered
         use_accent(who)
         self._who, self._address = who, address
         self._voice: Gender = "m" if who == "leo" else "f"
@@ -662,6 +666,8 @@ class Popup(QWidget):
         self.size_action.setEnabled(self._place.size is not None)
         self.size_action.triggered.connect(self._reset_size)
         self._add_text_menu(menu)
+        self.phones_action = menu.addAction(self._t("phones"))
+        self.phones_action.triggered.connect(self.phones_wanted)
         menu.addAction(self._t("change_companion")).triggered.connect(self.setup_wanted)
         return menu
 
@@ -1378,6 +1384,9 @@ class Popup(QWidget):
                 if state is AgentState.IDLE:
                     self.conversation.close_assistant()  # also after a stop, with all that arrived
                 self._apply_state(state)
+            case PhoneActivity(active=active):
+                self._phone_active = active
+                self._apply_state(self._state)
             case ChatCleared():
                 self.conversation.clear_all()
                 self._chunks_seen = False
@@ -1485,7 +1494,8 @@ class Popup(QWidget):
         color = accent() if color == _ACCENT else color
         words = "thinking_quietly" if state is AgentState.THINKING and not (
             self._looking and self._sees) else state.value
-        self.status_label.setText(self._t(words))
+        for_phone = self._phone_active and state is AgentState.IDLE
+        self.status_label.setText(self._t("phone_active" if for_phone else words))
         self.status_label.setStyleSheet(f"color: {color or TEXT};")
         self.activity.show_activity(color)
         self._card.set_light(color)
@@ -1499,7 +1509,7 @@ class Popup(QWidget):
         if state is AgentState.IDLE:
             self.activity.show_share(None)
             self._offer_next()
-        busy = state not in (AgentState.IDLE, AgentState.LISTENING)
+        busy = for_phone or state not in (AgentState.IDLE, AgentState.LISTENING)
         self.send_button.setVisible(not busy)
         self.stop_button.setVisible(busy)
         self.preview.set_approval_enabled(state is AgentState.AWAITING_APPROVAL)

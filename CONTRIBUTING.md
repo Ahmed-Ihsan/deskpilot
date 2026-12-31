@@ -25,7 +25,7 @@ The version is `MAJOR.MINOR.PATCH`. It is stored in the [`VERSION`](VERSION) fil
 ```
 
 Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-Suggested scopes: `ui`, `core`, `agent`, `policy`, `models`, `audio`, `capture`, `input`, `platform`, `config`.
+Suggested scopes: `ui`, `core`, `agent`, `policy`, `models`, `audio`, `capture`, `input`, `platform`, `config`, `phone`.
 
 Examples:
 ```

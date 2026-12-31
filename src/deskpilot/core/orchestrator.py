@@ -37,13 +37,16 @@ from deskpilot.core.documents import (
     Document,
     DocumentError,
     Library,
+    Passage,
     asks_about_documents,
     build_document_messages,
     build_word_messages,
     cited,
     read_words,
 )
+from deskpilot.core.formulas import readable
 from deskpilot.core.grammar import Gender, speak
+from deskpilot.core.phone import HISTORY_KEPT, PhoneEvent, PhoneProblem, PhoneQuestion, build_phone_messages, open_photo
 from deskpilot.core.policy import SafetyPolicy, Verdict
 from deskpilot.core.ports import (
     AgentActivity,
@@ -96,6 +99,7 @@ from deskpilot.events import (
     LessonIntent,
     LibraryChanged,
     OpenProjectIntent,
+    PhoneActivity,
     ProjectOpened,
     ProjectSources,
     ProjectStep,
@@ -508,11 +512,14 @@ class Orchestrator:
             self._publish(ErrorEvent("other", _MSG_BUSY))
             return
         self._finished = False
-        if self._reading_page is not None:
-            self._reading_page.cancel()  # the user comes first; the page is read again afterwards
+        self._interrupt_reading()
         self._task_looks = isinstance(intent, (TextIntent, AudioIntent)) and (
             intent.mode == "agent" or intent.agent is not None)
         self._task = asyncio.create_task(self._run(intent))
+
+    def _interrupt_reading(self) -> None:
+        if self._reading_page is not None:
+            self._reading_page.cancel()  # the user comes first; the page is read again afterwards
 
     def _resolve_approval(self, approved: bool) -> None:
         future = self._approval
@@ -611,16 +618,20 @@ class Orchestrator:
             self._publish(ErrorEvent("other", _MSG_NO_SPEECH))
             self._finish("error", _MSG_NO_SPEECH)
             return None
-        names = screen_names(window_text)
-        text = (await self._model.transcribe(wav, names)).strip()
-        if names and is_prompt_echo(text, TRANSCRIBE_PROMPT):  # the names can trigger it
-            text = (await self._model.transcribe(wav)).strip()
-        if not text or is_prompt_echo(text, TRANSCRIBE_PROMPT):
+        text = await self._transcribe(wav, screen_names(window_text))
+        if not text:
             self._publish(ErrorEvent("other", _MSG_BAD_AUDIO))
             self._finish("error", _MSG_BAD_AUDIO)
             return None
         self._publish(TranscriptReady(text))
         return text
+
+    async def _transcribe(self, wav: bytes, names: Sequence[str] = ()) -> str:
+        """The words of a recording; "" if they could not be understood."""
+        text = (await self._model.transcribe(wav, names)).strip()
+        if names and is_prompt_echo(text, TRANSCRIBE_PROMPT):  # the names can trigger it
+            text = (await self._model.transcribe(wav)).strip()
+        return "" if is_prompt_echo(text, TRANSCRIBE_PROMPT) else text
 
     # -------------------------------------------------------------- ask mode
 
@@ -806,18 +817,9 @@ class Orchestrator:
     async def _run_documents(self, text: str, spoken: bool) -> None:
         """Answer from the user's documents, with sources. The screen is not used."""
         self._set_state(AgentState.THINKING)
-        if not self._library.documents:
-            raise DocumentError("add a document first / ⟨أضيفي|أضف⟩ مستنداً أولاً")
-        await self._refresh_documents()
-        passages = self._library.everything()
-        if not passages and self._library.next_scan() is not None:
-            raise DocumentError("the scanned pages are still being read, ask again in a moment / "
-                                "ما زلت أقرأ الصفحات المصوّرة، ⟨اسأليني|اسألني⟩ بعد قليل")
-        if passages is None and (vectors := await self._question_vectors(text)):
-            passages = self._library.find_by_meaning(text, vectors)
-        if passages is None:
-            passages = self._library.find(text, await self._suggest_words(text, spoken))
-        messages = self._dress(build_document_messages(text, passages, self._readings[-_READINGS_KEPT:]))
+        readings = self._readings[-_READINGS_KEPT:]
+        passages = await self._find_passages(text, spoken, readings)
+        messages = self._dress(build_document_messages(text, passages, readings))
         answer = await self._stream_answer(messages, voice=spoken)
         self._publish(AnswerDone(answer))
         if sources := cited(answer, passages):
@@ -826,7 +828,22 @@ class Orchestrator:
         self._readings = [*self._readings, (text, answer)][-_READINGS_KEPT:]
         self.study_documents()  # goes on after this answer, also with files that changed
 
-    async def _question_vectors(self, text: str) -> list[list[float]]:
+    async def _find_passages(self, text: str, spoken: bool, readings: Sequence[tuple[str, str]]) -> Sequence[Passage]:
+        """What the documents say about it. ``readings``: the questions and answers before this one."""
+        if not self._library.documents:
+            raise DocumentError("add a document first / ⟨أضيفي|أضف⟩ مستنداً أولاً")
+        await self._refresh_documents()
+        passages = self._library.everything()
+        if not passages and self._library.next_scan() is not None:
+            raise DocumentError("the scanned pages are still being read, ask again in a moment / "
+                                "ما زلت أقرأ الصفحات المصوّرة، ⟨اسأليني|اسألني⟩ بعد قليل")
+        if passages is None and (vectors := await self._question_vectors(text, readings)):
+            passages = self._library.find_by_meaning(text, vectors)
+        if passages is None:
+            passages = self._library.find(text, await self._suggest_words(text, spoken, readings))
+        return passages
+
+    async def _question_vectors(self, text: str, readings: Sequence[tuple[str, str]]) -> list[list[float]]:
         """Vectors to search with; none if passages have no vectors yet or there is no embedding model."""
         missing = self._library.without_vectors() if self._by_meaning else []
         if not self._by_meaning or len(missing) > _FEW_PASSAGES:
@@ -837,7 +854,7 @@ class Orchestrator:
             if not self._by_meaning:
                 return []
             # "And when does it end?" means nothing alone, so it is also searched with the question before.
-            return await self._model.embed([text, *(f"{asked}\n{text}" for asked, _ in self._readings[-1:])])
+            return await self._model.embed([text, *(f"{asked}\n{text}" for asked, _ in readings[-1:])])
         except OllamaUnavailable:
             raise
         except ModelError as exc:
@@ -845,10 +862,10 @@ class Orchestrator:
             self._by_meaning = not isinstance(exc, ModelMissing)
             return []
 
-    async def _suggest_words(self, text: str, spoken: bool) -> str:
+    async def _suggest_words(self, text: str, spoken: bool, readings: Sequence[tuple[str, str]]) -> str:
         try:
             reply = await self._model.complete(
-                build_word_messages(text, self._readings[-_READINGS_KEPT:]), WORDS_SCHEMA, voice=spoken)
+                build_word_messages(text, readings), WORDS_SCHEMA, voice=spoken)
         except OllamaUnavailable:
             raise
         except ModelError as exc:
@@ -1149,6 +1166,82 @@ class Orchestrator:
             parts.append(chunk)
             self._publish(AnswerChunk(chunk))
         return "".join(parts)
+
+    # ------------------------------------------------------------ linked phones
+
+    def document_names(self) -> tuple[str, ...]:
+        return tuple(document.name for document in self._library.documents)
+
+    async def ask_from_phone(self, question: PhoneQuestion, tell: Callable[[PhoneEvent], None]) -> None:
+        """Answer a linked phone and report to ``tell`` alone. Returns at the end of the answer.
+
+        This is a path of its own, because a question on the desktop looks at the screen and joins the
+        chat there. Cancelling the caller stops the question.
+        """
+        if self._task is not None and not self._task.done():
+            tell(PhoneEvent("error", self._say(_MSG_BUSY), kind="busy"))
+            return
+        self._interrupt_reading()
+        self._drop_head_start()
+        self._task_looks = False
+        task = self._task = asyncio.create_task(self._answer_phone(question, tell))
+        self._publish(PhoneActivity(True))
+        try:
+            await asyncio.wait({task})
+        except asyncio.CancelledError:
+            task.cancel()
+            await asyncio.wait({task})
+            raise
+        finally:
+            self._publish(PhoneActivity(False))
+        if task.cancelled():
+            tell(PhoneEvent("error", "Stopped", kind="stopped"))
+        elif (exc := task.exception()) is not None:
+            tell(self._phone_failure(exc))
+
+    def _phone_failure(self, exc: BaseException) -> PhoneEvent:
+        if isinstance(exc, PhoneProblem):
+            return PhoneEvent("error", self._say(str(exc)), kind=exc.kind)
+        if not isinstance(exc, (ModelError, DocumentError)):
+            log.error("unexpected error while answering a phone", exc_info=exc)
+        kind = error_event_for(exc).kind if isinstance(exc, ModelError) else "other"
+        return PhoneEvent("error", self._say(str(exc) or type(exc).__name__),
+                          kind=kind if kind in ("ollama_down", "model_missing") else "other")
+
+    async def _answer_phone(self, question: PhoneQuestion, tell: Callable[[PhoneEvent], None]) -> None:
+        tell(PhoneEvent("thinking"))
+        photo = await asyncio.to_thread(open_photo, question.photo) if question.photo is not None else None
+        text, spoken = question.text, question.wav is not None
+        if question.wav is not None:
+            text = await self._hear_phone(question.wav)
+            tell(PhoneEvent("heard", text))
+        history = question.history[-HISTORY_KEPT:]
+        passages: Sequence[Passage] = ()
+        if photo is None and question.documents:
+            if not self._library.documents:
+                raise PhoneProblem("no_documents", "no document was added on the computer / لم يُضف أي مستند على الحاسوب")
+            passages = await self._find_passages(text, spoken, history)
+            messages = build_document_messages(text, passages, history)
+        else:
+            messages = build_phone_messages(text, *(photo or (None, None)), history, spoken=spoken)
+        parts: list[str] = []
+        async for chunk in self._model.chat_stream(self._dress(messages), voice=spoken):
+            parts.append(chunk)
+            tell(PhoneEvent("chunk", chunk))
+        answer = "".join(parts)
+        if sources := cited(answer, passages):
+            tell(PhoneEvent("sources", sources=tuple((label, *passage.source) for label, passage in sources)))
+        tell(PhoneEvent("done", readable(answer)))
+        if passages:
+            self.study_documents()
+
+    async def _hear_phone(self, recording: bytes) -> str:
+        wav = await asyncio.to_thread(trim_to_speech, recording)
+        if wav is None:
+            raise PhoneProblem("no_speech", _MSG_NO_SPEECH)
+        if not (text := await self._transcribe(wav)):
+            raise PhoneProblem("bad_audio", _MSG_BAD_AUDIO)
+        return text
 
     # ------------------------------------------------------------ copied texts
 
