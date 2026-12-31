@@ -100,6 +100,8 @@ class WebFetcher:
             raise DocumentError(f"{target.host or target}: not a web address / ليس عنوان ويب")
         name = target.raw_host.decode("ascii")
         port = target.port or (443 if target.scheme == "https" else 80)
+        if port > 65535:
+            raise DocumentError(f"{target.host}: not a web address / ليس عنوان ويب")
         addresses = await self._resolve(name, port)
         if not addresses or not all(map(_is_public, addresses)):
             raise DocumentError(f"{target.host}: not a public web address / ليس عنواناً عاماً على الويب")
