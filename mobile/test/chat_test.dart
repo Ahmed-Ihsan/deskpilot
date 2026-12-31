@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phone/chat/chat.dart';
 import 'package:phone/link/client.dart';
+import 'package:phone/link/finder.dart';
 import 'package:phone/link/store.dart';
 import 'package:phone/link/wifi.dart';
 
@@ -39,6 +40,16 @@ class FakeSystem extends PhoneSystem {
 
   @override
   Future<String> name() async => 'Pixel';
+}
+
+class SlowFinder implements ComputerFinder {
+  final asked = Completer<void>(), found = Completer<(String, int)?>();
+
+  @override
+  Future<(String, int)?> find(String fingerprint, int port) {
+    asked.complete();
+    return found.future;
+  }
 }
 
 Future<void> until(bool Function() ready) async {
@@ -250,6 +261,67 @@ void main() {
     await chat.start();
     await chat.unlink();
     expect((chat.state, store.computer, chat.exchanges.length), (ChatState.unlinked, null, 0));
+  });
+
+  test('a search that ends late changes nothing', () async {
+    final late = Completer<void>();
+    await chat.start();
+    desk.beforeHello = () => late.future;
+    final first = chat.search();
+    await until(() => desk.requests.where((asked) => asked.$1 == '/v1/hello').length == 2);
+    desk.beforeHello = null;
+    await chat.search();
+    final go = Completer<void>();
+    desk.onAsk = (response) async {
+      await go.future;
+      response.write(line({'type': 'done', 'text': 'a'}));
+    };
+    chat.ask('one');
+    late.complete();
+    await first;
+    expect(chat.state, ChatState.asking);
+    go.complete();
+    await until(() => chat.state == ChatState.ready);
+    expect((chat.exchanges.single.answer, chat.exchanges.single.writing), ('a', false));
+  });
+
+  test('without documents left they are no longer asked', () async {
+    await chat.start();
+    chat.withDocuments = true;
+    desk.documents = [];
+    await chat.search();
+    expect(chat.withDocuments, isFalse);
+  });
+
+  test('a computer that was forgotten during the search stays forgotten', () async {
+    final finder = SlowFinder();
+    final port = desk.port;
+    chat.dispose();
+    store.computer = desk.computer(port: 1);
+    chat = Chat(store: store, system: system, finder: finder);
+    final search = chat.start();
+    await finder.asked.future;
+    await chat.unlink();
+    finder.found.complete(('127.0.0.1', port));
+    await search;
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((chat.state, store.computer), (ChatState.unlinked, null));
+  });
+
+  test('another computer never gets the old chat', () async {
+    await chat.start();
+    chat.ask('secret');
+    await until(() => chat.state == ChatState.ready);
+    desk.helloStatus = 401;
+    await chat.search();
+    final other = await FakeComputer.start('two');
+    addTearDown(other.stop);
+    answer(other, [{'type': 'done', 'text': 'b'}]);
+    await chat.link(other.link());
+    chat.ask('hi');
+    await until(() => chat.state == ChatState.ready);
+    expect((jsonDecode(other.requests.last.$3) as Map)['history'], isEmpty);
+    expect(chat.exchanges.single.question, 'hi');
   });
 
   test('the Wi-Fi is held while the app is in front', () async {

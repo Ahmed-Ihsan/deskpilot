@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
+import socket
 import ssl
 from collections import defaultdict
 from collections.abc import Callable
@@ -26,6 +28,8 @@ MAX_BODY = 16 * 1024 * 1024
 MAX_PAIR_BODY = 4096
 HEADER_SECONDS = 10.0
 BODY_SECONDS = 60.0
+#: A phone that confirms nothing for this long has left the network. The "wait" lines give it something to confirm.
+LOST_SECONDS = 12
 #: A phone hears at least this often that the computer is still there.
 WAIT_SECONDS = 5.0
 
@@ -49,6 +53,8 @@ class PhoneServer:
         self._on_paired, self._host = on_paired, host
         self._server: asyncio.Server | None = None
         self._open: dict[asyncio.Task[Any], Connection] = {}
+        #: Those of them that have not shown the token of a linked phone, oldest first.
+        self._strangers: dict[asyncio.Task[Any], None] = {}
         self._of_phone: defaultdict[str, set[asyncio.Task[Any]]] = defaultdict(set)
         self._answers: defaultdict[str, set[asyncio.Task[None]]] = defaultdict(set)
 
@@ -86,12 +92,14 @@ class PhoneServer:
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         connection = Connection(reader, writer)
         peer = writer.get_extra_info("peername")
-        if len(self._open) >= MAX_CONNECTIONS or peer is None or not is_local(peer[0]):
+        if peer is None or not is_local(peer[0]) or not self._make_room():
             connection.abort()
             return
+        _notice_loss(writer)
         handler = asyncio.current_task()
         assert handler is not None
         self._open[handler] = connection
+        self._strangers[handler] = None
         try:
             await self._handle(connection)
             await connection.close()
@@ -104,7 +112,19 @@ class PhoneServer:
             log.exception("a request of a phone failed")
             connection.abort()
         finally:
-            del self._open[handler]
+            self._open.pop(handler, None)
+            self._strangers.pop(handler, None)
+
+    def _make_room(self) -> bool:
+        """Anybody on the network can hold connections open, so the oldest stranger makes way for a newcomer."""
+        if len(self._open) < MAX_CONNECTIONS:
+            return True
+        oldest = next(iter(self._strangers), None)
+        if oldest is None:
+            return False
+        oldest.cancel()
+        del self._open[oldest], self._strangers[oldest]
+        return True
 
     async def _handle(self, connection: Connection) -> None:
         async with asyncio.timeout(HEADER_SECONDS):
@@ -120,6 +140,7 @@ class PhoneServer:
                 return
             handler = asyncio.current_task()
             assert handler is not None
+            self._strangers.pop(handler, None)
             self._of_phone[phone.id].add(handler)
             try:
                 if route == (b"GET", b"/v1/hello"):
@@ -137,14 +158,14 @@ class PhoneServer:
         except TooLarge:
             await connection.reply(413, {"error": "too_large"})
 
-    async def _body(self, connection: Connection, limit: int) -> bytes:
-        async with asyncio.timeout(BODY_SECONDS):
+    async def _body(self, connection: Connection, limit: int, seconds: float) -> bytes:
+        async with asyncio.timeout(seconds):
             return await connection.body(limit)
 
     # ------------------------------------------------------------ requests
 
     async def _pair(self, connection: Connection) -> None:
-        data = read_json(await self._body(connection, MAX_PAIR_BODY))
+        data = read_json(await self._body(connection, MAX_PAIR_BODY, HEADER_SECONDS))
         paired = self._registry.pair(text_of(data, "code"), text_of(data, "name"))
         if paired is None:
             await connection.reply(403, {"error": "bad_code"})
@@ -165,7 +186,7 @@ class PhoneServer:
         return bool(answers)
 
     async def _ask(self, connection: Connection, phone: Phone) -> None:
-        body = await self._body(connection, MAX_BODY)
+        body = await self._body(connection, MAX_BODY, BODY_SECONDS)
         try:
             question = await asyncio.to_thread(read_question, body)
         except PhoneProblem as exc:
@@ -206,6 +227,14 @@ class PhoneServer:
                 return ended
             ended = event.type in ("done", "error")
             await connection.line(_line(event))
+
+
+def _notice_loss(writer: asyncio.StreamWriter) -> None:
+    """End the connection of a phone that is out of range. Elsewhere than on Linux the system decides when."""
+    if hasattr(socket, "TCP_USER_TIMEOUT"):
+        with contextlib.suppress(OSError):
+            writer.get_extra_info("socket").setsockopt(
+                socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, LOST_SECONDS * 1000)
 
 
 def _token(request: h11.Request) -> str:

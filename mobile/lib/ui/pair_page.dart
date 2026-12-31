@@ -8,8 +8,8 @@ import '../link/pairing.dart';
 import 'theme.dart';
 import 'words.dart';
 
-/// Shows the camera and reports every code it reads.
-typedef Scanner = Widget Function(void Function(String code) onCode);
+/// Shows the camera, reports every code it reads, and tells if the camera cannot be used.
+typedef Scanner = Widget Function(void Function(String code) onCode, VoidCallback onFailed);
 
 /// The first page: link the phone to a computer.
 class PairPage extends StatefulWidget {
@@ -27,9 +27,30 @@ class PairPage extends StatefulWidget {
 
 class _PairPageState extends State<PairPage> {
   bool _scanning = false, _linking = false;
+
+  /// Set while the page is built: the camera cannot be used, most often for want of the permission.
+  bool _cameraFailed = false;
+  late final AppLifecycleListener _life;
   String _problem = '';
 
   Words get _words => widget.words;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onShow: () {
+      // Perhaps back from the settings. The camera does not start again by itself.
+      if (_cameraFailed) _stopScanning();
+    });
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  void _stopScanning() => setState(() => _scanning = _cameraFailed = false);
 
   Future<void> _link(String text) async {
     if (_linking) return; // the camera reports the same code many times a second
@@ -60,7 +81,10 @@ class _PairPageState extends State<PairPage> {
           final code = found.barcodes.firstOrNull?.rawValue;
           if (code != null) _link(code);
         },
-        errorBuilder: (context, error) => _NoCamera(words: _words, onSettings: widget.chat.system.openSettings),
+        errorBuilder: (context, error) {
+          _cameraFailed = true;
+          return _NoCamera(words: _words, onSettings: widget.chat.system.openSettings);
+        },
       );
 
   @override
@@ -87,7 +111,7 @@ class _PairPageState extends State<PairPage> {
                   if (_scanning) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(20),
-                      child: AspectRatio(aspectRatio: 1, child: widget.scanner?.call(_link) ?? _camera()),
+                      child: AspectRatio(aspectRatio: 1, child: widget.scanner?.call(_link, () => _cameraFailed = true) ?? _camera()),
                     ),
                     const SizedBox(height: 20),
                   ],
@@ -118,6 +142,7 @@ class _PairPageState extends State<PairPage> {
                       icon: const Icon(Icons.content_paste_rounded),
                       label: Text(_words('paste')),
                     ),
+                    if (_scanning) TextButton(onPressed: _stopScanning, child: Text(_words('cancel'))),
                   ],
                 ],
               ),

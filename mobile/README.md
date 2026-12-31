@@ -47,5 +47,5 @@ to be removed before the signed one can be installed.
 | Network state, change network | stay on a Wi-Fi that has no internet while mobile data is on |
 | Microphone, camera | asked for on first use: spoken questions, the QR code and photos |
 
-The link to the computer is kept encrypted with a key of the Android Keystore and is not part of backups. The chat, photos and
-recordings are kept in memory only.
+The link to the computer is kept encrypted with a key of the Android Keystore and is not part of backups. The chat and
+recordings are kept in memory only. Android hands photos over as files; the app deletes them once they are read.

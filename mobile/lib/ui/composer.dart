@@ -52,6 +52,8 @@ class _ComposerState extends State<Composer> {
   @override
   void dispose() {
     _shortPress?.cancel();
+    if (_listening) widget.recorder.cancel().ignore();
+    _held = _listening = false; // the finger may still be down
     _text.dispose();
     super.dispose();
   }
@@ -78,7 +80,10 @@ class _ComposerState extends State<Composer> {
     } on Exception {
       allowed = false;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      if (allowed) widget.recorder.cancel().ignore();
+      return;
+    }
     if (!allowed) {
       _held = false;
       return _tell('no_mic', action: ('settings', _chat.system.openSettings));

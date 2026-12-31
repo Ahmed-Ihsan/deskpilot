@@ -76,9 +76,11 @@ final pixel = base64.decode(
 void main() {
   late StillChat chat;
   late FakeRecorder recorder;
+  var cameraRefused = false;
   setUp(() {
     chat = StillChat();
     recorder = FakeRecorder();
+    cameraRefused = false;
   });
 
   Future<void> show(WidgetTester tester, {bool arabic = false, Size size = const Size(400, 800), double text = 1}) async {
@@ -93,7 +95,10 @@ void main() {
       chat: chat,
       recorder: recorder,
       pickPhoto: ({required bool camera}) async => pixel,
-      scanner: (onCode) => TextButton(onPressed: () => onCode('nonsense'), child: const Text('FAKE CAMERA')),
+      scanner: (onCode, onFailed) {
+        if (cameraRefused) onFailed();
+        return TextButton(onPressed: () => onCode('nonsense'), child: const Text('FAKE CAMERA'));
+      },
     ));
     await tester.pump();
   }
@@ -228,6 +233,15 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 10));
     });
 
+    testWidgets('is let go when the page is left', (tester) async {
+      await show(tester);
+      final gesture = await press(tester);
+      chat.change(() => chat.now = ChatState.unlinked);
+      await tester.pump();
+      expect(recorder.calls, ['start', 'cancel']);
+      await gesture.up();
+    });
+
     testWidgets('is not offered when the computer cannot hear', (tester) async {
       chat.hears = false;
       await show(tester);
@@ -277,6 +291,30 @@ void main() {
       await tester.tap(find.text('FAKE CAMERA'));
       await tester.pump();
       expect(find.text('This is not a code of DeskPilot.'), findsOneWidget);
+    });
+
+    testWidgets('after a visit to the settings the camera can be tried again', (tester) async {
+      chat.now = ChatState.unlinked;
+      cameraRefused = true;
+      await show(tester);
+      await tester.tap(find.text('Scan the code'));
+      await tester.pump();
+      expect(find.text('Scan the code'), findsNothing);
+      for (final state in ['inactive', 'hidden', 'paused', 'hidden', 'inactive', 'resumed']) {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.values.byName(state));
+      }
+      await tester.pump();
+      expect(find.text('Scan the code'), findsOneWidget);
+    });
+
+    testWidgets('scanning can be left', (tester) async {
+      chat.now = ChatState.unlinked;
+      await show(tester);
+      await tester.tap(find.text('Scan the code'));
+      await tester.pump();
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      expect(find.text('FAKE CAMERA'), findsNothing);
     });
 
     testWidgets('a removed phone is told so', (tester) async {

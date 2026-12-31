@@ -62,6 +62,12 @@ class Chat extends ChangeNotifier {
   String computerName = '';
 
   Client? _client;
+
+  /// Certificate of the computer that the exchanges belong to.
+  String? _fingerprint;
+
+  /// Number of the latest search; an earlier one that ends later is ignored.
+  int _searches = 0;
   StreamSubscription<Line>? _answering;
   bool _disposed = false;
 
@@ -96,6 +102,7 @@ class Chat extends ChangeNotifier {
   Future<void> link(PairLink link) async {
     await system.holdWifi();
     final computer = await Client.pair(link, await system.name());
+    if (computer.fingerprint != _fingerprint) newChat();
     await store.save(computer);
     _use(computer);
     await search();
@@ -105,19 +112,22 @@ class Chat extends ChangeNotifier {
   Future<void> search() async {
     final client = _client;
     if (client == null || _state == ChatState.asking) return;
+    final number = ++_searches;
+    bool latest() => client == _client && number == _searches;
     _become(ChatState.searching);
     await system.holdWifi();
     try {
       final hello = await client.hello();
-      if (client != _client) return;
+      if (!latest()) return;
       hears = hello.hears;
       documents = hello.documents;
+      if (documents.isEmpty) _withDocuments = false; // its switch is hidden then
       computerName = hello.computer;
       _become(ChatState.ready);
     } on UnknownPhone {
-      await _forget(ChatState.removed);
+      if (latest()) await _forget(ChatState.removed);
     } on LinkProblem {
-      if (client == _client) _become(ChatState.notFound);
+      if (latest()) _become(ChatState.notFound);
     }
   }
 
@@ -137,7 +147,12 @@ class Chat extends ChangeNotifier {
 
   void _use(Computer computer) {
     computerName = computer.name;
-    _client = Client(computer, finder: finder, onMoved: (moved) => unawaited(store.save(moved)));
+    _fingerprint = computer.fingerprint;
+    late final Client client;
+    client = Client(computer, finder: finder, onMoved: (moved) {
+      if (client == _client) unawaited(store.save(moved));
+    });
+    _client = client;
   }
 
   Future<void> _forget(ChatState state) async {

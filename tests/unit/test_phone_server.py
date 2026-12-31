@@ -321,13 +321,50 @@ async def opened(rig):
 
 
 async def test_no_more_than_eight_connections(rig):
-    held = [await opened(rig) for _ in range(8)]
+    held = [await opened(rig) for _ in range(12)]
     await soon(lambda: rig.server.connections == 8)
-    assert await refused(rig)
     for _, writer in held:
         writer.close()
     await soon(lambda: rig.server.connections == 0)
-    assert not await refused(rig)
+
+
+async def test_strangers_cannot_keep_a_linked_phone_out(rig, phone):
+    held = [await opened(rig) for _ in range(8)]
+    await soon(lambda: rig.server.connections == 8)
+    assert (await phone.get("/v1/hello")).status_code == 200
+    for _, writer in held:
+        writer.close()
+
+
+async def test_strangers_cannot_end_an_answer(rig, phone):
+    rig.desk.slow = True
+    asking = asyncio.create_task(lines(phone, text="hi"))
+    await rig.desk.started.wait()
+    held = [await opened(rig) for _ in range(12)]
+    rig.desk.go.set()
+    assert (await asking)[-1]["type"] == "done"
+    for _, writer in held:
+        writer.close()
+
+
+async def test_a_slow_request_to_link_is_let_go(rig, monkeypatch):
+    monkeypatch.setattr(server_module, "HEADER_SECONDS", 0.2)
+    reader, writer = await opened(rig)
+    writer.write(b"POST /v1/pair HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\n{")
+    async with asyncio.timeout(2):
+        assert await reader.read() == b""
+    writer.close()
+
+
+@pytest.mark.skipif(not hasattr(socket, "TCP_USER_TIMEOUT"), reason="only Linux has it")
+async def test_a_phone_that_leaves_without_a_word_is_noticed(rig):
+    """The kernel ends the connection when nothing is confirmed for this long; a test cannot cut the loopback."""
+    _, writer = await opened(rig)
+    await soon(lambda: rig.server.connections == 1)
+    (connection,) = rig.server._open.values()
+    kept = connection._writer.get_extra_info("socket").getsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT)
+    assert kept == server_module.LOST_SECONDS * 1000
+    writer.close()
 
 
 async def test_who_says_nothing_is_let_go(rig, monkeypatch):

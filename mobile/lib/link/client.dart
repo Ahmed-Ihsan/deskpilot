@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -121,11 +122,12 @@ class Client {
   final ComputerFinder? finder;
   final void Function(Computer)? onMoved;
 
-  /// The computer says something every 5 seconds; after this long it is taken as gone.
+  /// The computer takes what is sent and says something every 5 seconds; after this long it is taken as gone.
   final Duration silence;
 
   static const _connecting = Duration(seconds: 3);
   static const _replying = Duration(seconds: 10);
+  static const _piece = 64 * 1024;
 
   /// Links this phone. Throws a [LinkProblem].
   static Future<Computer> pair(PairLink link, String phoneName) async {
@@ -238,9 +240,13 @@ class Client {
       final content = utf8.encode(jsonEncode(body));
       request.headers.contentType = ContentType.json;
       request.contentLength = content.length;
-      request.add(content);
+      // In pieces, so that a slow Wi-Fi has time for a large photo and a dead one is noticed.
+      for (var at = 0; at < content.length; at += _piece) {
+        request.add(Uint8List.sublistView(content, at, min(at + _piece, content.length)));
+        await request.flush().timeout(silence);
+      }
     }
-    return request.close();
+    return request.close().timeout(silence);
   }
 
   Future<HttpClientRequest> _open(HttpClient http, String method, String path) =>

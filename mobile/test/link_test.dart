@@ -220,4 +220,16 @@ void main() {
     final finder = UdpFinder(targets: () async => ['127.0.0.1'], patience: const Duration(milliseconds: 200));
     expect(await finder.find('ab' * 32, 9), isNull);
   });
+
+  test('a computer that takes the question and says nothing is given up', () async {
+    final desk = await FakeComputer.start();
+    final never = Completer<void>();
+    addTearDown(() {
+      never.complete();
+      return desk.stop();
+    });
+    desk.onAsk = (_) => never.future;
+    final client = Client(desk.computer(), silence: const Duration(milliseconds: 300));
+    await expectLater(client.ask(text: 'hi').timeout(const Duration(seconds: 3)), emitsError(isA<NotFound>()));
+  });
 }

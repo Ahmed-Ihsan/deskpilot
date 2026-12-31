@@ -17,6 +17,8 @@ class FakeComputer {
   final requests = <(String, String?, String)>[]; // path, authorization, body
   int helloStatus = 200;
   bool hears = true;
+  List<String> documents = ['عقد.pdf'];
+  Future<void> Function()? beforeHello;
   FutureOr<void> Function(HttpResponse)? onAsk;
 
   int get port => _server.port;
@@ -56,8 +58,9 @@ class FakeComputer {
         final good = (jsonDecode(body) as Map)['code'] == 'code';
         json(good ? 200 : 403, good ? {'id': '1', 'token': 'new-token', 'computer': 'desk'} : {'error': 'bad_code'});
       case '/v1/hello':
+        await beforeHello?.call();
         json(helloStatus, helloStatus == 200
-            ? {'api': 1, 'version': 'x', 'computer': 'desk', 'hears': hears, 'documents': ['عقد.pdf']}
+            ? {'api': 1, 'version': 'x', 'computer': 'desk', 'hears': hears, 'documents': documents}
             : {'error': helloStatus == 401 ? 'unknown_phone' : 'other'});
       case '/v1/stop':
         json(200, {'stopped': true});

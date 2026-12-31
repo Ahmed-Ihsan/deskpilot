@@ -37,7 +37,8 @@ and the linked phones, each with Remove. While a phone is being answered the win
 - Photos and recordings stay in memory on the computer. The audit log gets no question, answer or photo from a phone.
 - One question at a time for the whole computer, as today. A busy computer tells the phone; nothing is queued.
 - A phone can stop only its own question. The computer's Stop ends both kinds.
-- If the connection breaks, the question is stopped. The app keeps what arrived and offers "Ask again" *(my call)*.
+- If the connection breaks, the question is stopped: at once when it is closed, within about 15 seconds when the phone just
+  leaves the network. The app keeps what arrived and offers "Ask again" *(my call)*.
 - The chat lives in the app's memory only and is gone when the app is closed *(my call)*.
 
 ## Approaches
