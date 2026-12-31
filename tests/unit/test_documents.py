@@ -5,6 +5,7 @@ import json
 import stat
 import tracemalloc
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -38,7 +39,7 @@ from deskpilot.events import (
     ScreenContext,
     TextIntent,
 )
-from deskpilot.platform.read_documents import read_document
+from deskpilot.platform.read_documents import page_title, read_document
 from deskpilot.ui.popup import Popup
 
 CONTENT = Path(__file__).parents[2] / "bench/screen/content"
@@ -383,3 +384,62 @@ def test_the_paper_button_opens_the_documents_and_goes_back(window):
     assert not window.documents.isHidden() and window._with_documents
     window.documents_button.click()
     assert window.documents.isHidden() and not window._with_documents
+
+
+# ---------------------------------------------------------------- web pages
+
+def html(folder, body):
+    (folder / "page.html").write_text(body, encoding="utf-8")
+    return read_document(folder / "page.html").pages[0]
+
+
+def test_menus_and_forms_stay_out_of_web_pages(tmp_path):
+    text = html(tmp_path, "<nav>Menu</nav><main><header><h1>Title</h1></header><p>Body " + "word " * 60 + "</p></main>"
+                          "<form><select><option>Pick</option></select><button>Send</button></form><footer>Foot</footer>")
+    assert "# Title" in text and "Body" in text
+    assert not any(word in text for word in ("Menu", "Foot", "Pick", "Send"))
+    text = html(tmp_path, "<div><nav>Menu</div><p>Still here " + "word " * 60 + "</p>")
+    assert "Still here" in text and "Menu" not in text
+
+
+def test_a_page_that_is_all_menu_or_form_is_still_read(tmp_path):
+    assert "the only text" in html(tmp_path, "<header>the only text of this file</header>")
+    assert "Inside" in html(tmp_path, "<form>Inside a form, like whole pages of some sites</form>")
+
+
+def test_the_title_of_a_page():
+    assert page_title("<head><title>\n Bayt &amp;\n Hikma </title></head><svg><title>icon</title></svg>") == "Bayt & Hikma"
+    assert page_title("<p>none</p>") == ""
+
+
+def web_source(folder, name="abc.html"):
+    folder.mkdir(exist_ok=True)
+    return replace(doc(folder, name, "text"), name="A page", url="https://example.org/a", fetched="2026-12-31")
+
+
+def test_libraries_without_web_addresses_still_load(tmp_path):
+    Library(tmp_path / "library").add(doc(tmp_path, "a.txt", "text"))
+    [stored] = (tmp_path / "library").iterdir()
+    data = json.loads(stored.read_text())
+    del data["url"], data["fetched"]
+    stored.write_text(json.dumps(data))
+    assert [d.url for d in Library(tmp_path / "library").documents] == [""]
+
+
+def test_removing_a_web_source_deletes_its_copy_and_no_other_file(tmp_path):
+    library = Library(tmp_path / "library", web_folder=tmp_path / "web")
+    inside, outside = web_source(tmp_path / "web"), web_source(tmp_path / "mine")
+    for document in (inside, outside):
+        library.add(document)
+        library.remove(document.id)
+    assert not Path(inside.path).exists() and Path(outside.path).exists()
+
+
+def test_a_copy_that_is_read_again_keeps_its_address(tmp_path):
+    library = Library(web_folder=tmp_path / "web")
+    known = web_source(tmp_path / "web")
+    library.add(known)
+    Path(known.path).write_text("<p>read again</p>")
+    library.add(read_document(Path(known.path)))
+    [again] = library.documents
+    assert (again.name, again.url, again.fetched) == ("A page", known.url, known.fetched)
