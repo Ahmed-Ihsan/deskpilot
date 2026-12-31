@@ -181,7 +181,7 @@ class DeskPilotApp:
             language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
             place=WindowPlace(state_dir() / "window.json"), companion=self.cfg.ui.companion, can_control=SYSTEM == "linux",
             who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom,
-            sees=choice.see_screen)
+            sees=choice.see_screen, web_ready=choice.web)
         popup.hide_requested.connect(self.toggle)
         popup.quit_requested.connect(self._quit.set)
         popup.screen_allowed.connect(self._allow_screen)

@@ -752,7 +752,8 @@ class Orchestrator:
 
     def publish_library(self) -> None:
         self._publish(LibraryChanged(tuple(
-            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0, len(d.scans)) for d in self._library.documents)))
+            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0, len(d.scans), bool(d.url))
+            for d in self._library.documents)))
 
     async def _add_documents(self, paths: Sequence[str]) -> None:
         """Read files in the background; each failure is told and does not stop the others."""

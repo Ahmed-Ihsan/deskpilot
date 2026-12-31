@@ -193,6 +193,8 @@ class DocumentInfo:
     pages: int = 0
     #: scanned pages that still have to be read
     scans_left: int = 0
+    #: downloaded from the web
+    web: bool = False
 
 
 @dataclass(frozen=True)

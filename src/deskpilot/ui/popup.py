@@ -33,9 +33,18 @@ from deskpilot.core.study_files import AUDIO_FILES, DOCUMENT_FILES
 from deskpilot.core.suhail import greeting
 from deskpilot.core.system_status import SystemStatus
 from deskpilot.core.text_tools import MAX_CHARACTERS
+from deskpilot.core.web_search import asks_for_web
 from deskpilot.events import (
     AddDocumentsIntent,
+    AddSourcesIntent,
     AnswerSources,
+    SearchWebIntent,
+    SetUpWebIntent,
+    SourcesAdded,
+    SourcesFound,
+    UpdateWebIntent,
+    WebSetupNeeded,
+    WebStep,
     LectureIntent,
     LectureReady,
     LessonIntent,
@@ -120,6 +129,7 @@ from deskpilot.ui.widgets import (
     ResizeHandle,
     ScreenStrip,
     SkyCard,
+    SourcesPanel,
     StartView,
     SystemPanel,
     describe_action,
@@ -230,6 +240,7 @@ class Popup(QWidget):
         pack: Specialty = GENERAL,
         custom: Sequence[Specialty] = (),
         sees: bool = True,
+        web_ready: bool = False,
     ) -> None:
         super().__init__(parent)
         self._phone_active = False  # a linked phone is being answered
@@ -244,6 +255,8 @@ class Popup(QWidget):
         self._language = language
         self._can_control = can_control
         self._sees = sees
+        self._web_ready = web_ready
+        self._web_request = ""  # what sources were added for
         self._told = ""  # the last error, which the end of the task repeats
         self._t = translator(language, address, self._voice)
         self._place = place or WindowPlace()
@@ -327,7 +340,13 @@ class Popup(QWidget):
         self.documents = DocumentsPanel(self._t)
         self.documents.add_clicked.connect(self._pick_documents)
         self.documents.remove_clicked.connect(lambda i: self._send_intent(RemoveDocumentIntent(i)))
+        self.documents.web_clicked.connect(self._search_web)
         layout.addWidget(self.documents)
+        self.sources = SourcesPanel(self._t)
+        self.sources.setup_wanted.connect(self._set_up_web)
+        self.sources.chosen.connect(self._add_sources)
+        self.sources.cancel_button.clicked.connect(self._fit_height)
+        layout.addWidget(self.sources)
         self.setAcceptDrops(True)
 
         self.conversation = ConversationView()
@@ -624,6 +643,9 @@ class Popup(QWidget):
         elif name == "end":
             self._choose_agent(None)
             self.conversation.add_line(self._t("lesson_over"), MUTED_COLOR)
+        elif name == "answer":
+            self._ask_documents(True)
+            self._ask(self._web_request)
         elif self._in_lesson:
             self._say_in_lesson(self._t(f"lesson_{name}"))
         else:
@@ -666,6 +688,8 @@ class Popup(QWidget):
         self.size_action.setEnabled(self._place.size is not None)
         self.size_action.triggered.connect(self._reset_size)
         self._add_text_menu(menu)
+        if self._web_ready:
+            menu.addAction(self._t("web_update")).triggered.connect(lambda: self._send_intent(UpdateWebIntent()))
         self.phones_action = menu.addAction(self._t("phones"))
         self.phones_action.triggered.connect(self.phones_wanted)
         menu.addAction(self._t("change_companion")).triggered.connect(self.setup_wanted)
@@ -720,6 +744,51 @@ class Popup(QWidget):
         self._reading_documents = True
         self.conversation.add_line(self._t("documents_reading", n=len(paths)), MUTED_COLOR)
         self._send_intent(AddDocumentsIntent(tuple(paths)))
+        self._fit_height()
+
+    # ------------------------------------------------------------ sources from the web
+
+    def _search_web(self) -> None:
+        """Search for what is typed, or begin the request that is still missing."""
+        typed = self.input.text().strip()
+        request = asks_for_web(typed) or typed
+        if not request or request == self._t("web_prefix").strip():
+            self.input.setText(self._t("web_prefix"))
+            self.input.setFocus()
+            return
+        self.input.clear()
+        self._looking = False
+        self.conversation.add_line(self._t("web_prefix") + request, USER_COLOR)
+        self._send_intent(SearchWebIntent(request))
+        self._fit_height()
+
+    def _set_up_web(self, request: str) -> None:
+        self._looking = False
+        self._send_intent(SetUpWebIntent(request))
+        self._fit_height()
+
+    def _add_sources(self, numbers: tuple[int, ...]) -> None:
+        self._ask_documents(True)
+        self._looking = False
+        self._send_intent(AddSourcesIntent(numbers))
+        self._fit_height()
+
+    def _show_web_step(self, step: WebStep) -> None:
+        if step.kind == "ready" and not self._web_ready:
+            self._web_ready = True
+            self.settings_button.setMenu(self._build_settings_menu())
+        if step.kind == "phrase":
+            self.sources.put_away()  # the earlier list can no longer be added
+        color = {"ready": OK_COLOR, "refused": WARN_COLOR}.get(step.kind, MUTED_COLOR)
+        self.conversation.add_line(self._t(f"web_step_{step.kind}", what=f"\u2068{step.what}\u2069"), color)
+        self._fit_height()
+
+    def _show_added(self, done: SourcesAdded) -> None:
+        if done.added:
+            self.conversation.add_line(self._t("web_added", n=done.added), OK_COLOR)
+            self._web_request = done.request
+            self._offer = ("answer",)
+            self._react(Act.HAPPY)
         self._fit_height()
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802 - Qt override
@@ -796,15 +865,19 @@ class Popup(QWidget):
             self.conversation.add_line(self._t("project_unchecked", names=names), WARN_COLOR)
         self._fit_height()
 
-    def _show_sources(self, sources) -> None:
+    def _show_sources(self, sources, links=()) -> None:
         """Under the answer, so every letter in it can be looked up."""
+        pages = {label: (url, day) for label, url, day in links}
         names = []
         mark = "\u200f" if self._language == "ar" else ""
         for label, name, page in sources:
             where = self._t("source_page", name=name, n=page) if page else f"\u2068{name}\u2069"
+            if label in pages:
+                where = self._t("source_fetched", where=where, day=pages[label][1])
             # Without the mark, the Latin letter turns an Arabic entry around.
             names.append(f"{mark}[{label}] {where}")
-        self.conversation.add_sources(self._t("sources"), names)
+        self.conversation.add_sources(
+            self._t("sources"), names, [pages.get(label, ("",))[0] for label, _, _ in sources])
         self._fit_height()
 
     def _ask_about_computer(self, on: bool) -> None:
@@ -1133,7 +1206,7 @@ class Popup(QWidget):
             for layout in self.findChildren(QLayout):
                 layout.invalidate()  # else they answer with the heights of the old text until later
             self.conversation.write_again()
-            for panel in (self.screens, self.gauges, self.documents):
+            for panel in (self.screens, self.gauges, self.documents, self.sources):
                 panel.fit_text()
             self._show_text_size()
             self._fit_height()
@@ -1278,7 +1351,7 @@ class Popup(QWidget):
             return
         self._offer = ()
         self.chips.offer(())
-        self._looking = self._agent is not None or self._about_screen
+        self._looking = (self._agent is not None or self._about_screen) and not (self._agent is None and asks_for_web(text))
         self.conversation.add_line(text, USER_COLOR)
         self._send_intent(TextIntent(text, self.mode, self.agent, self._with_suhail, self._with_computer,
                                      self._with_documents, project=self._project))
@@ -1393,6 +1466,7 @@ class Popup(QWidget):
                 if self._in_lesson or self.chips.chips:
                     self._choose_agent(None)
                 self.screens.hide()
+                self.sources.put_away()
                 self._fit_height()
             case ShareProposed():
                 self._sharing = True
@@ -1419,8 +1493,21 @@ class Popup(QWidget):
                         self._react(Act.HAPPY)
                 if self._with_documents:
                     self._fit_height()
-            case AnswerSources(sources=sources):
-                self._show_sources(sources)
+            case AnswerSources(sources=sources, links=links):
+                self._show_sources(sources, links)
+            case WebSetupNeeded(request=request):
+                self.sources.show_setup(request)
+                self._fit_height()
+            case WebStep():
+                self._show_web_step(event)
+            case SourcesFound(sources=found):
+                if found:
+                    self.sources.show_sources(found)
+                else:
+                    self.conversation.add_line(self._t("web_nothing"), WARN_COLOR)
+                self._fit_height()
+            case SourcesAdded():
+                self._show_added(event)
             case ProjectOpened():
                 self._enter_project(event)
             case ProjectStep():
@@ -1490,6 +1577,7 @@ class Popup(QWidget):
                 self._fit_height()
 
     def _apply_state(self, state: AgentState) -> None:
+        self.sources.set_busy(state is not AgentState.IDLE)
         color = _STATE_COLOR[state]
         color = accent() if color == _ACCENT else color
         words = "thinking_quietly" if state is AgentState.THINKING and not (

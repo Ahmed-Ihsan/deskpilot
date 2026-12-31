@@ -17,11 +17,12 @@ _ROWS_SHOWN = 4
 _NAME_WIDTH, _NAME_SIZE = 270, 13
 _MARGIN = 10
 #: Colour of the small tile with the kind of a file; the usual ones of each program, made softer.
-_KINDS = {"pdf": "#ff9a8f", "docx": "#8fb8ff", "xlsx": "#86dfab", "csv": "#86dfab", "tsv": "#86dfab", "pptx": "#f6c263"}
+_KINDS = {"pdf": "#ff9a8f", "docx": "#8fb8ff", "xlsx": "#86dfab", "csv": "#86dfab", "tsv": "#86dfab", "pptx": "#f6c263", "web": "#8fd3e8"}
 
 
 class DocumentsPanel(QWidget):
     add_clicked = Signal()
+    web_clicked = Signal()
     remove_clicked = Signal(str)
 
     def __init__(self, translate: Translate) -> None:
@@ -37,8 +38,15 @@ class DocumentsPanel(QWidget):
         self.add_button.setIcon(icon("new", MUTED, 16))
         self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_button.clicked.connect(self.add_clicked)
+        self.web_button = QPushButton(translate("web_search"))
+        self.web_button.setProperty("chip", "true")
+        self.web_button.setIcon(icon("web", MUTED, 16))
+        self.web_button.setToolTip(translate("web_tip"))
+        self.web_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.web_button.clicked.connect(self.web_clicked)
         head = QHBoxLayout()
         head.addWidget(self.summary, 1)
+        head.addWidget(self.web_button)
         head.addWidget(self.add_button)
 
         self._rows = QVBoxLayout()
@@ -97,14 +105,14 @@ class DocumentsPanel(QWidget):
         remove.setIcon(icon("close", MUTED, 16))
         remove.setIconSize(QSize(px(16), px(16)))
         label = self._t("documents_remove", name=document.name)
-        remove.setToolTip(self._t("documents_remove_tip"))
+        remove.setToolTip(self._t("documents_remove_web" if document.web else "documents_remove_tip"))
         remove.setAccessibleName(label)
         remove.setCursor(Qt.CursorShape.PointingHandCursor)
         remove.clicked.connect(lambda: self.remove_clicked.emit(document.id))
         line = QHBoxLayout(row)
         line.setContentsMargins(4, 0, 0, 0)
         line.setSpacing(8)
-        for widget in (_kind_tile(document.name), name, amount):
+        for widget in (_kind_tile("page.web" if document.web else document.name), name, amount):
             line.addWidget(widget)
         line.addStretch(1)
         line.addWidget(remove)
