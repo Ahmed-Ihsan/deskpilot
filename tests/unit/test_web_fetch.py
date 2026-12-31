@@ -51,7 +51,7 @@ async def test_a_page_is_saved_privately_with_its_title(tmp_path):
 
 @pytest.mark.parametrize("addresses", [
     ["127.0.0.1"], ["10.0.0.1"], ["192.168.1.1"], ["169.254.1.1"], ["::1"], ["fd00::1"], ["::ffff:127.0.0.1"], ["0.0.0.0"],
-    ["64:ff9b::7f00:1"], ["2002:7f00:1::"], ["224.0.0.1"], [PUBLIC, "192.168.1.1"], []])
+    ["64:ff9b::7f00:1"], ["2002:7f00:1::"], ["fec0::1"], ["::127.0.0.1"], ["::5db8:d70e"], ["224.0.0.1"], [PUBLIC, "192.168.1.1"], []])
 async def test_local_addresses_are_refused(tmp_path, addresses):
     web = Web(tmp_path, names={"trick.example": addresses})
     await web.refused("https://trick.example/")

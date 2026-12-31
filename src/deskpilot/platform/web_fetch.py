@@ -31,6 +31,8 @@ _REDIRECTS = 5
 _LEAST_TEXT = 600
 _META_CHARSET = re.compile(rb"<meta[^>]+charset=[\"']?([\w-]+)", re.I)
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+#: An old way to write IPv4 addresses, no longer in use
+_IPV4_COMPATIBLE = ipaddress.ip_network("::/96")
 
 #: (name, port) to addresses
 Resolve = Callable[[str, int], Awaitable[list[str]]]
@@ -156,6 +158,8 @@ def _is_public(address: str) -> bool:
     except ValueError:
         return False
     if isinstance(ip, ipaddress.IPv6Address):
+        if ip.is_site_local or ip in _IPV4_COMPATIBLE:  # Python calls both global
+            return False
         # Some IPv6 addresses only wrap an IPv4 one, which may be local.
         inner = ip.ipv4_mapped or ip.sixtofour or (ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF) if ip in _NAT64 else None)
         if inner is not None:

@@ -128,6 +128,8 @@ class DeskPilotApp:
         await self._start_engine()
         await self._check_model(ErrorEvent)
         self.orch.study_documents()  # what an earlier run did not finish
+        if self.profile.web:
+            self._spawn(self.web.clean_up())
         if SYSTEM == "linux":
             self._spawn(self._start_platform(ErrorEvent))
         else:

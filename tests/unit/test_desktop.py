@@ -301,3 +301,19 @@ async def test_quitting_stops_the_web_search(desktop, monkeypatch):
     async with asyncio.timeout(10):
         assert await running == 0
     assert did == ["rm", "run", "rm"]
+
+
+@pytest.mark.parametrize("web", [True, False])
+async def test_a_start_removes_what_a_crash_left_running(desktop, monkeypatch, web):
+    cleaned = []
+
+    async def clean_up(self):
+        cleaned.append(True)
+
+    monkeypatch.setattr("deskpilot.platform.searxng.SearxNG.clean_up", clean_up)
+    monkeypatch.setattr("deskpilot.profile.ProfileStore.load", lambda self: Profile(ready=True, web=web))
+    app, _, running = await desktop("darwin", Access())
+    app.popup.off_button.click()
+    async with asyncio.timeout(10):
+        assert await running == 0
+    assert cleaned == [True] * web

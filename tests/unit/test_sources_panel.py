@@ -5,7 +5,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QRect, QUrl
+from PySide6.QtCore import QRect, Qt, QUrl
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QLabel
 
 from deskpilot.core.web_search import Source
@@ -93,6 +94,26 @@ def test_the_web_button_searches_what_is_typed(make):
     popup.input.setText("DHT22")
     popup.documents.web_button.click()
     assert popup.sent == [SearchWebIntent("قانون أوم"), SearchWebIntent("DHT22")] and popup.input.text() == ""
+
+
+@pytest.mark.parametrize("language,other", [("ar", "Search the web for"), ("en", "ابحث في الويب عن")])
+def test_the_beginning_of_a_request_in_the_other_language_is_not_searched(make, language, other):
+    popup = make(language=language)
+    popup.documents_button.click()
+    popup.input.setText(other)
+    popup.documents.web_button.click()
+    assert popup.sent == [] and popup.input.text() == popup._t("web_prefix")
+
+
+def test_the_up_key_brings_a_web_request_back(make):
+    popup = make()
+    popup.documents_button.click()
+    popup.input.setText("DHT22")
+    popup.documents.web_button.click()
+    QTest.keyClick(popup, Qt.Key.Key_Up)
+    assert popup.input.text() == "search the web for DHT22"
+    popup.documents.web_button.click()
+    assert popup.sent == [SearchWebIntent("DHT22")] * 2
 
 
 def test_a_typed_request_does_not_claim_to_read_the_screen(make):

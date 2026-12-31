@@ -1,5 +1,6 @@
 """SearXNG in a container of its own, reachable from this computer only."""
 
+import asyncio
 import json
 import re
 from urllib.parse import parse_qs
@@ -19,11 +20,18 @@ class Box:
         self.calls, self.requests, self.fails = [], [], fails or {}
         self.reply = reply or {"results": [], "unresponsive_engines": []}
         self.healthy = True
+        #: the image that is there, the one a download brings, and how many names the old one keeps
+        self.image, self.newer, self.tags = "", "", 0
         self.searx = SearxNG(folder, 47801, run=self.run, transport=httpx.MockTransport(self.handle),
                              which=lambda name: f"/usr/bin/{name}" if name in programs else None)
 
     async def run(self, *argv):
         self.calls.append(argv)
+        if argv[1] == "pull":
+            self.image = self.newer or self.image
+        if argv[1] == "image":
+            tags = self.tags if argv[-1] == "old" else 1
+            return (0, f"{self.image if argv[-1] == searxng.IMAGE else argv[-1]} {tags}\n") if self.image else (125, "no such image")
         return (125, self.fails[argv[1]]) if argv[1] in self.fails else (0, "")
 
     def handle(self, request):
@@ -96,6 +104,15 @@ async def test_a_taken_port_is_told_with_its_number(tmp_path, output):
         await Box(tmp_path, fails={"run": output}).searx.start()
 
 
+@pytest.mark.parametrize("output", [
+    'Error: creating container storage: the container name "deskpilot-searxng" is already in use by 5f0. You have to remove it',
+    'Conflict. The container name "/deskpilot-searxng" is already in use by container "5f0".'])
+async def test_a_container_that_is_in_the_way_is_not_called_a_taken_port(tmp_path, output):
+    with pytest.raises(SearchError, match="deskpilot-searxng") as error:
+        await Box(tmp_path, fails={"run": output}).searx.start()
+    assert "port" not in str(error.value)
+
+
 async def test_a_deleted_download_asks_for_setup(tmp_path):
     with pytest.raises(SearchError, match="Update web search"):
         await Box(tmp_path, fails={"run": "Error: searxng: image not known"}).searx.start()
@@ -155,3 +172,40 @@ async def test_an_update_replaces_a_running_one(tmp_path):
     await box.searx.start()
     await box.searx.update()
     assert [call[1] for call in box.calls][-3:] == ["pull", "rm", "run"]
+
+
+async def test_an_update_removes_the_old_download_after_the_new_one_runs(tmp_path):
+    box = Box(tmp_path)
+    box.image, box.newer = "old", "new"
+    await box.searx.start()
+    await box.searx.update()
+    assert [call[1:] for call in box.did("rmi")] == [("rmi", "old")]
+    assert box.calls.index(box.did("rmi")[0]) > box.calls.index(box.did("run")[-1])
+
+
+@pytest.mark.parametrize("image,newer,tags", [("old", "old", 0), ("", "new", 0), ("old", "new", 1)])
+async def test_an_update_keeps_a_download_that_is_current_or_has_another_name(tmp_path, image, newer, tags):
+    box = Box(tmp_path)
+    box.image, box.newer, box.tags = image, newer, tags
+    await box.searx.update()
+    assert box.did("pull") and not box.did("rmi")
+
+
+async def test_an_old_download_that_stays_does_not_fail_the_update(tmp_path):
+    box = Box(tmp_path, fails={"rmi": "image is in use by a container"})
+    box.image, box.newer = "old", "new"
+    await box.searx.update()
+    assert box.did("rmi")
+
+
+async def test_what_a_crash_left_running_is_removed(tmp_path):
+    box = Box(tmp_path)
+    await box.searx.clean_up()
+    assert [call[1] for call in box.calls] == ["rm"] and box.calls[0][-1] == "deskpilot-searxng"
+    await Box(tmp_path, ()).searx.clean_up()  # neither Podman nor Docker: nothing to do
+
+
+async def test_cleaning_up_never_removes_the_one_in_use(tmp_path):
+    box = Box(tmp_path)
+    await asyncio.gather(box.searx.start(), box.searx.clean_up())
+    assert [call[1] for call in box.calls] == ["rm", "run"]

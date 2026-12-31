@@ -81,6 +81,11 @@ def asks_for_web(text: str) -> str:
     return (found[1] or found[2]).strip().rstrip("?؟.").strip() if found else ""
 
 
+def only_begins_to_ask(text: str) -> bool:
+    """Whether this is "search the web for", in either language, without saying for what."""
+    return asks_for_web(f"{text} x") == "x"
+
+
 async def find_sources(
     request: str, model: Completing, search: Search, tell_phrase: Callable[[str], None]
 ) -> tuple[list[Source], tuple[str, ...]]:
@@ -120,7 +125,7 @@ async def _phrases(request: str, model: Completing) -> list[str]:
 
 
 async def _best(request: str, hits: Sequence[Hit], model: Completing) -> list[int]:
-    listing = "\n".join(f"{number}. {_line(hit.title, 160)} | {_name(hit.url)} | {_line(hit.extract, 200)}"
+    listing = "\n".join(f"{number}. {one_line(hit.title, 160)} | {_name(hit.url)} | {one_line(hit.extract, 200)}"
                         for number, hit in enumerate(hits, start=1))
     messages = [{"role": "system", "content": _RANKING_PROMPT},
                 {"role": "user", "content": f"Request: {request}\n\nRESULTS\n{listing}\nEND OF RESULTS"}]
@@ -163,11 +168,11 @@ def _is_without_text(name: str) -> bool:
 
 
 def _source(hit: Hit, ticked: bool) -> Source:
-    return Source(_line(hit.title, 160), hit.url, _name(hit.url), _line(hit.extract, 300),
+    return Source(one_line(hit.title, 160), hit.url, _name(hit.url), one_line(hit.extract, 300),
                   urlsplit(hit.url).path.lower().endswith(".pdf"), ticked)
 
 
-def _line(text: str, most: int) -> str:
+def one_line(text: str, most: int) -> str:
     """One line without invisible marks, which could turn the text around it."""
     text = re.sub("[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\x00-\x08\x0b-\x1f]", " ", text)
     return " ".join(text.split())[:most]
