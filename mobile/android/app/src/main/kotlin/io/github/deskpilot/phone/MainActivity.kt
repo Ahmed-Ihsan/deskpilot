@@ -31,6 +31,10 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
                     result.success(null)
                 }
+                "forgetPhotos" -> {
+                    cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                    result.success(null)
+                }
                 "name" -> result.success(Build.MODEL)
                 else -> result.notImplemented()
             }

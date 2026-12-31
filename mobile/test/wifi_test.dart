@@ -30,6 +30,7 @@ void main() {
     expect(await PhoneSystem().holdWifi(), isFalse);
     await PhoneSystem().releaseWifi();
     await PhoneSystem().keepScreenOn(true);
-    expect(calls, ['holdWifi null', 'releaseWifi null', 'keepScreenOn true']);
+    await PhoneSystem().forgetPhotos();
+    expect(calls, ['holdWifi null', 'releaseWifi null', 'keepScreenOn true', 'forgetPhotos null']);
   });
 }

@@ -1,17 +1,51 @@
-# phone
+# DeskPilot on the phone
 
-A new Flutter project.
+An Android app that asks the models of your computer over the local network, also without internet. It needs DeskPilot on the
+computer with "Phones…" switched on. How it is meant to work: [the design](../docs/superpowers/specs/2026-12-31-phone-app-design.md).
 
-## Getting Started
+| Folder | Contents |
+|---|---|
+| `lib/link/` | the connection: QR link, certificate check, search for a moved computer, Wi-Fi without internet |
+| `lib/chat/` | the chat and the recorder |
+| `lib/ui/` | the two pages, words in Arabic and English, colours |
 
-This project is a starting point for a Flutter application.
+```bash
+flutter test && flutter analyze
+```
 
-A few resources to get you started if this is your first Flutter project:
+## Make the APK
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Once, make your own signing key. `keytool` asks for a password. Keep the file and the password: without them an installed app
+cannot be updated, only removed and installed again.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+keytool -genkeypair -v -keystore ~/deskpilot-phone.jks -alias deskpilot -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then write `android/key.properties` (git ignores it, and `*.jks`):
+
+```
+storeFile=/home/you/deskpilot-phone.jks
+storePassword=…
+keyAlias=deskpilot
+keyPassword=…
+```
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Nearly every phone takes `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Copy it to the phone, open it and allow the
+installation from this source. Without a key, `flutter build apk --debug` makes a large and slow APK for trying things out; it has
+to be removed before the signed one can be installed.
+
+## What the app may do
+
+| Permission | For |
+|---|---|
+| Internet | the local network; Android has no permission for that alone. The app connects to private addresses only |
+| Network state, change network | stay on a Wi-Fi that has no internet while mobile data is on |
+| Microphone, camera | asked for on first use: spoken questions, the QR code and photos |
+
+The link to the computer is kept encrypted with a key of the Android Keystore and is not part of backups. The chat, photos and
+recordings are kept in memory only.

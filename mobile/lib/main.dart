@@ -37,7 +37,11 @@ Future<Uint8List?> pickPhoto({required bool camera}) async {
     maxHeight: 1600,
     imageQuality: 85,
   );
-  return file?.readAsBytes();
+  try {
+    return await file?.readAsBytes();
+  } finally {
+    await PhoneSystem().forgetPhotos();
+  }
 }
 
 class PhoneApp extends StatefulWidget {

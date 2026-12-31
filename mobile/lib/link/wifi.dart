@@ -15,6 +15,9 @@ class PhoneSystem {
   /// The page of this app in the system settings, for a permission that was refused for good.
   Future<void> openSettings() => _call<void>('openSettings');
 
+  /// Deletes the copies that the camera and the gallery leave in the app's cache.
+  Future<void> forgetPhotos() => _call<void>('forgetPhotos');
+
   /// How the phone calls itself, such as "Pixel 9".
   Future<String> name() async => await _call<String>('name') ?? '';
 
