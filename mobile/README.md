@@ -15,14 +15,21 @@ flutter test && flutter analyze
 
 ## Make the APK
 
-Once, make your own signing key. `keytool` asks for a password. Keep the file and the password: without them an installed app
-cannot be updated, only removed and installed again.
+Once, make your own signing key. Keep the file and its password, also somewhere outside this computer: without them an
+installed app cannot be updated, only removed and installed again.
+
+```bash
+./make-key.sh
+```
+
+It asks for a password in a window (needs `zenity`, `keytool` and Linux or macOS), then writes `~/deskpilot-phone.jks` and
+`android/key.properties`, readable by you only. Git ignores both kinds of file. By hand it is:
 
 ```bash
 keytool -genkeypair -v -keystore ~/deskpilot-phone.jks -alias deskpilot -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Then write `android/key.properties` (git ignores it, and `*.jks`):
+and `android/key.properties` with:
 
 ```
 storeFile=/home/you/deskpilot-phone.jks
@@ -30,6 +37,8 @@ storePassword=…
 keyAlias=deskpilot
 keyPassword=…
 ```
+
+Then:
 
 ```bash
 flutter build apk --release --split-per-abi
