@@ -262,3 +262,11 @@ def test_a_config_that_is_not_utf8_is_a_config_error(tmp_path):
     path.write_bytes(b'[model]\nname = "\xff"\n')
     with pytest.raises(ConfigError, match="invalid TOML"):
         load_config(path)
+
+
+@pytest.mark.parametrize("port", [80, 70000])
+def test_a_web_port_outside_1024_to_65535_is_refused(tmp_path, port):
+    path = tmp_path / "config.toml"
+    path.write_text(f"[web]\nport = {port}\n")
+    with pytest.raises(ConfigError, match=r"\[web\]"):
+        load_config(path)
