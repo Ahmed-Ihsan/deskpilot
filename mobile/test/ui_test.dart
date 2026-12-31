@@ -9,6 +9,7 @@ import 'package:phone/link/client.dart';
 import 'package:phone/link/wifi.dart';
 import 'package:phone/main.dart';
 import 'package:phone/ui/answer.dart';
+import 'package:phone/ui/composer.dart';
 import 'package:phone/ui/words.dart';
 
 import 'chat_test.dart' show MemoryStore;
@@ -198,6 +199,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Hold the microphone while talking'), findsOneWidget);
       expect((recorder.calls.join(' '), chat.spoken.length), ('start cancel', 0));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('is not covered by the words about it', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('Hold to talk'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getBottomLeft(find.byType(SnackBar)).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(Composer)).dy));
+      final gesture = await press(tester);
+      expect(find.text('Listening. Slide away to cancel'), findsOneWidget);
+      await gesture.up();
       await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 

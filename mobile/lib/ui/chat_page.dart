@@ -24,12 +24,21 @@ class ChatPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: Column(
-          children: [
-            _header(context),
-            Expanded(child: chat.exchanges.isEmpty ? _empty() : _list()),
-            Composer(chat: chat, words: words, recorder: recorder, pickPhoto: pickPhoto),
-          ],
+        // Messages belong to the inner scaffold: at the bottom of the screen they would cover the composer.
+        child: ScaffoldMessenger(
+          child: Column(
+            children: [
+              _header(context),
+              Expanded(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  resizeToAvoidBottomInset: false, // the outer one does
+                  body: chat.exchanges.isEmpty ? _empty() : _list(),
+                ),
+              ),
+              Composer(chat: chat, words: words, recorder: recorder, pickPhoto: pickPhoto),
+            ],
+          ),
         ),
       );
 

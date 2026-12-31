@@ -44,6 +44,13 @@ abstract final class Sky {
       fontFamily: 'IBM Plex Sans Arabic',
       scaffoldBackgroundColor: night,
       splashFactory: InkSparkle.splashFactory,
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: ink,
+        contentTextStyle: const TextStyle(fontFamily: 'IBM Plex Sans Arabic', color: text, fontSize: 14),
+        actionTextColor: accent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
       textTheme: const TextTheme(
         bodyLarge: TextStyle(fontSize: 16, height: 1.55),
         bodyMedium: TextStyle(fontSize: 15, height: 1.5),
