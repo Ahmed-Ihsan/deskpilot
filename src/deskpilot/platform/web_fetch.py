@@ -1,0 +1,176 @@
+"""Downloads one page or PDF that the user chose as a source.
+
+The address comes from a search engine, so it is not trusted: it must be public, also after a redirect,
+and the connection goes to the very address that was checked. Nothing is remembered between downloads.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import ipaddress
+import os
+import re
+import socket
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from importlib import metadata
+from pathlib import Path
+from urllib.parse import unquote
+
+import httpx
+
+from deskpilot.core.documents import DocumentError
+from deskpilot.platform.read_documents import page_text, page_title
+
+MAX_BYTES = 30 * 1024 * 1024
+TIME_LIMIT_S = 30.0
+_CONNECT_S = 6.0
+_REDIRECTS = 5
+#: A page with less text needs scripts or a login, or is only a video.
+_LEAST_TEXT = 600
+_META_CHARSET = re.compile(rb"<meta[^>]+charset=[\"']?([\w-]+)", re.I)
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+#: (name, port) to addresses
+Resolve = Callable[[str, int], Awaitable[list[str]]]
+
+
+@dataclass(frozen=True)
+class Fetched:
+    path: Path
+    title: str
+    url: str
+
+
+def user_agent() -> str:
+    """Sites such as Wikipedia only answer programs that say who they are."""
+    try:
+        version = "/" + metadata.version("deskpilot")
+    except metadata.PackageNotFoundError:  # the packaged program
+        version = ""
+    return f"DeskPilot{version} (+https://github.com/Ahmed-Ihsan/deskpilot)"
+
+
+class WebFetcher:
+    def __init__(self, folder: Path, resolve: Resolve | None = None,
+                 transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self._folder = folder
+        self._resolve = resolve or _look_up
+        self._transport = transport
+
+    async def fetch(self, url: str) -> Fetched:
+        """Raises DocumentError with the reason in both languages."""
+        site = _site(url)
+        try:
+            async with asyncio.timeout(TIME_LIMIT_S):
+                body, kind = await self._download(url)
+        except TimeoutError:
+            raise DocumentError(f"{site}: took too long / استغرق وقتاً طويلاً") from None
+        except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
+            raise DocumentError(f"{site}: could not be reached / تعذر الوصول إليه") from None
+        return await asyncio.to_thread(self._keep, url, site, body, kind)
+
+    async def _download(self, url: str) -> tuple[bytes, str]:
+        target = httpx.URL(url)
+        # A client for this download alone, so no cookies pass from one site to another.
+        async with httpx.AsyncClient(transport=self._transport, trust_env=False, headers={"User-Agent": user_agent()},
+                                     timeout=httpx.Timeout(TIME_LIMIT_S, connect=_CONNECT_S)) as client:
+            for _ in range(_REDIRECTS + 1):
+                response = await self._open(client, target)
+                try:
+                    if response.is_redirect:
+                        target = target.join(response.headers["location"])
+                        continue
+                    if response.status_code != 200:
+                        raise DocumentError(f"{target.host}: refused the download ({response.status_code}) / "
+                                            f"رفض التنزيل ({response.status_code})")
+                    body = bytearray()
+                    async for block in response.aiter_bytes():
+                        body += block
+                        if len(body) > MAX_BYTES:
+                            raise DocumentError(f"{target.host}: larger than 30 MB / أكبر من 30 ميغابايت")
+                    return bytes(body), response.headers.get("content-type", "")
+                finally:
+                    await response.aclose()
+        raise DocumentError(f"{target.host}: sends from page to page without end / يحوّل من صفحة إلى أخرى بلا نهاية")
+
+    async def _open(self, client: httpx.AsyncClient, target: httpx.URL) -> httpx.Response:
+        if target.scheme not in ("http", "https") or not target.host:
+            raise DocumentError(f"{target.host or target}: not a web address / ليس عنوان ويب")
+        name = target.raw_host.decode("ascii")
+        port = target.port or (443 if target.scheme == "https" else 80)
+        addresses = await self._resolve(name, port)
+        if not addresses or not all(map(_is_public, addresses)):
+            raise DocumentError(f"{target.host}: not a public web address / ليس عنواناً عاماً على الويب")
+        for left, address in enumerate(addresses, start=1 - len(addresses)):
+            request = client.build_request(
+                "GET", target.copy_with(host=address, username=None, password=None),
+                headers={"Host": target.netloc.decode("ascii")}, extensions={"sni_hostname": name})
+            try:
+                return await client.send(request, stream=True, auth=None)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if not left:
+                    raise
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _keep(self, url: str, site: str, body: bytes, kind: str) -> Fetched:
+        path = self._folder / hashlib.sha256(url.encode()).hexdigest()[:12]
+        if body.startswith(b"%PDF-"):
+            path = path.with_suffix(".pdf")
+            title = unquote(httpx.URL(url).path.rstrip("/").rpartition("/")[2]) or site
+        else:
+            if "html" not in kind.lower() and b"<html" not in body[:2000].lower():
+                raise DocumentError(f"{site}: neither a page nor a PDF / ليس صفحة ولا ملف PDF")
+            html = _decode(body, kind)
+            if len(page_text(html).strip()) < _LEAST_TEXT:
+                raise DocumentError(f"{site}: no text without a browser or a login / لا نص فيه دون متصفح أو تسجيل دخول")
+            path, title, body = path.with_suffix(".html"), page_title(html) or site, html.encode("utf-8", "replace")
+        try:
+            self._folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+            fresh = path.with_suffix(".new")
+            fresh.unlink(missing_ok=True)
+            with os.fdopen(os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+                out.write(body)
+            os.replace(fresh, path)
+        except OSError as exc:
+            raise DocumentError(f"{site}: could not be saved / تعذر حفظه ({exc.strerror})") from exc
+        return Fetched(path, title, url)
+
+
+def _site(url: str) -> str:
+    try:
+        return httpx.URL(url).host or url[:80]
+    except (httpx.InvalidURL, ValueError):
+        return url[:80]
+
+
+async def _look_up(name: str, port: int) -> list[str]:
+    found = await asyncio.get_running_loop().getaddrinfo(name, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(entry[4][0] for entry in found))
+
+
+def _is_public(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address):
+        # Some IPv6 addresses only wrap an IPv4 one, which may be local.
+        inner = ip.ipv4_mapped or ip.sixtofour or (ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF) if ip in _NAT64 else None)
+        if inner is not None:
+            ip = inner
+    return ip.is_global and not ip.is_multicast
+
+
+def _decode(body: bytes, kind: str) -> str:
+    """By the character set the site or the page names, then like any other text file."""
+    named = re.search(r"charset=[\"']?([\w-]+)", kind, re.I)
+    in_page = _META_CHARSET.search(body[:4096])
+    for charset in (named and named[1], in_page and in_page[1].decode("ascii"), "utf-8"):
+        if charset:
+            try:
+                return body.decode(charset)
+            except (LookupError, UnicodeDecodeError):
+                continue
+    return body.decode("cp1256", "replace")
