@@ -82,7 +82,8 @@ Your documents, screen and chats are not part of either.
 
 Limits: some sites refuse programs, and pages that need JavaScript or a login cannot be read; you are told which. Search
 engines may refuse for a while after many searches. Menus of some pages end up in the text. Tried on Fedora with Podman
-and qwen3.5:9b: 10 of 10 requests, half of them Arabic, brought at least one source, in 8 to 20 seconds. Docker, Windows and
+and qwen3.5:9b: 10 of 10 requests, half of them Arabic, brought at least one source, mostly in 8 to 20 seconds; a site that
+does not answer adds up to 30. Docker, Windows and
 macOS have not been tried. `scripts/web_check.py` repeats this.
 
 ### A code project
