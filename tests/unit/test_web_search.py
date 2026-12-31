@@ -142,3 +142,12 @@ async def test_one_failing_phrase_does_not_lose_the_others():
         raise SearchError("did not answer / لم تجب")
     with pytest.raises(SearchError):
         await find_sources("request", Model(WORDS), fails, lambda phrase: None)
+
+
+async def test_engines_that_refused_a_failed_phrase_are_named_too():
+    async def search(phrase):
+        if phrase != "one":
+            raise SearchError("did not answer / لم تجب", ("brave",))
+        return [hit("a")], ("duckduckgo",)
+    _, refused = await find_sources("request", Model(WORDS, {"best": []}), search, lambda phrase: None)
+    assert set(refused) == {"brave", "duckduckgo"}

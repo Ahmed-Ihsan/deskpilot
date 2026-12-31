@@ -232,7 +232,7 @@ class Library:
     def __init__(self, folder: Path | None = None, vectors: VectorStore | None = None,
                  web_folder: Path | None = None) -> None:
         self._folder = folder
-        self._web_folder = web_folder  # downloaded copies, which belong to the library
+        self._web_folder = web_folder.resolve() if web_folder is not None else None  # downloaded copies, which belong to the library
         self._vectors = VectorStore() if vectors is None else vectors  # an empty store is falsy
         self._matrix: np.ndarray | None = None
         self.documents: list[Document] = self._load()
@@ -258,7 +258,7 @@ class Library:
 
     def remove(self, document_id: str) -> None:
         for document in self.documents:
-            if document.id == document_id and document.url and Path(document.path).parent == self._web_folder:
+            if document.id == document_id and document.url and Path(document.path).resolve().parent == self._web_folder:
                 Path(document.path).unlink(missing_ok=True)
         self.documents = [d for d in self.documents if d.id != document_id]
         self._index = None

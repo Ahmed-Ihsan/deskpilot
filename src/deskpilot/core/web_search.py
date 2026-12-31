@@ -95,6 +95,7 @@ async def find_sources(
             hits, silent = await search(phrase)
         except SearchError as exc:
             problem = exc  # another phrase may still find something
+            refused.update(dict.fromkeys(exc.refused))
             continue
         results.append(hits)
         refused.update(dict.fromkeys(silent))

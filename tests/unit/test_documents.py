@@ -3,6 +3,7 @@
 import asyncio
 import json
 import stat
+import time
 import tracemalloc
 import zipfile
 from dataclasses import replace
@@ -39,7 +40,7 @@ from deskpilot.events import (
     ScreenContext,
     TextIntent,
 )
-from deskpilot.platform.read_documents import page_title, read_document
+from deskpilot.platform.read_documents import page_parts, read_document
 from deskpilot.ui.popup import Popup
 
 CONTENT = Path(__file__).parents[2] / "bench/screen/content"
@@ -412,9 +413,39 @@ def test_empty_lines_between_elements_are_not_kept(tmp_path):
     assert text.startswith("One\n\nTwo")
 
 
+def test_the_head_of_a_paper_is_kept(tmp_path):
+    long = "<p>" + "word " * 80 + "</p>"
+    text = html(tmp_path, "<html><head><title>Paper</title></head><body><header id=title-block-header><h1>Paper</h1>"
+                          f"<p>Sara Ali</p><p>Abstract: tides</p></header>{long}<h2><button>How long?</button></h2><p>Two</p>")
+    assert "Sara Ali" in text and "Abstract: tides" in text and "How long?" in text and text.count("Paper") == 1
+    text = html(tmp_path, f"<title>Tides of Basra</title><header><a>Shop</a><button>Log in</button></header>{long}")
+    assert text.startswith("# Tides of Basra") and "Shop" not in text and "Log in" not in text
+
+
+def test_a_header_that_is_never_closed_loses_nothing(tmp_path):
+    assert "word word" in html(tmp_path, "<header><p>" + "word " * 80)
+
+
+@pytest.mark.parametrize("element", ["<div>", "<td>a", "<header>a", "<nav>a"])
+def test_elements_left_open_do_not_make_reading_slow(tmp_path, element):
+    started = time.monotonic()
+    html(tmp_path, "<p>" + "word " * 80 + element * 60_000)
+    assert time.monotonic() - started < 3
+
+
+def test_a_library_behind_a_link_still_deletes_its_copies(tmp_path):
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    (tmp_path / "real" / "a.html").write_text("<p>Payment records are kept for seven years.</p>")
+    library = Library(web_folder=tmp_path / "link")
+    library.add(replace(read_document(tmp_path / "link" / "a.html"), url="https://a.org"))
+    library.remove(library.documents[0].id)
+    assert not (tmp_path / "real" / "a.html").exists()
+
+
 def test_the_title_of_a_page():
-    assert page_title("<head><title>\n Bayt &amp;\n Hikma </title></head><svg><title>icon</title></svg>") == "Bayt & Hikma"
-    assert page_title("<p>none</p>") == ""
+    assert page_parts("<head><title>\n Bayt &amp;\n Hikma </title></head><svg><title>icon</title></svg>")[0] == "Bayt & Hikma"
+    assert page_parts("<p>none</p>")[0] == ""
 
 
 def web_source(folder, name="abc.html"):

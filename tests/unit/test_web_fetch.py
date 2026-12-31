@@ -2,6 +2,7 @@
 
 import asyncio
 import stat
+import time
 
 import httpx
 import pytest
@@ -143,3 +144,30 @@ async def test_old_arabic_pages_are_kept_readable(tmp_path):
     for kind in ("text/html; charset=windows-1256", "text/html; charset=nonsense", "text/html"):
         web = Web(tmp_path, lambda r, kind=kind: httpx.Response(200, content=body, headers={"content-type": kind}))
         assert (await web.fetcher.fetch("https://example.org/a")).title == "مرحبا"
+
+
+async def test_one_bad_byte_does_not_spoil_a_page(tmp_path):
+    body = PAGE.replace("A page", "مرحبا").replace("words", "كلمات").encode()
+    body = body.replace("كلمات".encode(), b"\xff", 1)
+    for kind, page in (("text/html; charset=utf-8", body), ("text/html", b"<meta charset='utf-8'>" + body)):
+        web = Web(tmp_path, lambda r, kind=kind, page=page: httpx.Response(200, content=page, headers={"content-type": kind}))
+        found = await web.fetcher.fetch("https://example.org/a")
+        assert found.title == "مرحبا" and "كلمات" in found.path.read_text("utf-8")
+
+
+async def test_a_page_with_the_wrong_character_set_is_still_read(tmp_path):
+    body = PAGE.replace("A page", "مرحبا").replace("words of the page", "هذه كلمات الصفحة").encode("cp1256")
+    web = Web(tmp_path, lambda r: httpx.Response(200, content=body, headers={"content-type": "text/html; charset=utf-8"}))
+    assert (await web.fetcher.fetch("https://example.org/a")).title == "مرحبا"
+
+
+async def test_reading_a_page_is_within_the_time_limit_and_leaves_no_copy(tmp_path, monkeypatch):
+    slow = web_fetch.page_parts
+    monkeypatch.setattr(web_fetch, "page_parts", lambda html: (time.sleep(0.4), slow(html))[1])
+    monkeypatch.setattr(web_fetch, "TIME_LIMIT_S", 0.1)
+    web = Web(tmp_path)
+    started = time.monotonic()
+    assert "too long" in await web.refused()
+    assert time.monotonic() - started < 0.35
+    await asyncio.sleep(0.5)
+    assert not list(web.folder.glob("*"))

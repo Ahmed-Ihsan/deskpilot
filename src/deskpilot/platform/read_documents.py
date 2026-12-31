@@ -300,33 +300,43 @@ _OFFICE = {".docx": _docx, ".pptx": _pptx, ".xlsx": _xlsx}
 
 class _Text(HTMLParser):
     _BREAKS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "table"}
+    _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
     _CODE = frozenset({"script", "style", "noscript", "template", "svg"})
     #: Around the text of a page. A form is not among them: some sites put the whole page into one.
-    _AROUND = frozenset({"nav", "header", "footer", "aside", "button", "select"})
+    _AROUND = frozenset({"nav", "footer", "aside", "button", "select"})
     #: Elements that are followed to know what is inside what. An end tag also closes what was left open in it.
-    _FRAMES = _CODE | _AROUND | {"body", "div", "section", "article", "main", "table", "td", "ul", "ol", "form"}
+    _FRAMES = _CODE | _AROUND | {"header", "body", "div", "section", "article", "main", "table", "td", "ul", "ol", "form"}
 
     def __init__(self, everything: bool = False) -> None:
         super().__init__()
         self.parts: list[str] = []
         self.title = ""
+        self._everything = everything
         self._hiding = self._CODE if everything else self._CODE | self._AROUND
-        self._open: list[tuple[str, bool]] = []  # (element, its text is left out)
-        self._in_title = self._titled = False
+        self._open: list[tuple[str, bool, int]] = []  # (element, its text is left out, where its text begins)
+        self._count: Counter[str] = Counter()  # of the open elements, which can be very many
+        self._heading = -1  # where the last heading begins
+        self._in_heading = self._in_title = self._titled = False
 
     @property
     def _hidden(self) -> bool:
         return bool(self._open) and self._open[-1][1]
 
     def handle_starttag(self, tag: str, attrs) -> None:
+        if tag in self._HEADINGS:
+            self._in_heading = True
+        elif tag in self._BREAKS:
+            self._in_heading = False
         if tag in self._FRAMES:
-            inside = {name for name, _ in self._open}
-            # The heading of an article often stands in a header of its own.
-            hides = tag in self._hiding and not (tag == "header" and inside & {"article", "main"})
-            self._open.append((tag, self._hidden or hides))
+            # Questions that open their answer are buttons in a heading.
+            hides = tag in self._hiding and not (tag == "button" and self._in_heading)
+            self._open.append((tag, self._hidden or hides, len(self.parts)))
+            self._count[tag] += 1
         self._in_title = tag == "title" and not self._titled and not self._hidden
         if self._hidden:
             return
+        if tag in self._HEADINGS:
+            self._heading = len(self.parts)
         if tag in self._BREAKS:
             self.parts.append("\n\n# " if tag in ("h1", "h2", "h3") else "\n")
         elif tag in ("td", "th"):
@@ -335,11 +345,21 @@ class _Text(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "title" and self._in_title:
             self._in_title, self._titled = False, True
-        if any(name == tag for name, _ in self._open):
-            while self._open.pop()[0] != tag:
-                pass
+        if tag in self._HEADINGS:
+            self._in_heading = False
+        if self._count[tag]:
+            name = ""
+            while name != tag:
+                name, _, begin = self._open.pop()
+                self._count[name] -= 1
+            if tag == "header" and self._is_around(begin):
+                del self.parts[begin:]
         if tag in self._BREAKS and not self._hidden:
             self.parts.append("\n")
+
+    def _is_around(self, begin: int) -> bool:
+        """A header with a heading, or of an article, belongs to the text. Another one is the top of a site."""
+        return not (self._everything or self._heading >= begin or self._count["article"] or self._count["main"])
 
     def handle_data(self, data: str) -> None:
         if self._in_title:
@@ -361,13 +381,10 @@ def _joined(page: _Text) -> str:
     return re.sub(r"\n\s*\n[ \t]*", "\n\n", "".join(page.parts)).strip()
 
 
-def page_text(html: str) -> str:
-    """The text of a web page without its menus, header and footer."""
-    return _joined(_parse(html))
-
-
-def page_title(html: str) -> str:
-    return " ".join(_parse(html).title.split())
+def page_parts(html: str) -> tuple[str, str]:
+    """The title of a web page, and its text without menus, footer and the top of the site."""
+    page = _parse(html)
+    return " ".join(page.title.split()), _joined(page)
 
 
 #: With less text than this, what stands around the text is taken along: it may be all there is.
@@ -375,8 +392,10 @@ _LITTLE_TEXT = 200
 
 
 def _html(html: str) -> str:
-    text = page_text(html)
-    return text if len(text.strip()) >= _LITTLE_TEXT else _joined(_parse(html, everything=True))
+    title, text = page_parts(html)
+    if len(text) < _LITTLE_TEXT:
+        text = _joined(_parse(html, everything=True))
+    return text if title in text else f"# {title}\n\n{text}".strip()
 
 
 def _plain(path: Path) -> str:

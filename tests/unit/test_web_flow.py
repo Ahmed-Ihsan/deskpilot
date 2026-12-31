@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from test_orchestrator import FakeModel, make
 
+from deskpilot.core import orchestrator
 from deskpilot.core.documents import DocumentError, Library
 from deskpilot.core.ports import Fetched, Hit, SearchError
 from deskpilot.core.web_sources import WebSources
@@ -225,3 +226,60 @@ async def test_a_failing_search_is_told(h):
 async def test_an_update_tells_when_it_is_done(h):
     await h.run(UpdateWebIntent())
     assert h.web.did == ["update"] and [s.kind for s in h.of(WebStep)] == ["setup", "ready"]
+
+
+async def test_a_search_that_does_not_begin_leaves_the_offered_list_usable(h):
+    await searched(h)
+    async def fails():
+        raise SearchError("port taken / مشغول")
+    h.web.start = fails
+    await h.run(SearchWebIntent("other"))
+    await h.run(AddSourcesIntent((0,)))
+    assert h.of(SourcesAdded) == [SourcesAdded("records", 1, 0)]
+
+
+async def test_a_list_that_is_gone_is_told(h):
+    await h.run(AddSourcesIntent((0,)))
+    assert "search again" in h.errors()[0].message
+
+
+async def test_a_failure_names_the_site_and_not_the_copy(h):
+    def damaged(path):
+        raise DocumentError(f"{path.name}: damaged / تالف")
+    await searched(h)
+    h.orch._read_document = damaged
+    await h.run(AddSourcesIntent((0,)))
+    assert h.errors()[0].message == "b.org: damaged / تالف"
+
+
+async def test_copies_stay_when_the_folder_is_behind_a_link(h, tmp_path):
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "web").symlink_to(tmp_path / "elsewhere")
+    await searched(h)
+    await h.run(AddSourcesIntent((0,)))
+    assert (tmp_path / "elsewhere" / "b.html").exists()
+
+
+async def test_the_audit_log_also_has_what_did_not_finish(h):
+    await searched(h)
+    h.web.gate = asyncio.Event()
+    await h.orch.handle(AddSourcesIntent((0,)))
+    async with asyncio.timeout(5):
+        while "fetch https://b.org/x" not in h.web.did:
+            await asyncio.sleep(0.01)
+    await h.orch.handle(StopIntent())
+    h.web.problem = SearchError("did not answer / لم تجب")
+    await h.run(SearchWebIntent("records"))
+    events = [r for r in h.audit.records if r["event"].startswith("web")]
+    assert events[1:] == [{"event": "web_download", "site": "b.org", "ok": False}, {"event": "web_search", "results": None}]
+
+
+async def test_names_on_the_screen_do_not_reach_the_search(h, monkeypatch):
+    heard = []
+    async def transcribe(wav, names=()):
+        heard.append(tuple(names))
+        return "search the web for " + ("Secret-Client" if names else "records")
+    h.model.transcribe = transcribe
+    monkeypatch.setattr(orchestrator, "screen_names", lambda text: ("Secret-Client",))
+    await h.run(AudioIntent(b"RIFFfake"))
+    assert heard == [("Secret-Client",), ()] and h.of(SourcesFound)[0].request == "records"

@@ -52,10 +52,18 @@ class WebSources:
         if not self.ready:
             publish(WebSetupNeeded(request))
             return
-        self.forget()
         await self._web.start()
-        sources, refused = await find_sources(request, model, self._web.search, lambda phrase: publish(WebStep("phrase", phrase)))
-        note({"event": "web_search", "results": len(sources)})
+
+        def tell_phrase(phrase: str) -> None:
+            self.forget()  # the window puts the earlier list away now, not before
+            publish(WebStep("phrase", phrase))
+
+        results = None
+        try:
+            sources, refused = await find_sources(request, model, self._web.search, tell_phrase)
+            results = len(sources)
+        finally:  # also what fails or is stopped can have left the computer
+            note({"event": "web_search", "results": results})
         if refused:
             publish(WebStep("refused", ", ".join(refused)))
         self._request, self._offered = request, tuple(sources)
@@ -65,6 +73,8 @@ class WebSources:
                   note: Note) -> None:
         """One after the other. What was added stays, also if this is stopped."""
         chosen = [self._offered[n] for n in dict.fromkeys(numbers) if 0 <= n < len(self._offered)]
+        if not chosen:
+            publish(ErrorEvent("other", "this list is no longer there, please search again / لم تعد هذه القائمة متاحة، أعد البحث"))
         added = 0
         for source in chosen:
             publish(WebStep("fetch", source.site))
@@ -77,7 +87,8 @@ class WebSources:
             except Exception:  # noqa: BLE001 - one source must not stop the others
                 log.exception("adding a web source failed")
                 publish(ErrorEvent("other", f"{source.site}: could not be read / تعذرت قراءته"))
-            note({"event": "web_download", "site": source.site, "ok": ok})
+            finally:
+                note({"event": "web_download", "site": source.site, "ok": ok})
             added += ok
         if chosen:
             publish(SourcesAdded(self._request, added, len(chosen) - added))
@@ -88,7 +99,9 @@ class WebSources:
             document = await asyncio.to_thread(read, copy.path)
             name = " ".join(copy.title.split())[:120] or source.site
             library.add(replace(document, name=name, url=source.url, fetched=datetime.date.today().isoformat()))
+        except DocumentError as exc:
+            raise DocumentError(str(exc).replace(copy.path.name, source.site)) from exc  # the copy's name says nothing
         finally:
             # A copy that no document uses would stay for ever.
-            if all(document.path != str(copy.path) for document in library.documents):
+            if all(Path(document.path).resolve() != copy.path.resolve() for document in library.documents):
                 copy.path.unlink(missing_ok=True)

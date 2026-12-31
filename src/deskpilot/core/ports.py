@@ -30,7 +30,13 @@ class InvalidModelOutput(ModelError):
 
 
 class SearchError(RuntimeError):
-    """The web cannot be searched now; the message is shown to the user ("English / عربي")."""
+    """The web cannot be searched now; the message is shown to the user ("English / عربي").
+
+    ``refused``: the search engines that did not answer."""
+
+    def __init__(self, message: str, refused: tuple[str, ...] = ()) -> None:
+        super().__init__(message)
+        self.refused = refused
 
 
 @dataclass(frozen=True)

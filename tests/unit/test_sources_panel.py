@@ -18,6 +18,7 @@ from deskpilot.events import (
     ErrorEvent,
     EventBus,
     LibraryChanged,
+    PhoneActivity,
     SearchWebIntent,
     SetUpWebIntent,
     SourcesAdded,
@@ -130,6 +131,14 @@ def test_adding_waits_until_the_core_is_free(make):
     publish(popup, StateChanged(AgentState.ANSWERING), FOUND)
     assert not popup.sources.go_button.isEnabled()
     publish(popup, StateChanged(AgentState.IDLE))
+    assert popup.sources.go_button.isEnabled()
+
+
+def test_adding_waits_until_the_phone_is_answered(make):
+    popup = make()
+    publish(popup, FOUND, PhoneActivity(True))
+    assert not popup.sources.go_button.isEnabled()
+    publish(popup, PhoneActivity(False))
     assert popup.sources.go_button.isEnabled()
 
 

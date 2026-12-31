@@ -644,7 +644,10 @@ class Orchestrator:
             self._publish(ErrorEvent("other", _MSG_NO_SPEECH))
             self._finish("error", _MSG_NO_SPEECH)
             return None
-        text = await self._transcribe(wav, screen_names(window_text))
+        names = screen_names(window_text)
+        text = await self._transcribe(wav, names)
+        if names and self._web_request(text):  # no name from the screen may get into a web search
+            text = await self._transcribe(wav)
         if not text:
             self._publish(ErrorEvent("other", _MSG_BAD_AUDIO))
             self._finish("error", _MSG_BAD_AUDIO)

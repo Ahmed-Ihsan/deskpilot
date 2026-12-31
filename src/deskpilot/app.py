@@ -347,8 +347,8 @@ class DeskPilotApp:
         plan_for = self._plan_for(machine, installed)
 
         def keep(profile) -> None:
-            # The eye can have been used while this window was open; it is not one of its questions.
-            self._keep(replace(profile, see_screen=self.profile.see_screen))
+            # Both can have changed while this window was open; they are not among its questions.
+            self._keep(replace(profile, see_screen=self.profile.see_screen, web=self.profile.web))
 
         window = self._setup_window = SetupWindow(
             self.profile, detect_language(self.cfg.ui.language), machine, plan_for, installed, page)

@@ -21,7 +21,7 @@ import httpx
 
 from deskpilot.core.documents import DocumentError
 from deskpilot.core.ports import Fetched
-from deskpilot.platform.read_documents import page_text, page_title
+from deskpilot.platform.read_documents import page_parts
 
 MAX_BYTES = 30 * 1024 * 1024
 TIME_LIMIT_S = 30.0
@@ -58,11 +58,13 @@ class WebFetcher:
         try:
             async with asyncio.timeout(TIME_LIMIT_S):
                 body, kind = await self._download(url)
+                # Not in the thread: that goes on after a stop, and would leave a copy behind.
+                suffix, title, body = await asyncio.to_thread(_look_into, url, site, body, kind)
         except TimeoutError:
             raise DocumentError(f"{site}: took too long / استغرق وقتاً طويلاً") from None
         except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
             raise DocumentError(f"{site}: could not be reached / تعذر الوصول إليه") from None
-        return await asyncio.to_thread(self._keep, url, site, body, kind)
+        return Fetched(self._save(url, site, suffix, body), title, url)
 
     async def _download(self, url: str) -> tuple[bytes, str]:
         target = httpx.URL(url)
@@ -109,18 +111,8 @@ class WebFetcher:
                     raise
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def _keep(self, url: str, site: str, body: bytes, kind: str) -> Fetched:
-        path = self._folder / hashlib.sha256(url.encode()).hexdigest()[:12]
-        if body.startswith(b"%PDF-"):
-            path = path.with_suffix(".pdf")
-            title = unquote(httpx.URL(url).path.rstrip("/").rpartition("/")[2]) or site
-        else:
-            if "html" not in kind.lower() and b"<html" not in body[:2000].lower():
-                raise DocumentError(f"{site}: neither a page nor a PDF / ليس صفحة ولا ملف PDF")
-            html = _decode(body, kind)
-            if len(page_text(html).strip()) < _LEAST_TEXT:
-                raise DocumentError(f"{site}: no text without a browser or a login / لا نص فيه دون متصفح أو تسجيل دخول")
-            path, title, body = path.with_suffix(".html"), page_title(html) or site, html.encode("utf-8", "replace")
+    def _save(self, url: str, site: str, suffix: str, body: bytes) -> Path:
+        path = self._folder / (hashlib.sha256(url.encode()).hexdigest()[:12] + suffix)
         try:
             self._folder.mkdir(parents=True, exist_ok=True, mode=0o700)
             fresh = path.with_suffix(".new")
@@ -130,7 +122,20 @@ class WebFetcher:
             os.replace(fresh, path)
         except OSError as exc:
             raise DocumentError(f"{site}: could not be saved / تعذر حفظه ({exc.strerror})") from exc
-        return Fetched(path, title, url)
+        return path
+
+
+def _look_into(url: str, site: str, body: bytes, kind: str) -> tuple[str, str, bytes]:
+    """(suffix, title, what to save), if it is something that can be read."""
+    if body.startswith(b"%PDF-"):
+        return ".pdf", unquote(httpx.URL(url).path.rstrip("/").rpartition("/")[2]) or site, body
+    if "html" not in kind.lower() and b"<html" not in body[:2000].lower():
+        raise DocumentError(f"{site}: neither a page nor a PDF / ليس صفحة ولا ملف PDF")
+    html = _decode(body, kind)
+    title, text = page_parts(html)
+    if len(text) < _LEAST_TEXT:
+        raise DocumentError(f"{site}: no text without a browser or a login / لا نص فيه دون متصفح أو تسجيل دخول")
+    return ".html", title or site, html.encode("utf-8", "replace")
 
 
 def _site(url: str) -> str:
@@ -162,10 +167,17 @@ def _decode(body: bytes, kind: str) -> str:
     """By the character set the site or the page names, then like any other text file."""
     named = re.search(r"charset=[\"']?([\w-]+)", kind, re.I)
     in_page = _META_CHARSET.search(body[:4096])
-    for charset in (named and named[1], in_page and in_page[1].decode("ascii"), "utf-8"):
-        if charset:
-            try:
-                return body.decode(charset)
-            except (LookupError, UnicodeDecodeError):
-                continue
+    said = [charset for charset in (named and named[1], in_page and in_page[1].decode("ascii")) if charset]
+    for charset in (*said, "utf-8"):
+        try:
+            return body.decode(charset)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    for charset in said:  # a few damaged bytes are no reason to doubt it
+        try:
+            text = body.decode(charset, "replace")
+        except LookupError:
+            continue
+        if text.count("\ufffd") * 100 < len(text):
+            return text
     return body.decode("cp1256", "replace")

@@ -74,7 +74,7 @@ and say when it was fetched. Removing one also deletes its copy (`~/.local/state
 
 It is off until you set it up in the window. That downloads [SearXNG](https://docs.searxng.org) (about 290 MB) and needs
 [Podman](https://podman.io) or Docker. SearXNG answers only this computer, starts with the first search and stops when
-DeskPilot quits. "Update web search" in the settings menu fetches a newer version; `[web] port` (47801) changes its port.
+DeskPilot quits (after a crash it runs until the next search or restart). "Update web search" in the settings menu fetches a newer version; `[web] port` (47801) changes its port.
 
 What leaves the computer: search phrases that the local model writes from your request alone, which SearXNG passes to search
 engines; and an ordinary download from each site you tick, which sees your internet address and that DeskPilot is asking.

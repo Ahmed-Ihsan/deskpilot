@@ -97,7 +97,7 @@ class SearxNG:
         if refused and not hits:
             names = ", ".join(refused)
             raise SearchError(f"the search engines did not answer ({names}), try again in a few minutes / "
-                              f"لم تجب محركات البحث ({names})، حاول بعد دقائق")
+                              f"لم تجب محركات البحث ({names})، حاول بعد دقائق", tuple(refused))
         return hits, refused
 
     # ------------------------------------------------------------ the container

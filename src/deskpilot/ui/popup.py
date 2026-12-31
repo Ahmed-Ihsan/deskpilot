@@ -1577,7 +1577,7 @@ class Popup(QWidget):
                 self._fit_height()
 
     def _apply_state(self, state: AgentState) -> None:
-        self.sources.set_busy(state is not AgentState.IDLE)
+        self.sources.set_busy(state is not AgentState.IDLE or self._phone_active)
         color = _STATE_COLOR[state]
         color = accent() if color == _ACCENT else color
         words = "thinking_quietly" if state is AgentState.THINKING and not (
