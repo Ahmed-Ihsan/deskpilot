@@ -357,9 +357,13 @@ def _parse(html: str, everything: bool = False) -> _Text:
     return parser
 
 
+def _joined(page: _Text) -> str:
+    return re.sub(r"\n\s*\n[ \t]*", "\n\n", "".join(page.parts)).strip()
+
+
 def page_text(html: str) -> str:
     """The text of a web page without its menus, header and footer."""
-    return "".join(_parse(html).parts)
+    return _joined(_parse(html))
 
 
 def page_title(html: str) -> str:
@@ -372,7 +376,7 @@ _LITTLE_TEXT = 200
 
 def _html(html: str) -> str:
     text = page_text(html)
-    return text if len(text.strip()) >= _LITTLE_TEXT else "".join(_parse(html, everything=True).parts)
+    return text if len(text.strip()) >= _LITTLE_TEXT else _joined(_parse(html, everything=True))
 
 
 def _plain(path: Path) -> str:

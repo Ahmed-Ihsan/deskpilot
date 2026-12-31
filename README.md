@@ -1,6 +1,6 @@
 # DeskPilot
 
-A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voice, sees your screen and answers, all through local [Ollama](https://ollama.com) models. Nothing leaves the machine, unless you link your phone or choose an outside agent. Agent mode acts on the computer (click/type), with your approval on every step.
+A local desktop assistant for GNOME/Wayland. It opens as a popup, hears your voice, sees your screen and answers, all through local [Ollama](https://ollama.com) models. Nothing leaves the machine, unless you link your phone, search the web or choose an outside agent. Agent mode acts on the computer (click/type), with your approval on every step.
 
 **Status:** MVP (HLD phases P1 + P2) built; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) for what is verified. Current version: see [`VERSION`](VERSION).
 
@@ -65,6 +65,25 @@ ollama pull bge-m3
 ```
 
 Without it the search is by words. Another model can be set as `embed_model` under `[documents]` in the config.
+
+### Sources from the web
+
+"Search the web" in My documents, or a question like "ابحث في الويب عن معايرة DHT22" or "search the web for ...", finds pages and
+PDFs and shows up to 8 of them. Only those you tick are downloaded and added to My documents; answers then link to the page
+and say when it was fetched. Removing one also deletes its copy (`~/.local/state/deskpilot/web`).
+
+It is off until you set it up in the window. That downloads [SearXNG](https://docs.searxng.org) (about 290 MB) and needs
+[Podman](https://podman.io) or Docker. SearXNG answers only this computer, starts with the first search and stops when
+DeskPilot quits. "Update web search" in the settings menu fetches a newer version; `[web] port` (47801) changes its port.
+
+What leaves the computer: search phrases that the local model writes from your request alone, which SearXNG passes to search
+engines; and an ordinary download from each site you tick, which sees your internet address and that DeskPilot is asking.
+Your documents, screen and chats are not part of either.
+
+Limits: some sites refuse programs, and pages that need JavaScript or a login cannot be read; you are told which. Search
+engines may refuse for a while after many searches. Menus of some pages end up in the text. Tried on Fedora with Podman
+and qwen3.5:9b: 10 of 10 requests, half of them Arabic, brought at least one source, in 8 to 20 seconds. Docker, Windows and
+macOS have not been tried. `scripts/web_check.py` repeats this.
 
 ### A code project
 

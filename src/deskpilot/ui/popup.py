@@ -780,7 +780,7 @@ class Popup(QWidget):
         if step.kind == "phrase":
             self.sources.put_away()  # the earlier list can no longer be added
         color = {"ready": OK_COLOR, "refused": WARN_COLOR}.get(step.kind, MUTED_COLOR)
-        self.conversation.add_line(self._t(f"web_step_{step.kind}", what=f"\u2068{step.what}\u2069"), color)
+        self.conversation.add_line(self._t(f"web_step_{step.kind}", name=f"\u2068{step.what}\u2069"), color)
         self._fit_height()
 
     def _show_added(self, done: SourcesAdded) -> None:
@@ -873,7 +873,7 @@ class Popup(QWidget):
         for label, name, page in sources:
             where = self._t("source_page", name=name, n=page) if page else f"\u2068{name}\u2069"
             if label in pages:
-                where = self._t("source_fetched", where=where, day=pages[label][1])
+                where = self._t("source_fetched", where=where, n=pages[label][1])
             # Without the mark, the Latin letter turns an Arabic entry around.
             names.append(f"{mark}[{label}] {where}")
         self.conversation.add_sources(

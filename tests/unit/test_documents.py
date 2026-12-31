@@ -407,6 +407,11 @@ def test_a_page_that_is_all_menu_or_form_is_still_read(tmp_path):
     assert "Inside" in html(tmp_path, "<form>Inside a form, like whole pages of some sites</form>")
 
 
+def test_empty_lines_between_elements_are_not_kept(tmp_path):
+    text = html(tmp_path, "<div> <div> <p>One</p> </div> </div> <div> <p>Two " + "word " * 60 + "</p></div>")
+    assert text.startswith("One\n\nTwo")
+
+
 def test_the_title_of_a_page():
     assert page_title("<head><title>\n Bayt &amp;\n Hikma </title></head><svg><title>icon</title></svg>") == "Bayt & Hikma"
     assert page_title("<p>none</p>") == ""

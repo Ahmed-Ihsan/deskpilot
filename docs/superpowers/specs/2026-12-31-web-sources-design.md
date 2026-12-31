@@ -98,10 +98,10 @@ What it changed:
   were left meanwhile. So phrases are searched one after the other, and engines that refuse are named.
 - **About one source in four refuses a plain download** (403), Stack Overflow and ResearchGate among them. This is told; no
   disguise as a browser. Wikipedia refuses programs that do not say who they are, so downloads carry
-  `DeskPilot/<version> (+https://github.com/Ahmed-Ihsan/deskpilot)`. That Wikipedia then accepts is still to be checked.
+  `DeskPilot/<version> (+https://github.com/Ahmed-Ihsan/deskpilot)`.
 - **Videos and social media** give almost no text and are left out before the list is shown.
 - The model picks the best results well, but calls good ones "unrelated". It is only asked for the best.
 - Menus still get into the text of some pages when they are not marked as such.
 
 ## Open
-Many searches over a longer time, other computers, Windows and macOS.
+Many searches over a longer time, Docker, other computers, Windows and macOS. Wikipedia accepts the downloads (checked).
