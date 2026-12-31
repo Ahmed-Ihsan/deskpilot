@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from deskpilot.core.ports import Hit, InvalidModelOutput
+from deskpilot.core.ports import Hit, InvalidModelOutput, SearchError
 from deskpilot.core.web_search import asks_for_web, find_sources
 
 
@@ -128,3 +128,17 @@ async def test_nothing_found_does_not_ask_for_a_ranking():
     model = Model(WORDS)
     assert await found(model, Search({})) == ([], ())
     assert len(model.asked) == 1
+
+
+async def test_one_failing_phrase_does_not_lose_the_others():
+    async def search(phrase):
+        if phrase != "one":
+            raise SearchError("did not answer / لم تجب")
+        return [hit("a")], ()
+    sources, _ = await find_sources("request", Model(WORDS, {"best": []}), search, lambda phrase: None)
+    assert [s.title for s in sources] == ["a"]
+
+    async def fails(phrase):
+        raise SearchError("did not answer / لم تجب")
+    with pytest.raises(SearchError):
+        await find_sources("request", Model(WORDS), fails, lambda phrase: None)

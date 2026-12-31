@@ -15,7 +15,7 @@ from itertools import chain, zip_longest
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
-from deskpilot.core.ports import Hit, Message, ModelError
+from deskpilot.core.ports import Hit, Message, ModelError, SearchError
 
 log = logging.getLogger(__name__)
 
@@ -87,13 +87,20 @@ async def find_sources(
     """The sources, best first, and the search engines that refused."""
     results: list[list[Hit]] = []
     refused: dict[str, None] = {}
+    problem: SearchError | None = None
     # One after the other: search engines take many at once for an attack.
     for phrase in await _phrases(request, model):
         tell_phrase(phrase)
-        hits, silent = await search(phrase)
+        try:
+            hits, silent = await search(phrase)
+        except SearchError as exc:
+            problem = exc  # another phrase may still find something
+            continue
         results.append(hits)
         refused.update(dict.fromkeys(silent))
     hits = _merge(results)
+    if problem is not None and not hits:
+        raise problem
     best = await _best(request, hits[:_RANKED], model) if hits else []
     order = [*best, *(number for number in range(len(hits)) if number not in best)]
     return [_source(hits[number], number in best) for number in order[:SHOWN]], tuple(refused)

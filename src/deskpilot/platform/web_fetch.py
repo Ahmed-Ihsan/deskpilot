@@ -13,7 +13,6 @@ import os
 import re
 import socket
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 from urllib.parse import unquote
@@ -21,6 +20,7 @@ from urllib.parse import unquote
 import httpx
 
 from deskpilot.core.documents import DocumentError
+from deskpilot.core.ports import Fetched
 from deskpilot.platform.read_documents import page_text, page_title
 
 MAX_BYTES = 30 * 1024 * 1024
@@ -34,13 +34,6 @@ _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 #: (name, port) to addresses
 Resolve = Callable[[str, int], Awaitable[list[str]]]
-
-
-@dataclass(frozen=True)
-class Fetched:
-    path: Path
-    title: str
-    url: str
 
 
 def user_agent() -> str:

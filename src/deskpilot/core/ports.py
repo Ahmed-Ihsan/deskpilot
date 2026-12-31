@@ -42,6 +42,15 @@ class Hit:
     extract: str
 
 
+@dataclass(frozen=True)
+class Fetched:
+    """The copy of a web page or PDF on this computer."""
+
+    path: Path
+    title: str
+    url: str
+
+
 class WebSearch(Protocol):
     async def set_up(self) -> None:
         """Download the search service and start it."""

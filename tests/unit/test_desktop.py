@@ -278,3 +278,26 @@ async def test_the_state_of_the_computer_through_psutil():
 
     status = await PsutilSystemMonitor().read()
     assert 0 <= status.cpu <= 100 and 0 < status.memory_used < status.memory_total and status.apps
+
+
+async def test_quitting_stops_the_web_search(desktop, monkeypatch):
+    app, _, running = await desktop("darwin", Access())
+    did = []
+
+    async def run(*argv):
+        did.append(argv[1])
+        return 0, ""
+
+    async def ready():
+        return True
+
+    monkeypatch.setattr(app.web, "_run", run)
+    monkeypatch.setattr(app.web, "_ready", ready)
+    monkeypatch.setattr(app.web, "_which", lambda name: f"/usr/bin/{name}")
+    await app.web.start()
+    app._web_is_ready()
+    assert app.profile.web
+    app.popup.off_button.click()
+    async with asyncio.timeout(10):
+        assert await running == 0
+    assert did == ["rm", "run", "rm"]

@@ -37,6 +37,8 @@ class Profile:
     voice_model: str = ""
     #: DeskPilot may look at the screen
     see_screen: bool = True
+    #: web search was set up
+    web: bool = False
     #: the first start is over
     ready: bool = False
 
@@ -72,7 +74,7 @@ class ProfileStore:
                 language=data["language"] if data.get("language") in ("ar", "en") else "auto",
                 specialty=str(data.get("specialty", "general")), custom=custom,
                 model=str(data.get("model", "")), voice_model=str(data.get("voice_model", "")),
-                see_screen=bool(data.get("see_screen", True)), ready=bool(data.get("ready")))
+                see_screen=bool(data.get("see_screen", True)), web=bool(data.get("web")), ready=bool(data.get("ready")))
         except FileNotFoundError:
             return Profile()
         except (OSError, ValueError, TypeError, AttributeError, ValidationError) as exc:
