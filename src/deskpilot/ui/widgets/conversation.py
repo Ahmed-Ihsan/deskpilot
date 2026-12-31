@@ -7,6 +7,7 @@ direction follows its words, so Arabic and English lines both read correctly.
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -15,7 +16,7 @@ from PySide6.QtCore import QMimeData, QPoint, QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QPainter, QTextBlock, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import QTextBrowser, QWidget
 
-from deskpilot.ui.theme import AMBER, CYAN, FONT_FAMILIES, GREEN, MUTED, RED, SOFT, TEXT, accent, icon, px
+from deskpilot.ui.theme import AMBER, CYAN, FONT_FAMILIES, GREEN, MUTED, RED, SOFT, TEXT, accent, icon, link_color, px
 
 from .markdown import reads_rtl
 from .richtext import (
@@ -334,10 +335,10 @@ class ConversationView(QTextBrowser):
         self.append_assistant(text)
         self.close_assistant()
 
-    def add_sources(self, title: str, sources: Sequence[str]) -> None:
-        """Where the answer above comes from, one source to a line."""
+    def add_sources(self, title: str, sources: Sequence[str], links: Sequence[str] = ()) -> None:
+        """Where the answer above comes from, one source to a line. ``links``: a web address or "" for each."""
         self.close_assistant()
-        self._said.append((self.add_sources, (title, sources)))
+        self._said.append((self.add_sources, (title, sources, links)))
         with self._keeping_place():
             for number, text in enumerate([title, *sources]):
                 cursor = self._begin_block()
@@ -346,6 +347,13 @@ class ConversationView(QTextBrowser):
                 style = characters(SOFT if number else TEXT, 13)
                 if not number:
                     style.setFontWeight(QFont.Weight.DemiBold)
+                link = links[number - 1] if 0 < number <= len(links) else ""
+                if link.startswith(("https://", "http://")):
+                    style.setAnchor(True)
+                    style.setAnchorHref(link)
+                    style.setToolTip(html.escape(link))
+                    style.setForeground(QColor(link_color()))
+                    style.setFontUnderline(True)
                 cursor.insertText(text, style)
 
     def append_assistant(self, chunk: str) -> None:

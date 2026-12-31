@@ -29,6 +29,48 @@ class InvalidModelOutput(ModelError):
     """The model returned output that does not match the step schema, even after a retry."""
 
 
+class SearchError(RuntimeError):
+    """The web cannot be searched now; the message is shown to the user ("English / عربي").
+
+    ``refused``: the search engines that did not answer."""
+
+    def __init__(self, message: str, refused: tuple[str, ...] = ()) -> None:
+        super().__init__(message)
+        self.refused = refused
+
+
+@dataclass(frozen=True)
+class Hit:
+    """One result of a web search. All of it comes from the web: untrusted."""
+
+    title: str
+    url: str
+    extract: str
+
+
+@dataclass(frozen=True)
+class Fetched:
+    """The copy of a web page or PDF on this computer."""
+
+    path: Path
+    title: str
+    url: str
+
+
+class WebSearch(Protocol):
+    async def set_up(self) -> None:
+        """Download the search service and start it."""
+
+    async def start(self) -> None: ...
+
+    async def search(self, phrase: str) -> tuple[list[Hit], tuple[str, ...]]:
+        """Results, best first, and the search engines that refused."""
+
+    async def update(self) -> None: ...
+
+    async def close(self) -> None: ...
+
+
 class ModelClient(Protocol):
     model: str
 

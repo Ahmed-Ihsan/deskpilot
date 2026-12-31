@@ -54,6 +54,9 @@ class Document:
     has_pages: bool = False
     #: pages (from 0) that are pictures and still have to be read by the vision model
     scans: tuple[int, ...] = ()
+    #: for a web source: the page it was downloaded from, and the day (2026-12-31)
+    url: str = ""
+    fetched: str = ""
 
     @property
     def characters(self) -> int:
@@ -226,8 +229,10 @@ class Index:
 class Library:
     """The added documents. With a folder, their text is kept there for the next start."""
 
-    def __init__(self, folder: Path | None = None, vectors: VectorStore | None = None) -> None:
+    def __init__(self, folder: Path | None = None, vectors: VectorStore | None = None,
+                 web_folder: Path | None = None) -> None:
         self._folder = folder
+        self._web_folder = web_folder.resolve() if web_folder is not None else None  # downloaded copies, which belong to the library
         self._vectors = VectorStore() if vectors is None else vectors  # an empty store is falsy
         self._matrix: np.ndarray | None = None
         self.documents: list[Document] = self._load()
@@ -242,7 +247,9 @@ class Library:
 
     def add(self, document: Document) -> None:
         """Add a document, or replace the earlier reading of the same file."""
-        known = [d.id for d in self.documents]
+        known = {d.id: d for d in self.documents}
+        if (earlier := known.get(document.id)) is not None and earlier.url and not document.url:
+            document = replace(document, name=earlier.name, url=earlier.url, fetched=earlier.fetched)
         if document.id not in known and len(known) >= MAX_DOCUMENTS:
             raise DocumentError(f"the library is full ({MAX_DOCUMENTS} files) / المكتبة ممتلئة ({MAX_DOCUMENTS} ملف)")
         self.documents = [d for d in self.documents if d.id != document.id] + [document]
@@ -250,6 +257,9 @@ class Library:
         self._save(document)
 
     def remove(self, document_id: str) -> None:
+        for document in self.documents:
+            if document.id == document_id and document.url and Path(document.path).resolve().parent == self._web_folder:
+                Path(document.path).unlink(missing_ok=True)
         self.documents = [d for d in self.documents if d.id != document_id]
         self._index = None
         if self._folder is not None:

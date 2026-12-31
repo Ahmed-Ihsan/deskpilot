@@ -11,6 +11,7 @@ from .documents_panel import DocumentsPanel
 from .permission import PermissionBar
 from .screen_strip import ScreenStrip
 from .sky import SkyCard
+from .sources_panel import SourcesPanel
 from .start_view import StartView
 from .system_panel import SystemPanel, phrase
 
@@ -28,6 +29,7 @@ __all__ = [
     "ResizeHandle",
     "ScreenStrip",
     "SkyCard",
+    "SourcesPanel",
     "StartView",
     "SystemPanel",
     "describe_action",

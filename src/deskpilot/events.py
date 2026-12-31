@@ -15,6 +15,7 @@ from typing import Literal, Union
 
 from deskpilot.core.schemas import Step
 from deskpilot.core.system_status import Finding, SystemStatus
+from deskpilot.core.web_search import Source
 
 log = logging.getLogger(__name__)
 
@@ -192,6 +193,8 @@ class DocumentInfo:
     pages: int = 0
     #: scanned pages that still have to be read
     scans_left: int = 0
+    #: downloaded from the web
+    web: bool = False
 
 
 @dataclass(frozen=True)
@@ -206,6 +209,38 @@ class AnswerSources:
     """Where the answer just given comes from: (letter in the answer, document, page or None)."""
 
     sources: tuple[tuple[str, str, int | None], ...]
+    #: of those that came from the web: (letter, address of the page, day it was fetched)
+    links: tuple[tuple[str, str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class WebSetupNeeded:
+    """The user wants to search the web, which was not set up yet."""
+
+    request: str
+
+
+@dataclass(frozen=True)
+class WebStep:
+    """What web search is doing. ``what``: the phrase, the engines that refused, or the site."""
+
+    kind: Literal["setup", "ready", "phrase", "refused", "fetch"]
+    what: str = ""
+
+
+@dataclass(frozen=True)
+class SourcesFound:
+    """Offered to the user, who ticks what to add. Their texts come from the web: untrusted."""
+
+    request: str
+    sources: tuple[Source, ...]
+
+
+@dataclass(frozen=True)
+class SourcesAdded:
+    request: str
+    added: int
+    failed: int
 
 
 @dataclass(frozen=True)
@@ -290,6 +325,7 @@ AgentEvent = Union[
     StateChanged, ScreenContext, ChatCleared, NotesForgotten,
     ShareProposed, AgentStatus, SuhailFeels, SystemReading, ComputerAlert,
     LibraryChanged, AnswerSources, ProjectOpened, ProjectStep, ProjectSources, TranscriptReady, AnswerChunk, AnswerDone,
+    WebSetupNeeded, WebStep, SourcesFound, SourcesAdded,
     ActionProposed, ActionExecuted, TaskFinished, ErrorEvent,
 ]
 
@@ -386,6 +422,30 @@ class AddDocumentsIntent:
 
 
 @dataclass(frozen=True)
+class SetUpWebIntent:
+    """Download the search service, then search for ``request`` if there is one."""
+
+    request: str = ""
+
+
+@dataclass(frozen=True)
+class SearchWebIntent:
+    request: str
+
+
+@dataclass(frozen=True)
+class AddSourcesIntent:
+    """Add these of the sources offered last, counted from 0, to the documents."""
+
+    numbers: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class UpdateWebIntent:
+    """Fetch a newer version of the search service."""
+
+
+@dataclass(frozen=True)
 class OpenProjectIntent:
     """Look at a folder of code, to ask about it."""
 
@@ -424,7 +484,8 @@ class PrepareIntent:
 
 UserIntent = Union[ToolIntent, LectureIntent, LessonIntent, TextIntent, AudioIntent, ApprovalIntent, StopIntent, NewChatIntent,
                    ForgetIntent, PauseMemoryIntent, PrepareIntent, WatchComputerIntent,
-                   AddDocumentsIntent, OpenProjectIntent, RemoveDocumentIntent]
+                   AddDocumentsIntent, OpenProjectIntent, RemoveDocumentIntent,
+                   SetUpWebIntent, SearchWebIntent, AddSourcesIntent, UpdateWebIntent]
 
 
 # ---------------------------------------------------------------- bus

@@ -54,6 +54,7 @@ from deskpilot.core.ports import (
     AgentRequest,
     AgentRunner,
     AuditSink,
+    SearchError,
     InvalidModelOutput,
     Message,
     ModelClient,
@@ -87,11 +88,17 @@ from deskpilot.core.suhail import (
     name_for,
 )
 from deskpilot.core.system_status import SystemMonitor, asks_about_computer, build_system_messages
+from deskpilot.core.web_search import asks_for_web
+from deskpilot.core.web_sources import WebSources
 from deskpilot.core.window_memory import Recall, WindowMemory, content_hash, is_private
 from deskpilot.core.window_text import format_window_text
 from deskpilot.core.schemas import ELEMENT_ACTIONS, POINTER_ACTIONS, TERMINAL_ACTIONS, Action, Step
 from deskpilot.events import (
     AddDocumentsIntent,
+    AddSourcesIntent,
+    SearchWebIntent,
+    SetUpWebIntent,
+    UpdateWebIntent,
     AnswerSources,
     DocumentInfo,
     LectureIntent,
@@ -312,6 +319,11 @@ def error_event_for(exc: Exception) -> ErrorEvent:
     return ErrorEvent("other", message)
 
 
+_WEB_INTENTS = (SetUpWebIntent, SearchWebIntent, AddSourcesIntent, UpdateWebIntent)
+_WebIntent = SetUpWebIntent | SearchWebIntent | AddSourcesIntent | UpdateWebIntent
+_TaskIntent = TextIntent | AudioIntent | ToolIntent | LectureIntent | LessonIntent | _WebIntent
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -338,6 +350,7 @@ class Orchestrator:
         read_document: Callable[[Path], Document] | None = None,
         picture_of_page: Callable[[Path, int], bytes] | None = None,
         read_audio: Callable[[Path], Awaitable[list[bytes]]] | None = None,
+        web: WebSources | None = None,
     ) -> None:
         self._bus = bus
         self._model = model
@@ -380,6 +393,7 @@ class Orchestrator:
         self._project_talk: list[tuple[str, str]] = []
         self._picture_of_page = picture_of_page
         self._read_audio = read_audio
+        self._web = web
         self._lecture: study.Lecture | None = None  # the last one that was summed up
         self._lesson: study.Lesson | None = None
         # How the user is addressed, who speaks, and what the model is told about both.
@@ -422,6 +436,8 @@ class Orchestrator:
             self._project_talk.clear()
             self._lesson = self._lecture = None
             self._shared.clear()
+            if self._web is not None:
+                self._web.forget()
             self._publish(ChatCleared())
         elif isinstance(intent, AddDocumentsIntent):
             self._in_background(self._add_documents(intent.paths))
@@ -442,7 +458,7 @@ class Orchestrator:
         elif isinstance(intent, ApprovalIntent):
             self._attach_screen = intent.attach_screen
             self._resolve_approval(intent.approved)
-        elif isinstance(intent, (TextIntent, AudioIntent, ToolIntent, LectureIntent, LessonIntent)):
+        elif isinstance(intent, (TextIntent, AudioIntent, ToolIntent, LectureIntent, LessonIntent, *_WEB_INTENTS)):
             self._start_task(intent)
         else:
             log.warning("ignoring unknown intent %r", type(intent).__name__)
@@ -507,7 +523,7 @@ class Orchestrator:
 
     # --------------------------------------------------------- intent helpers
 
-    def _start_task(self, intent: TextIntent | AudioIntent | ToolIntent | LectureIntent | LessonIntent) -> None:
+    def _start_task(self, intent: _TaskIntent) -> None:
         if self._task is not None and not self._task.done():
             self._publish(ErrorEvent("other", _MSG_BUSY))
             return
@@ -528,8 +544,11 @@ class Orchestrator:
 
     # ------------------------------------------------------------- task shell
 
-    async def _run(self, intent: TextIntent | AudioIntent | ToolIntent | LectureIntent | LessonIntent) -> None:
+    async def _run(self, intent: _TaskIntent) -> None:
         try:
+            if isinstance(intent, _WEB_INTENTS):
+                await self._run_web(intent)
+                return
             if isinstance(intent, ToolIntent):
                 await self._run_tool(intent)
                 return
@@ -559,9 +578,14 @@ class Orchestrator:
                 if text is not None:
                     await self._run_project(text, intent.project)
                 return
+            if isinstance(intent, TextIntent) and intent.agent is None and (request := self._web_request(intent.text)):
+                await self._run_web(SearchWebIntent(request))
+                return
             if intent.about_documents:
                 text = await self._resolve_text(intent, "")
-                if text is not None:
+                if text is not None and (request := self._web_request(text)):
+                    await self._run_web(SearchWebIntent(request))
+                elif text is not None:
                     await self._run_documents(text, spoken=isinstance(intent, AudioIntent))
                 return
             if intent.about_computer:
@@ -579,7 +603,9 @@ class Orchestrator:
                 spoken = isinstance(intent, AudioIntent)
                 if text is None:
                     return
-                if intent.agent is None and is_called(text):
+                if intent.agent is None and (request := self._web_request(text)):
+                    await self._run_web(SearchWebIntent(request))
+                elif intent.agent is None and is_called(text):
                     await self._run_suhail(text)
                 elif intent.agent is None and self._system is not None and asks_about_computer(text):
                     await self._run_checkup(text, spoken)
@@ -601,7 +627,7 @@ class Orchestrator:
             self._set_state(AgentState.IDLE)
 
     def _report_failure(self, exc: Exception) -> None:
-        if not isinstance(exc, (ModelError, PlatformError, AgentError, DocumentError, ProjectError)):
+        if not isinstance(exc, (ModelError, PlatformError, AgentError, DocumentError, ProjectError, SearchError)):
             log.exception("unexpected error in task")
         self._publish(error_event_for(exc))
         self._finish("error", str(exc) or type(exc).__name__)
@@ -618,7 +644,10 @@ class Orchestrator:
             self._publish(ErrorEvent("other", _MSG_NO_SPEECH))
             self._finish("error", _MSG_NO_SPEECH)
             return None
-        text = await self._transcribe(wav, screen_names(window_text))
+        names = screen_names(window_text)
+        text = await self._transcribe(wav, names)
+        if names and self._web_request(text):  # no name from the screen may get into a web search
+            text = await self._transcribe(wav)
         if not text:
             self._publish(ErrorEvent("other", _MSG_BAD_AUDIO))
             self._finish("error", _MSG_BAD_AUDIO)
@@ -726,7 +755,8 @@ class Orchestrator:
 
     def publish_library(self) -> None:
         self._publish(LibraryChanged(tuple(
-            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0, len(d.scans)) for d in self._library.documents)))
+            DocumentInfo(d.id, d.name, len(d.pages) if d.has_pages else 0, len(d.scans), bool(d.url))
+            for d in self._library.documents)))
 
     async def _add_documents(self, paths: Sequence[str]) -> None:
         """Read files in the background; each failure is told and does not stop the others."""
@@ -814,6 +844,33 @@ class Orchestrator:
                 self._library.add(await asyncio.to_thread(self._read_document, Path(document.path)))
                 self.publish_library()
 
+    # ---------------------------------------------------- sources from the web
+
+    def _web_request(self, text: str) -> str:
+        return asks_for_web(text) if self._web is not None else ""
+
+    async def _run_web(self, intent: _WebIntent) -> None:
+        if self._web is None:
+            return
+        self._set_state(AgentState.THINKING)
+        if isinstance(intent, UpdateWebIntent):
+            await self._web.update(self._publish)
+        elif isinstance(intent, AddSourcesIntent):
+            if self._read_document is None:
+                return
+            try:
+                await self._web.add(intent.numbers, self._read_document, self._library, self._publish, self._write)
+                await asyncio.to_thread(lambda: self._library.index)  # slow, like in _add_documents
+                self._library.tidy()
+            finally:  # also after Stop, for what was added until then
+                self.publish_library()
+                self.study_documents()
+        else:
+            if isinstance(intent, SetUpWebIntent):
+                await self._web.set_up(self._publish)
+            if intent.request:
+                await self._web.search(intent.request, self._model, self._publish, self._write)
+
     async def _run_documents(self, text: str, spoken: bool) -> None:
         """Answer from the user's documents, with sources. The screen is not used."""
         self._set_state(AgentState.THINKING)
@@ -823,7 +880,10 @@ class Orchestrator:
         answer = await self._stream_answer(messages, voice=spoken)
         self._publish(AnswerDone(answer))
         if sources := cited(answer, passages):
-            self._publish(AnswerSources(tuple((label, *passage.source) for label, passage in sources)))
+            pages = {d.id: d for d in self._library.documents if d.url}
+            self._publish(AnswerSources(
+                tuple((label, *passage.source) for label, passage in sources),
+                tuple((label, page.url, page.fetched) for label, passage in sources if (page := pages.get(passage.document_id)))))
         self._gain_feather()
         self._readings = [*self._readings, (text, answer)][-_READINGS_KEPT:]
         self.study_documents()  # goes on after this answer, also with files that changed

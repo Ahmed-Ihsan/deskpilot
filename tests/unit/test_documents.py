@@ -3,8 +3,10 @@
 import asyncio
 import json
 import stat
+import time
 import tracemalloc
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -38,7 +40,7 @@ from deskpilot.events import (
     ScreenContext,
     TextIntent,
 )
-from deskpilot.platform.read_documents import read_document
+from deskpilot.platform.read_documents import page_parts, read_document
 from deskpilot.ui.popup import Popup
 
 CONTENT = Path(__file__).parents[2] / "bench/screen/content"
@@ -383,3 +385,97 @@ def test_the_paper_button_opens_the_documents_and_goes_back(window):
     assert not window.documents.isHidden() and window._with_documents
     window.documents_button.click()
     assert window.documents.isHidden() and not window._with_documents
+
+
+# ---------------------------------------------------------------- web pages
+
+def html(folder, body):
+    (folder / "page.html").write_text(body, encoding="utf-8")
+    return read_document(folder / "page.html").pages[0]
+
+
+def test_menus_and_forms_stay_out_of_web_pages(tmp_path):
+    text = html(tmp_path, "<nav>Menu</nav><main><header><h1>Title</h1></header><p>Body " + "word " * 60 + "</p></main>"
+                          "<form><select><option>Pick</option></select><button>Send</button></form><footer>Foot</footer>")
+    assert "# Title" in text and "Body" in text
+    assert not any(word in text for word in ("Menu", "Foot", "Pick", "Send"))
+    text = html(tmp_path, "<div><nav>Menu</div><p>Still here " + "word " * 60 + "</p>")
+    assert "Still here" in text and "Menu" not in text
+
+
+def test_a_page_that_is_all_menu_or_form_is_still_read(tmp_path):
+    assert "the only text" in html(tmp_path, "<header>the only text of this file</header>")
+    assert "Inside" in html(tmp_path, "<form>Inside a form, like whole pages of some sites</form>")
+
+
+def test_empty_lines_between_elements_are_not_kept(tmp_path):
+    text = html(tmp_path, "<div> <div> <p>One</p> </div> </div> <div> <p>Two " + "word " * 60 + "</p></div>")
+    assert text.startswith("One\n\nTwo")
+
+
+def test_the_head_of_a_paper_is_kept(tmp_path):
+    long = "<p>" + "word " * 80 + "</p>"
+    text = html(tmp_path, "<html><head><title>Paper</title></head><body><header id=title-block-header><h1>Paper</h1>"
+                          f"<p>Sara Ali</p><p>Abstract: tides</p></header>{long}<h2><button>How long?</button></h2><p>Two</p>")
+    assert "Sara Ali" in text and "Abstract: tides" in text and "How long?" in text and text.count("Paper") == 1
+    text = html(tmp_path, f"<title>Tides of Basra</title><header><a>Shop</a><button>Log in</button></header>{long}")
+    assert text.startswith("# Tides of Basra") and "Shop" not in text and "Log in" not in text
+
+
+def test_a_header_that_is_never_closed_loses_nothing(tmp_path):
+    assert "word word" in html(tmp_path, "<header><p>" + "word " * 80)
+
+
+@pytest.mark.parametrize("element", ["<div>", "<td>a", "<header>a", "<nav>a"])
+def test_elements_left_open_do_not_make_reading_slow(tmp_path, element):
+    started = time.monotonic()
+    html(tmp_path, "<p>" + "word " * 80 + element * 60_000)
+    assert time.monotonic() - started < 3
+
+
+def test_a_library_behind_a_link_still_deletes_its_copies(tmp_path):
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    (tmp_path / "real" / "a.html").write_text("<p>Payment records are kept for seven years.</p>")
+    library = Library(web_folder=tmp_path / "link")
+    library.add(replace(read_document(tmp_path / "link" / "a.html"), url="https://a.org"))
+    library.remove(library.documents[0].id)
+    assert not (tmp_path / "real" / "a.html").exists()
+
+
+def test_the_title_of_a_page():
+    assert page_parts("<head><title>\n Bayt &amp;\n Hikma </title></head><svg><title>icon</title></svg>")[0] == "Bayt & Hikma"
+    assert page_parts("<p>none</p>")[0] == ""
+
+
+def web_source(folder, name="abc.html"):
+    folder.mkdir(exist_ok=True)
+    return replace(doc(folder, name, "text"), name="A page", url="https://example.org/a", fetched="2026-12-31")
+
+
+def test_libraries_without_web_addresses_still_load(tmp_path):
+    Library(tmp_path / "library").add(doc(tmp_path, "a.txt", "text"))
+    [stored] = (tmp_path / "library").iterdir()
+    data = json.loads(stored.read_text())
+    del data["url"], data["fetched"]
+    stored.write_text(json.dumps(data))
+    assert [d.url for d in Library(tmp_path / "library").documents] == [""]
+
+
+def test_removing_a_web_source_deletes_its_copy_and_no_other_file(tmp_path):
+    library = Library(tmp_path / "library", web_folder=tmp_path / "web")
+    inside, outside = web_source(tmp_path / "web"), web_source(tmp_path / "mine")
+    for document in (inside, outside):
+        library.add(document)
+        library.remove(document.id)
+    assert not Path(inside.path).exists() and Path(outside.path).exists()
+
+
+def test_a_copy_that_is_read_again_keeps_its_address(tmp_path):
+    library = Library(web_folder=tmp_path / "web")
+    known = web_source(tmp_path / "web")
+    library.add(known)
+    Path(known.path).write_text("<p>read again</p>")
+    library.add(read_document(Path(known.path)))
+    [again] = library.documents
+    assert (again.name, again.url, again.fetched) == ("A page", known.url, known.fetched)

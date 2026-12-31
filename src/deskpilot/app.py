@@ -63,6 +63,7 @@ class DeskPilotApp:
         from deskpilot.audit import AuditLog
         from deskpilot.core.documents import Library
         from deskpilot.core.vectors import VectorStore
+        from deskpilot.core.web_sources import WebSources
         from deskpilot.core.orchestrator import Orchestrator
         from deskpilot.core.suhail import DiaryStore
         from deskpilot.events import ErrorEvent, EventBus
@@ -70,6 +71,8 @@ class DeskPilotApp:
         from deskpilot.ipc import AlreadyRunning, ControlServer
         from deskpilot.platform.audio_file import read_audio
         from deskpilot.platform.read_documents import picture_of_page, read_document
+        from deskpilot.platform.searxng import SearxNG
+        from deskpilot.platform.web_fetch import WebFetcher
         from deskpilot.profile import ProfileStore, apply
         from deskpilot.setup.engine import Engine
         from deskpilot.ui.popup import Popup
@@ -81,6 +84,8 @@ class DeskPilotApp:
         self.cfg = apply(self.profile, self._own_cfg)
         self.gateway = make_gateway(self.cfg)
         self.engine = Engine(state_dir(), self.cfg.model.host)
+        self.web = SearxNG(state_dir() / "web-search", self.cfg.web.port)
+        web_folder = state_dir() / "web"
         self._setup_window = None
         self._phone_window = None
         self.popup: Popup | None = None
@@ -100,7 +105,9 @@ class DeskPilotApp:
             read_audio=read_audio,
             system=monitor(),
             library=Library(state_dir() / "library",
-                            VectorStore(state_dir() / "library" / "vectors.db", self.cfg.documents.embed_model)),
+                            VectorStore(state_dir() / "library" / "vectors.db", self.cfg.documents.embed_model),
+                            web_folder),
+            web=WebSources(self.web, WebFetcher(web_folder).fetch, self.profile.web, self._web_is_ready),
             read_document=read_document,
             picture_of_page=picture_of_page,
             ui_tree=ui_tree,
@@ -142,6 +149,7 @@ class DeskPilotApp:
             if SYSTEM == "linux":
                 await self.session.close()
                 await self.conn.close()
+            await self.web.close()
             await self.gateway.aclose()
             await self.engine.aclose()
         return 0
@@ -173,7 +181,7 @@ class DeskPilotApp:
             language=detect_language(self.cfg.ui.language), opacity=self.cfg.ui.opacity,
             place=WindowPlace(state_dir() / "window.json"), companion=self.cfg.ui.companion, can_control=SYSTEM == "linux",
             who=choice.companion, address=choice.address, pack=choice.pack, custom=choice.custom,
-            sees=choice.see_screen)
+            sees=choice.see_screen, web_ready=choice.web)
         popup.hide_requested.connect(self.toggle)
         popup.quit_requested.connect(self._quit.set)
         popup.screen_allowed.connect(self._allow_screen)
@@ -253,6 +261,10 @@ class DeskPilotApp:
 
     def _remove_pack(self, pack_id: str) -> None:
         self._keep(self.profile.without_pack(pack_id))
+
+    def _web_is_ready(self) -> None:
+        self.profile = replace(self.profile, web=True)
+        self.profiles.save(self.profile)
 
     def _change_seeing(self, on: bool) -> None:
         """The eye in the window. Other choices are not touched, so the window stays as it is."""
@@ -335,8 +347,8 @@ class DeskPilotApp:
         plan_for = self._plan_for(machine, installed)
 
         def keep(profile) -> None:
-            # The eye can have been used while this window was open; it is not one of its questions.
-            self._keep(replace(profile, see_screen=self.profile.see_screen))
+            # Both can have changed while this window was open; they are not among its questions.
+            self._keep(replace(profile, see_screen=self.profile.see_screen, web=self.profile.web))
 
         window = self._setup_window = SetupWindow(
             self.profile, detect_language(self.cfg.ui.language), machine, plan_for, installed, page)

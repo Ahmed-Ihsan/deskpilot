@@ -8,6 +8,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- "Search the web" in My documents: finds pages and PDFs for a request through SearXNG on this computer, shows them, and adds
+  those you tick to the documents. Answers link to the page and the day it was fetched. Off until set up; only search phrases
+  and the downloads you tick leave the computer. Web pages, also your own HTML files, are read without their menus, footers and side columns.
 - "Phones…" in the settings menu: link an Android phone by QR code and ask the models of this computer from it over the local
   network, without internet, by text, voice or photo, or about "My documents". Off until switched on. A phone never sees the
   screen or the chat, and controls nothing.
